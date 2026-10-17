@@ -1,0 +1,27 @@
+import { Stack, type ErrorBoundaryProps } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
+import { useFonts } from 'expo-font';
+import { Syne_500Medium, Syne_700Bold } from '@expo-google-fonts/syne';
+import { NotoSans_400Regular, NotoSans_600SemiBold } from '@expo-google-fonts/noto-sans';
+import { View } from 'react-native';
+import { SessionProvider, useSession } from '@/providers/Session';
+import { colors as c, fonts as f } from '@/lib/theme';
+import { Busy, Notice } from '@/components/ui';
+import { firebaseReady } from '@/lib/config';
+import { signOut } from 'firebase/auth';
+import { firebase } from '@/lib/firebase';
+import { Onboarding } from '@/components/Onboarding';
+
+function Navigation() {
+  const { profile } = useSession();
+  if (profile?.isBanned) return <Notice title="Account unavailable" detail="Contact IleOtaku support to appeal this account restriction." action="Sign out" onAction={() => { void signOut(firebase().auth); }} />;
+  return <><Stack screenOptions={{ headerStyle: { backgroundColor: c.bg }, headerTintColor: c.text, headerTitleStyle: { fontFamily: f.title }, contentStyle: { backgroundColor: c.bg }, headerShadowVisible: false }}><Stack.Screen name="(tabs)" options={{ headerShown: false }} /><Stack.Screen name="auth" options={{ title: '', presentation: 'modal' }} /><Stack.Screen name="work/[id]" options={{ title: 'Discover' }} /><Stack.Screen name="read/[workId]/[chapterId]" options={{ title: 'Reading' }} /><Stack.Screen name="verification" options={{ title: 'Creator verification' }} /></Stack><Onboarding /></>;
+}
+export default function RootLayout() {
+  const [loaded, error] = useFonts({ Syne_500Medium, Syne_700Bold, NotoSans_400Regular, NotoSans_600SemiBold });
+  return <View style={{ flex: 1, backgroundColor: c.bg }}><StatusBar style="light" />{!loaded && !error ? <Busy /> : !firebaseReady ? <Notice title="Your next world is almost here." detail="IleOtaku’s native app is being prepared. Please check back soon." /> : <SessionProvider><Navigation /></SessionProvider>}</View>;
+}
+
+export function ErrorBoundary({ retry }: ErrorBoundaryProps) {
+  return <View style={{ flex: 1, backgroundColor: c.bg }}><Notice title="Let’s try that again." detail="This screen couldn’t load. Your account and library are safe." action="Reload screen" onAction={() => { void retry(); }} /></View>;
+}

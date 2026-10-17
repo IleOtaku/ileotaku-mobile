@@ -1,0 +1,53 @@
+import { useState } from 'react';
+import { Alert, DeviceEventEmitter, Pressable, ScrollView, Text, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { Image } from 'expo-image';
+import { router } from 'expo-router';
+import { openBrowserAsync } from 'expo-web-browser';
+import { signOut } from 'firebase/auth';
+import { doc, updateDoc } from 'firebase/firestore';
+import Ionicons from '@expo/vector-icons/Ionicons';
+import { firebase } from '@/lib/firebase';
+import { claimHandle } from '@/lib/auth';
+import { useSession } from '@/providers/Session';
+import { readableError, safeMediaUrl } from '@/lib/policy';
+import { Busy, Button, Field, Label, Notice, type } from '@/components/ui';
+import { TOUR_EVENT } from '@/components/Onboarding';
+import { colors as c, fonts as f } from '@/lib/theme';
+import { api } from '@/lib/api';
+export default function Profile() {
+  const { user, profile, loading, error, retry } = useSession();
+  const [editing, setEditing] = useState(false), [saving, setSaving] = useState(false);
+  async function activate() {
+    setSaving(true);
+    try { await api('/api/creator/account', {}); Alert.alert('Creator account active', 'Your Creator Studio is ready on the website. Native publishing is coming in a later release.'); }
+    catch (e) { Alert.alert('Couldn’t activate creator access', readableError(e)); } finally { setSaving(false); }
+  }
+  if (loading) return <Busy />;
+  if (error) return <Notice title="Your profile couldn’t load." detail={error} action="Try again" onAction={retry} />;
+  if (!user || !profile) return <Notice title="Every story starts somewhere." detail="Sign in with your existing IleOtaku account, or join the community." action="Step inside" onAction={() => router.push('/auth')} />;
+  return <SafeAreaView edges={['top', 'left', 'right']} style={{ flex: 1, backgroundColor: c.bg }}><ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 24, gap: 24, paddingBottom: 50 }}><View style={{ flexDirection: 'row', alignItems: 'center', gap: 18 }}><Image source={safeMediaUrl(profile.photoURL)} style={{ width: 76, height: 76, borderRadius: 26, backgroundColor: c.raised, borderWidth: 1, borderColor: c.border }} /><View style={{ flex: 1, gap: 6 }}><Label>YOUR CORNER OF ILEOTAKU</Label><Text style={[type.heading, { fontSize: 25 }]}>{profile.displayName}</Text><Text style={type.small}>{profile.handle ? `@${profile.handle}` : 'Choose your username below'}</Text></View></View>
+    <View style={{ flexDirection: 'row', backgroundColor: c.surface, padding: 22, borderRadius: 20, borderWidth: 1, borderColor: c.border, gap: 30 }}><View><Text style={type.heading}>{profile.readingList?.length ?? 0}</Text><Text style={type.small}>Worlds saved</Text></View><View><Text style={type.heading}>{profile.following?.length ?? 0}</Text><Text style={type.small}>Following</Text></View><View><Text style={type.heading}>{profile.followers?.length ?? 0}</Text><Text style={type.small}>Followers</Text></View></View>
+    {editing || !profile.handle ? <ProfileEditor onDone={() => setEditing(false)} /> : <><Text style={type.body}>{profile.bio || 'A little about you goes here. Your next chapter is yours to write.'}</Text><Button secondary title="Edit your profile" onPress={() => setEditing(true)} /></>}
+    <View style={{ gap: 8 }}><Label>CREATE YOUR OWN WORLD</Label>{profile.creatorAccessRevoked ? <Text style={type.body}>Creator access is currently restricted. Contact support to appeal.</Text> : profile.isCreator || profile.isPublisher ? <><Text style={type.body}>Your creator account is shared with the website.</Text><Button secondary title="Creator verification" onPress={() => router.push('/verification')} /><Button secondary title="Open web Creator Studio ↗" onPress={() => { void openBrowserAsync('https://ileotaku.com/creator'); }} /></> : <><Text style={type.body}>Bring your stories and ideas to IleOtaku.</Text><Button title="Become a creator" loading={saving} onPress={() => { void activate(); }} /></>}</View>
+    <View style={{ gap: 5 }}>{[{ icon: 'help-circle-outline' as const, title: 'Show me around', action: () => DeviceEventEmitter.emit(TOUR_EVENT) }, { icon: 'shield-checkmark-outline' as const, title: 'Privacy policy ↗', action: () => { void openBrowserAsync('https://ileotaku.com/privacy'); } }, { icon: 'chatbubble-ellipses-outline' as const, title: 'Help & support ↗', action: () => { void openBrowserAsync('https://ileotaku.com/contact'); } }].map(row => <Pressable key={row.title} accessibilityRole="button" onPress={row.action} style={{ paddingVertical: 17, flexDirection: 'row', gap: 13, alignItems: 'center', borderBottomWidth: 1, borderColor: c.border }}><Ionicons name={row.icon} color={c.gold} size={21} /><Text style={{ flex: 1, color: c.text, fontFamily: f.body, fontSize: 13 }}>{row.title}</Text><Ionicons name="chevron-forward" size={16} color={c.dim} /></Pressable>)}</View>
+    <Button secondary title="Sign out" onPress={() => Alert.alert('Sign out?', 'Your library stays safe in your account.', [{ text: 'Stay here', style: 'cancel' }, { text: 'Sign out', style: 'destructive', onPress: () => { void signOut(firebase().auth).catch(e => Alert.alert('Couldn’t sign out', readableError(e))); } }])} /><Text style={[type.small, { textAlign: 'center', color: c.dim }]}>ÍléOtaku · Your imagination, at home.</Text>
+  </ScrollView></SafeAreaView>;
+}
+
+function ProfileEditor({ onDone }: { onDone: () => void }) {
+  const { user, profile } = useSession();
+  const [name, setName] = useState(profile?.displayName ?? ''), [handle, setHandle] = useState(profile?.handle ?? ''), [bio, setBio] = useState(profile?.bio ?? ''), [busy, setBusy] = useState(false);
+  async function save() {
+    if (!user || !profile) return;
+    if (name.trim().length < 2) { Alert.alert('Add your name', 'Use at least two characters.'); return; }
+    setBusy(true);
+    try {
+      await claimHandle(user.uid, handle, profile.handle);
+      await updateDoc(doc(firebase().db, 'users', user.uid), { displayName: name.trim(), displayNameLower: name.trim().toLowerCase(), bio: bio.trim(), updatedAt: new Date().toISOString() });
+      onDone();
+    } catch (error) { Alert.alert('Couldn’t save your profile', readableError(error)); }
+    finally { setBusy(false); }
+  }
+  return <View style={{ gap: 16 }}><Field label="Display name" value={name} onChangeText={setName} maxLength={80} editable={!busy} /><Field label="Username" value={handle} onChangeText={setHandle} maxLength={20} autoCapitalize="none" autoCorrect={false} editable={!busy} /><Field label="Your bio" value={bio} onChangeText={setBio} multiline maxLength={500} editable={!busy} /><Button title="Save profile" onPress={() => { void save(); }} loading={busy} />{profile?.handle && <Button secondary title="Cancel" disabled={busy} onPress={onDone} />}</View>;
+}
