@@ -24,7 +24,7 @@ export default function Creator() {
   }
   function block() {
     if (!user) return;
-    Alert.alert(`Block ${creator?.displayName ?? 'this account'}?`, 'Their posts and comments will be hidden for your account. Manage blocked accounts on the website.', [{ text: 'Cancel', style: 'cancel' }, { text: 'Block account', style: 'destructive', onPress: () => { setBusy(true); void blockCreator(user.uid, uid).then(() => { router.replace('/(tabs)/feed'); }).catch(e => Alert.alert('Couldn’t block this account', readableError(e))).finally(() => setBusy(false)); } }]);
+    Alert.alert(`Block ${creator?.displayName ?? 'this account'}?`, 'Their posts and comments will be hidden for your account. Manage blocked accounts in app preferences.', [{ text: 'Cancel', style: 'cancel' }, { text: 'Block account', style: 'destructive', onPress: () => { setBusy(true); void blockCreator(user.uid, uid).then(() => { router.replace('/(tabs)/feed'); }).catch(e => Alert.alert('Couldn’t block this account', readableError(e))).finally(() => setBusy(false)); } }]);
   }
   if (load.loading) return <Busy />;
   if (load.error) return <Notice title="This profile couldn’t open." detail={load.error} action="Try again" onAction={load.reload} />;

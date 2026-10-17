@@ -14,7 +14,7 @@ Website: `IleOtaku/Ileotaku`. Baseline for this native slice: PR #32 merge commi
 | Feed saves | Same account-owned save; originals rechecked before viewing | `users/{uid}/savedPosts/{postId}` |
 | Feed comments/replies | Atomic comment + engagement counter/score; live latest 100 | `creatorFeed/{postId}/comments/{commentId}` |
 | Follows | Atomic updates to both sides of the existing graph | `users/{uid}.following/followers` |
-| Blocking | Same block records, both-direction checks and live own-block filtering | `users/{uid}/blocked/{targetUid}` |
+| Blocking | Same block records, both-direction checks native unblock controls and live own-block filtering | `users/{uid}/blocked/{targetUid}` |
 | Creator activation | Existing server API checks durable restrictions | `/api/creator/account` |
 | Verification | PR #32 checklist/submission API | `/api/verification/application` |
 | Staff authority | Remains in website’s authenticated server endpoints | Creator moderation and review APIs |
@@ -29,4 +29,4 @@ The JS SDK keeps authentication between launches. Firestore access still needs a
 
 Reader appearance, motion, autoplay and haptic preferences are device settings in AsyncStorage. Chapter bookmarks are device-local and scoped to the current account (or guest), work and chapter. These do not create new Firestore fields. Auto-saved paragraph position and percentage remain shared reading progress.
 
-Following scans the existing chronological feed and filters followed authors, without requiring a new composite index or restricting it to For-you eligibility. Both feed modes use the shared reach/age/visibility policy and both-direction block checks. An active post listens for engagement and availability changes; comments pause its player. Account/route-scoped loaders hide prior results immediately and reject late responses.
+Following scans the existing chronological feed and filters followed authors, without requiring a new composite index or restricting it to For-you eligibility. Both feed modes use the shared reach/age/visibility policy and both-direction block checks. Own-block changes invalidate feed pages so both directions are rechecked before content returns. An active post listens for engagement and availability changes; comments pause its player. Account/route-scoped loaders hide prior results immediately and reject late responses.

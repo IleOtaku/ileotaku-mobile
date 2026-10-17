@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Alert, AppState, DeviceEventEmitter, FlatList, Text, View } from 'react-native';
 import { useFocusEffect } from 'expo-router';
 import { useSession } from '@/providers/Session';
-import { useOwnBlocks } from '@/hooks/useOwnBlocks';
+import type { useOwnBlocks } from '@/hooks/useOwnBlocks';
 import { subscribeSaved } from '@/lib/data';
 import { readableError } from '@/lib/policy';
 import { FeedCard } from './FeedCard';
@@ -11,8 +11,8 @@ import { getTourOpen } from './Onboarding';
 import { Button, Busy, Notice, type } from './ui';
 import type { CreatorPost } from '@/shared/webTypes';
 export type FeedPageState = { items: CreatorPost[]; loading: boolean; error: string; hasMore: boolean; refresh: () => Promise<void>; more: () => Promise<void> };
-export function FeedPager({ page, muted, emptyTitle, emptyDetail }: { page: FeedPageState; muted: boolean; emptyTitle?: string; emptyDetail?: string }) {
-  const { user } = useSession(), uid = user?.uid, blocks = useOwnBlocks(user?.uid);
+export function FeedPager({ page, muted, emptyTitle, emptyDetail, blocks }: { page: FeedPageState; muted: boolean; emptyTitle?: string; emptyDetail?: string; blocks: ReturnType<typeof useOwnBlocks> }) {
+  const { user } = useSession(), uid = user?.uid;
   const [height, setHeight] = useState(500), [activeId, setActiveId] = useState(''), [focused, setFocused] = useState(false), [foreground, setForeground] = useState(AppState.currentState === 'active'), [tourOpen, setTourOpen] = useState(getTourOpen);
   const [savedState, setSavedState] = useState<{ uid: string; ids: Set<string> } | null>(null), [discussion, setDiscussion] = useState<{ uid: string | undefined; post: CreatorPost } | null>(null);
   const comments = discussion?.uid === user?.uid && !blocks.ids.has(discussion?.post.uid ?? '') ? discussion?.post : null;

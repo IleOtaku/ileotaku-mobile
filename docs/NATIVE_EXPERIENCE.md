@@ -16,7 +16,7 @@ These screenshots come from a phone-size local layout preview with isolated samp
 - Library: use Reading, Unread or Finished; search and sort the saved collection. Hold a cover to remove a save. The bookmark icon opens saved feed moments.
 - Reader: continue a book to restore its paragraph. Open Aa for colors, type and spacing; use focus mode, the chapter list and the bookmark button. Appearance and chapter bookmarks stay on this device; account reading progress syncs with the website.
 - Feed: switch between For you and Following, swipe image galleries, expand captions and use comments/replies. A single clip tap pauses; a double tap likes without toggling pause. Open a creator from a post or comment, follow them and find their work. Saved moments recheck the original post before displaying it.
-- Preferences: reduce motion, turn haptics off or disable clip autoplay. System reduced motion always takes priority. A tour remains available for first guests, recent signups and replay from Profile.
+- Preferences: reduce motion, turn haptics off or disable clip autoplay. Manage and unblock accounts here. Block changes reload the feed so visibility is rechecked in both directions. System reduced motion always takes priority. A tour remains available for first guests, recent signups and replay from Profile.
 
 ## Verification
 

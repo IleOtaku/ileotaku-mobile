@@ -98,3 +98,14 @@ export async function removeComment(postId: string, commentId: string) {
 export function likeComment(postId: string, comment: FeedComment, uid: string) {
   return updateDoc(doc(firebase().db, 'creatorFeed', postId, 'comments', comment.id), { likes: comment.likes?.includes(uid) ? arrayRemove(uid) : arrayUnion(uid) });
 }
+
+export function unblockCreator(uid: string, target: string) {
+  return deleteDoc(doc(firebase().db, 'users', uid, 'blocked', target));
+}
+export async function blockedProfiles(ids: string[]) {
+  return Promise.all(ids.map(async uid => {
+    const snapshot = await getDoc(doc(firebase().db, 'users', uid));
+    const value = snapshot.data();
+    return { uid, displayName: typeof value?.displayName === 'string' ? value.displayName : 'Unavailable account', handle: typeof value?.handle === 'string' ? value.handle : '', photoURL: typeof value?.photoURL === 'string' ? value.photoURL : '' };
+  }));
+}
