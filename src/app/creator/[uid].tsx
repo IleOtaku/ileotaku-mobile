@@ -1,0 +1,33 @@
+import { useState } from 'react';
+import { Alert, ScrollView, Text, View } from 'react-native';
+import Ionicons from '@expo/vector-icons/Ionicons';
+import { router, useLocalSearchParams } from 'expo-router';
+import { useSession } from '@/providers/Session';
+import { useLoad } from '@/hooks/useLoad';
+import { blockCreator, creatorProfile, followCreator } from '@/lib/social';
+import { Button, Busy, Label, Notice, type, WorkCard } from '@/components/ui';
+import { Avatar } from '@/components/Avatar';
+import { Reveal } from '@/components/Motion';
+import { colors as c } from '@/lib/theme';
+import { readableError } from '@/lib/policy';
+import { publishedByCreator } from '@/lib/data';
+import { useExperience } from '@/providers/Experience';
+export default function Creator() {
+  const { uid } = useLocalSearchParams<{ uid: string }>(), { user, profile } = useSession(), { haptic } = useExperience();
+  const [busy, setBusy] = useState(false);
+  const load = useLoad(async () => { const result = await creatorProfile(uid, user?.uid); return { ...result, works: result.profile ? await publishedByCreator(uid, profile?.isAdult) : [] }; }, `${uid}:${user?.uid ?? 'guest'}:${profile?.following?.includes(uid)}:${profile?.isAdult}`);
+  const creator = load.data?.profile, following = profile?.following?.includes(uid) ?? false;
+  async function follow() {
+    if (!user) { router.push('/auth'); return; }
+    setBusy(true);
+    try { await followCreator(user.uid, uid, following); haptic('success'); } catch (e) { Alert.alert('Couldn’t update this follow', readableError(e)); } finally { setBusy(false); }
+  }
+  function block() {
+    if (!user) return;
+    Alert.alert(`Block ${creator?.displayName ?? 'this account'}?`, 'Their posts and comments will be hidden for your account. Manage blocked accounts on the website.', [{ text: 'Cancel', style: 'cancel' }, { text: 'Block account', style: 'destructive', onPress: () => { setBusy(true); void blockCreator(user.uid, uid).then(() => { router.replace('/(tabs)/feed'); }).catch(e => Alert.alert('Couldn’t block this account', readableError(e))).finally(() => setBusy(false)); } }]);
+  }
+  if (load.loading) return <Busy />;
+  if (load.error) return <Notice title="This profile couldn’t open." detail={load.error} action="Try again" onAction={load.reload} />;
+  if (!creator || load.data?.blocked) return <Notice title="This profile isn’t available." detail="Return to the feed to discover more people." />;
+  return <ScrollView contentContainerStyle={{ padding: 28, gap: 26, paddingBottom: 60 }}><Reveal><View style={{ alignItems: 'center', gap: 15, paddingVertical: 20 }}><View style={{ padding: 6, borderWidth: 1, borderColor: c.gold, borderRadius: 40 }}><Avatar name={creator.displayName} uri={creator.photoURL} size={100} radius={32} /></View><Label>MEET YOUR PEOPLE</Label><View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><Text style={[type.title, { textAlign: 'center' }]}>{creator.displayName}</Text>{creator.isVerified && <Ionicons name="checkmark-circle" color={c.gold} size={22} />}</View>{creator.handle && <Text style={type.small}>@{creator.handle}</Text>}<Text style={[type.body, { textAlign: 'center' }]}>{creator.bio || 'A fellow explorer of stories and imagination.'}</Text></View></Reveal><View style={{ flexDirection: 'row', justifyContent: 'center', gap: 42, backgroundColor: c.surface, padding: 22, borderWidth: 1, borderColor: c.border, borderRadius: 22 }}><View style={{ alignItems: 'center', gap: 5 }}><Text style={type.heading}>{creator.followers?.length ?? 0}</Text><Text style={type.small}>Followers</Text></View><View style={{ alignItems: 'center', gap: 5 }}><Text style={type.heading}>{creator.following?.length ?? 0}</Text><Text style={type.small}>Following</Text></View></View>{uid !== user?.uid ? <><Button title={following ? 'Following ✓' : 'Follow this creator'} secondary={following} loading={busy} onPress={() => { void follow(); }} />{user && <Button secondary title="Block account" disabled={busy} onPress={block} />}</> : <Button title="Your profile" onPress={() => router.push('/(tabs)/profile')} />}{(load.data?.works.length ?? 0) > 0 && <View style={{ gap: 16 }}><Text style={type.heading}>Worlds they created</Text><ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 16 }}>{load.data?.works.map(work => <WorkCard key={work.id} work={work} width={145} />)}</ScrollView></View>}<Text style={[type.small, { textAlign: 'center' }]}>Follow a creator, then visit Following in your feed.</Text></ScrollView>;
+}

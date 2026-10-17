@@ -11,7 +11,10 @@ Website: `IleOtaku/Ileotaku`. Baseline for this native slice: PR #32 merge commi
 | Username login/availability | Existing server API, no direct email lookup | `/api/auth/username-login`, `/api/auth/username-availability` |
 | Username claim | Same atomic handle/profile transaction | `handles/{handleLower}` |
 | Feed | Existing eligibility query and reach policy | `creatorFeed/{postId}` |
-| Feed saves | Same account-owned saved-post snapshot | `users/{uid}/savedPosts/{postId}` |
+| Feed saves | Same account-owned save; originals rechecked before viewing | `users/{uid}/savedPosts/{postId}` |
+| Feed comments/replies | Atomic comment + engagement counter/score; live latest 100 | `creatorFeed/{postId}/comments/{commentId}` |
+| Follows | Atomic updates to both sides of the existing graph | `users/{uid}.following/followers` |
+| Blocking | Same block records, both-direction checks and live own-block filtering | `users/{uid}/blocked/{targetUid}` |
 | Creator activation | Existing server API checks durable restrictions | `/api/creator/account` |
 | Verification | PR #32 checklist/submission API | `/api/verification/application` |
 | Staff authority | Remains in website’s authenticated server endpoints | Creator moderation and review APIs |
@@ -23,3 +26,7 @@ Public Firebase client settings identify the project and are already shipped in 
 Firebase Auth’s React Native runtime exports `getReactNativePersistence`; its shared browser declaration omits that symbol. The narrowly annotated native-only import in `firebase.native.ts` uses the documented runtime export. Web previews use a separate `firebase.ts` module. Tests verify the persistent initializer and SDK reuse; a native device test must verify restoration across a cold app restart.
 
 The JS SDK keeps authentication between launches. Firestore access still needs a connection; this slice does not claim native Firestore disk persistence or an offline library. Existing image caching belongs to the native image component. Paid chapter content continues to be returned only after server authorization.
+
+Reader appearance, motion, autoplay and haptic preferences are device settings in AsyncStorage. Chapter bookmarks are device-local and scoped to the current account (or guest), work and chapter. These do not create new Firestore fields. Auto-saved paragraph position and percentage remain shared reading progress.
+
+Following scans the existing chronological feed and filters followed authors, without requiring a new composite index or restricting it to For-you eligibility. Both feed modes use the shared reach/age/visibility policy and both-direction block checks. An active post listens for engagement and availability changes; comments pause its player. Account/route-scoped loaders hide prior results immediately and reject late responses.

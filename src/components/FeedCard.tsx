@@ -1,0 +1,63 @@
+import { useEffect, useRef, useState } from 'react';
+import { Alert, ScrollView, Share, Text, View } from 'react-native';
+import { Image } from 'expo-image';
+import { LinearGradient } from 'expo-linear-gradient';
+import { router } from 'expo-router';
+import Ionicons from '@expo/vector-icons/Ionicons';
+import Animated, { ReduceMotion, useAnimatedStyle, useSharedValue, withDelay, withSequence, withSpring, withTiming } from 'react-native-reanimated';
+import { useSession } from '@/providers/Session';
+import { useExperience } from '@/providers/Experience';
+import { toggleLike, subscribePost } from '@/lib/data';
+import { saveFeedPost } from '@/lib/social';
+import { colors as c, fonts as f } from '@/lib/theme';
+import { isPublicContent, readableError, safeMediaUrl } from '@/lib/policy';
+import { Notice, type } from './ui';
+import { MotionPressable } from './Motion';
+import { Avatar } from './Avatar';
+import { FeedVideo } from './FeedVideo';
+import { viewerSees } from '@/shared/feedAlgorithm';
+import type { CreatorPost } from '@/shared/webTypes';
+export function FeedCard({ post: initialPost, active, muted, saved, openComments }: { post: CreatorPost; active: boolean; muted: boolean; saved: boolean; openComments: () => void }) {
+  const { user, profile } = useSession(), { haptic, reducedMotion } = useExperience();
+  const [override, setOverride] = useState<{ uid: string; liked: boolean } | null>(null), [saving, setSaving] = useState(false), [busy, setBusy] = useState(false), [mediaWidth, setMediaWidth] = useState(1), [imageIndex, setImageIndex] = useState(0), [expanded, setExpanded] = useState(false);
+  const [live, setLive] = useState<{ post: CreatorPost | null; error: boolean } | null>(null);
+  const post = live?.post ?? initialPost;
+  useEffect(() => {
+    if (!active) return;
+    return subscribePost(initialPost.id, value => {
+      setLive({ post: value, error: false });
+      setOverride(previous => previous && value?.likes.includes(previous.uid) === previous.liked ? null : previous);
+    }, () => setLive({ post: null, error: true }));
+  }, [active, initialPost.id]);
+  const lock = useRef(false), saveLock = useRef(false), burst = useSharedValue(0);
+  const liked = override?.uid === user?.uid ? override?.liked ?? false : post.likes.includes(user?.uid ?? '');
+  const animated = useAnimatedStyle(() => ({ opacity: Math.min(1, burst.get()), transform: [{ scale: burst.get() }, { rotate: '-12deg' }] }));
+  function celebrate() { if (!reducedMotion) burst.set(withSequence(withSpring(1, { damping: 12, stiffness: 260, reduceMotion: ReduceMotion.System }), withDelay(300, withTiming(0, { duration: 220, reduceMotion: ReduceMotion.System })))); }
+  async function like(onlyLike = false) {
+    if (!user) { router.push('/auth'); return; }
+    if (lock.current) return;
+    if (onlyLike && liked) { celebrate(); haptic(); return; }
+    lock.current = true; setBusy(true);
+    const next = onlyLike || !liked;
+    setOverride({ uid: user.uid, liked: next }); if (next) celebrate(); haptic();
+    try { await toggleLike(user.uid, { ...post, likes: liked ? [...new Set([...post.likes, user.uid])] : post.likes.filter(id => id !== user.uid) }); }
+    catch (e) { setOverride({ uid: user.uid, liked }); Alert.alert('Couldn’t like this post', readableError(e)); } finally { lock.current = false; setBusy(false); }
+  }
+  async function save() {
+    if (!user) { router.push('/auth'); return; }
+    if (saveLock.current) return;
+    saveLock.current = true; setSaving(true);
+    try { await saveFeedPost(user.uid, post, saved); haptic('success'); }
+    catch (e) { Alert.alert('Couldn’t save this post', readableError(e)); } finally { saveLock.current = false; setSaving(false); }
+  }
+  if ((live && !live.post) || !isPublicContent(post, profile?.isAdult) || !viewerSees(post, user?.uid, profile?.following?.includes(post.uid) ?? false)) return <Notice title={live?.error ? 'This moment couldn’t refresh.' : 'This moment has moved on.'} detail="Swipe for another discovery, or pull down to refresh." />;
+  const video = safeMediaUrl(post.videoUrl), images = post.attachments.map(safeMediaUrl).filter((url): url is string => !!url);
+  return <View onLayout={e => setMediaWidth(e.nativeEvent.layout.width)} style={{ flex: 1, backgroundColor: '#080705' }}>
+    {video ? <FeedVideo url={video} active={active} muted={muted} onDoubleTap={() => { void like(true); }} /> : images.length ? <ScrollView horizontal pagingEnabled showsHorizontalScrollIndicator={false} onMomentumScrollEnd={event => setImageIndex(Math.round(event.nativeEvent.contentOffset.x / mediaWidth))} contentContainerStyle={{ flexGrow: 1 }} style={{ flex: 1 }}>{images.map((url, index) => <Image key={`${url}:${index}`} source={url} accessibilityLabel={`Post image ${index + 1} of ${images.length}`} style={{ width: mediaWidth, height: '100%' }} contentFit="contain" />)}</ScrollView> : <View style={{ flex: 1, padding: 35, paddingRight: 78, justifyContent: 'center' }}><Ionicons name="sparkles-outline" size={28} color={c.gold} /><Text style={[type.title, { fontSize: 27, marginTop: 24 }]} numberOfLines={expanded ? undefined : 8}>{post.content}</Text></View>}
+    {(video || images.length > 0) && <LinearGradient pointerEvents="none" colors={['transparent', '#08070520', '#080705ee']} style={{ position: 'absolute', left: 0, right: 0, bottom: 24, height: '47%' }} />}
+    <Animated.View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={[{ position: 'absolute', top: '40%', alignSelf: 'center' }, animated]}><Ionicons name="heart" size={100} color="#f0c96a" /></Animated.View>
+    {images.length > 1 && <View pointerEvents="none" style={{ position: 'absolute', top: 18, right: 18, paddingHorizontal: 11, paddingVertical: 6, backgroundColor: '#0009', borderRadius: 20 }}><Text style={{ color: c.text, fontFamily: f.semibold, fontSize: 11 }}>{imageIndex + 1}/{images.length}</Text></View>}
+    <View pointerEvents="box-none" style={{ position: 'absolute', bottom: 38, left: 20, right: 78, gap: 9 }}><MotionPressable accessibilityLabel={`View ${post.displayName}'s profile`} onPress={() => router.push({ pathname: '/creator/[uid]', params: { uid: post.uid } })} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44 }}><Avatar name={post.displayName} uri={post.photoURL} size={34} /><Text style={{ fontFamily: f.title, color: c.text, fontSize: 15, flexShrink: 1 }} numberOfLines={1}>{post.displayName}</Text>{post.isVerified && <Ionicons name="checkmark-circle" size={16} color={post.verifiedType === 'publisher' ? '#a855f7' : '#78b5ef'} />}</MotionPressable>{(video || images.length > 0) && <MotionPressable feedback={false} accessibilityLabel={expanded ? 'Show less caption' : 'Expand caption'} onPress={() => setExpanded(!expanded)}><Text style={{ color: c.text, fontFamily: f.body, fontSize: 13, lineHeight: 21, textShadowColor: '#000', textShadowRadius: 8 }} numberOfLines={expanded ? 10 : 3}>{post.content}</Text>{post.content.length > 120 && <Text style={{ color: c.goldLight, fontFamily: f.semibold, fontSize: 10, marginTop: 5 }}>{expanded ? 'Less' : 'Read more'}</Text>}</MotionPressable>}</View>
+    <View style={{ position: 'absolute', right: 12, bottom: 32, gap: 14, alignItems: 'center' }}><MotionPressable feedback={false} accessibilityLabel={liked ? 'Unlike post' : 'Like post'} accessibilityState={{ selected: liked }} onPress={() => { void like(); }} disabled={busy} style={{ alignItems: 'center', minWidth: 48, minHeight: 48, gap: 3 }}><Ionicons name={liked ? 'heart' : 'heart-outline'} color={liked ? '#f18273' : c.text} size={30} /><Text style={{ fontFamily: f.semibold, color: c.text, fontSize: 10 }}>{post.likes.length + (liked ? 1 : 0) - (post.likes.includes(user?.uid ?? '') ? 1 : 0)}</Text></MotionPressable><MotionPressable accessibilityLabel="Open comments" onPress={openComments} style={{ minWidth: 48, minHeight: 48, alignItems: 'center', gap: 3 }}><Ionicons name="chatbubble-ellipses-outline" color={c.text} size={27} /><Text style={{ fontFamily: f.semibold, color: c.text, fontSize: 10 }}>{post.commentCount}</Text></MotionPressable><MotionPressable feedback={false} accessibilityLabel={saved ? 'Unsave post' : 'Save post'} accessibilityState={{ selected: saved }} onPress={() => { void save(); }} disabled={saving} style={{ padding: 11 }}><Ionicons name={saved ? 'bookmark' : 'bookmark-outline'} color={saved ? c.gold : c.text} size={26} /></MotionPressable><MotionPressable accessibilityLabel="Share post" style={{ padding: 11 }} onPress={() => { void Share.share({ message: `Discover this on IleOtaku: https://ileotaku.com/feed/${encodeURIComponent(post.id)}` }).catch(() => {}); }}><Ionicons name="paper-plane-outline" color={c.text} size={25} /></MotionPressable></View>
+  </View>;
+}

@@ -5,11 +5,13 @@ import { calculateForYouScore } from '@/shared/forYouScore';
 import { firebase } from './firebase';
 import { api } from './api';
 import { isPublicContent } from './policy';
+import { blockedAuthors, normalizePost } from './social';
 
 export type Cursor = QueryDocumentSnapshot<DocumentData> | null;
 export async function catalog(cursor: Cursor = null, isAdult = false) {
   const base = query(collection(firebase().db, 'publishedSeries'), orderBy('publishedAt', 'desc'));
   const snap = await getDocs(cursor ? query(base, startAfter(cursor), limit(40)) : query(base, limit(40)));
+  if (snap.empty && snap.metadata.fromCache) throw Error('Connect to the internet to discover new worlds.');
   return { items: snap.docs.filter(d => isPublicContent(d.data(), isAdult)).map(d => ({ ...d.data(), id: d.id } as PublishedSeries)), cursor: snap.docs.at(-1) ?? null, hasMore: snap.size === 40 };
 }
 export async function getWork(id: string) {
@@ -37,21 +39,25 @@ export async function libraryWorks(ids: string[], isAdult = false) {
 export function saveProgress(uid: string, workId: string, progress: ReadingProgressEntry) {
   return updateDoc(doc(firebase().db, 'users', uid), new FieldPath('readingProgress', workId), progress);
 }
-export async function feedPage(profile: UserProfile | null, cursor: Cursor = null) {
+export async function feedPage(profile: UserProfile | null, cursor: Cursor = null, mode: 'forYou' | 'following' = 'forYou') {
   const { db, auth } = firebase();
-  const base = query(collection(db, 'creatorFeed'), where('forYouEligible', '==', true), orderBy('forYouScore', 'desc'));
+  if (mode === 'following' && !profile?.following?.length) return { items: [], cursor: null, hasMore: false };
+  const base = mode === 'following' ? query(collection(db, 'creatorFeed'), orderBy('createdAt', 'desc')) : query(collection(db, 'creatorFeed'), where('forYouEligible', '==', true), orderBy('forYouScore', 'desc'));
   let next = cursor, hasMore = true;
   const items: CreatorPost[] = [];
   // Match the web's reach rules and scan past ineligible candidates without dropping a cursor.
   for (let round = 0; round < 4 && items.length < 12 && hasMore; round++) {
     const snap = await getDocs(next ? query(base, startAfter(next), limit(24)) : query(base, limit(24)));
+    if (snap.empty && snap.metadata.fromCache) throw Error('Connect to the internet to refresh your feed.');
     hasMore = snap.size === 24;
+    const blocked = await blockedAuthors(auth.currentUser?.uid, snap.docs.map(row => row.data().uid as string));
     if (!snap.size) break;
     for (const d of snap.docs) {
       next = d;
       const raw = d.data() as CreatorPost;
-      const post: CreatorPost = { ...raw, id: d.id, likes: Array.isArray(raw.likes) ? raw.likes : [], attachments: Array.isArray(raw.attachments) ? raw.attachments : [], commentCount: raw.commentCount ?? 0, viewCount: raw.viewCount ?? 0, watchTime: raw.watchTime ?? 0 };
-      if (isPublicContent(raw, profile?.isAdult) && viewerSees(post, auth.currentUser?.uid, profile?.following?.includes(post.uid) ?? false)) items.push(post);
+      const post = normalizePost(raw, d.id);
+      const follows = profile?.following?.includes(post.uid) ?? false;
+      if (!blocked.has(post.uid) && (mode !== 'following' || follows) && isPublicContent(raw, profile?.isAdult) && viewerSees(post, auth.currentUser?.uid, follows)) items.push(post);
       if (items.length >= 12) { hasMore = true; break; }
     }
   }
@@ -64,4 +70,16 @@ export async function toggleLike(uid: string, post: CreatorPost) {
 }
 export function subscribeSaved(uid: string, callback: (ids: Set<string>) => void, error: (error: Error) => void) {
   return onSnapshot(collection(firebase().db, 'users', uid, 'savedPosts'), s => callback(new Set(s.docs.map(d => d.id))), error);
+}
+
+export async function publishedByCreator(uid: string, isAdult = false) {
+  const snap = await getDocs(query(collection(firebase().db, 'publishedSeries'), where('authorId', '==', uid), limit(40)));
+  return snap.docs.filter(row => isPublicContent(row.data(), isAdult)).map(row => ({ ...row.data(), id: row.id } as PublishedSeries)).sort((a, b) => (Date.parse(b.publishedAt) || 0) - (Date.parse(a.publishedAt) || 0));
+}
+
+export function subscribePost(id: string, callback: (post: CreatorPost | null) => void, error: (error: Error) => void) {
+  return onSnapshot(doc(firebase().db, 'creatorFeed', id), snapshot => {
+    if (!snapshot.exists() && snapshot.metadata.fromCache) return;
+    callback(snapshot.exists() ? normalizePost(snapshot.data() as CreatorPost, snapshot.id) : null);
+  }, error);
 }
