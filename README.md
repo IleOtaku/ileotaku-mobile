@@ -23,6 +23,7 @@ Optional `.env.local` values can override the public client settings in `config/
 
 ## Native experience
 
+- Custom [Worlds navigation](docs/NATIVE_NAVIGATION.md): a floating launcher and full-screen native switcher replace the permanent tab bar. Screens retain their state/history, the feed fills the screen and pauses under the switcher, and secondary pages use an icon-only back control.
 - Persistent email/password and username login; signup with an atomic username reservation, age field and email verification; password reset.
 - Real-time profile updates, editable name/username/bio and safe creator activation through the existing authenticated API.
 - Swipeable cover spotlights with depth, genre/format filters, newest/most-read sorting, a surprise-me pick and search within the paginated catalogue. A continue-reading shelf uses the same saved progress as the web.
@@ -32,7 +33,7 @@ Optional `.env.local` values can override the public client settings in `config/
 - Vertical For you and Following feeds use the web reach policy. Native video supports play/pause, seeking, mute and double-tap likes with a heart burst. Swipe through image galleries, expand captions and share through the system sheet. Playback stops on tab changes, backgrounding, comments and the tour.
 - Native comments/replies and comment likes/removal share the web collections. Text and engagement counters commit in a transaction. Public profiles link to published works, follow/unfollow, blocking and native unblock controls in Preferences. Saved moments re-read original posts so old snapshots cannot resurrect removed/restricted posts.
 - Native [Clip Studio](docs/CLIP_STUDIO.md): gallery/Files imports, local preview, trim, centred aspect crop, cover frame, audio controls, captions/editor credits, account-scoped device drafts, real MP4 preparation, system sharing and retry-safe shared-feed publishing.
-- Spring press feedback, animated tab icons and entrances, optional haptics, device preferences, reduced-motion support and an autoplay toggle. System reduced motion is always respected. Only the four font weights in use ship in the bundle.
+- Spring press feedback, staggered entrances, optional haptics, device preferences, reduced-motion support and an autoplay toggle. System reduced motion is always respected. Only the four font weights in use ship in the bundle.
 - Skippable first-guest/recent-signup onboarding, remembered per account/device and replayable from Profile.
 - Native verification checklist and application using the web API introduced in merged PR #32. Its web deployment and Firestore rules must be deployed together before testing creator workflows.
 - Error/retry states, request cancellation/deadlines, and a release workflow for a signed APK/AAB.
@@ -53,7 +54,7 @@ npm run bundle:android
 npm run bundle:ios
 ```
 
-`check` runs TypeScript, ESLint and 28 behavioral tests for authentication, visibility, onboarding, reach, preferences, reading/library boundaries, account isolation, comments and native studio media/draft/publish handling.
+`check` runs TypeScript, ESLint and 31 behavioral tests for authentication, visibility, onboarding, reach, preferences, reading/library boundaries, account isolation, comments, native studio media/draft/publish handling and custom navigation behavior.
 
 Android and iOS **JavaScript/Hermes bundles** have been generated locally. This is not an APK/IPA or device test. Authenticated end-to-end syncing and signed native binaries still need device QA and the Expo build account. No test creates production accounts or writes production content.
 

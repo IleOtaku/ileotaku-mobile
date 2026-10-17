@@ -9,18 +9,19 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { ExperienceProvider, useExperience } from '@/providers/Experience';
 import { View } from 'react-native';
 import { SessionProvider, useSession } from '@/providers/Session';
-import { colors as c, fonts as f } from '@/lib/theme';
+import { colors as c } from '@/lib/theme';
 import { Busy, Notice } from '@/components/ui';
 import { firebaseReady } from '@/lib/config';
 import { signOut } from 'firebase/auth';
 import { firebase } from '@/lib/firebase';
+import { BackAffordance } from '@/components/BackAffordance';
 import { Onboarding } from '@/components/Onboarding';
 
 function Navigation() {
   const { profile } = useSession();
   const { reducedMotion } = useExperience();
   if (profile?.isBanned) return <Notice title="Account unavailable" detail="Contact IleOtaku support to appeal this account restriction." action="Sign out" onAction={() => { void signOut(firebase().auth); }} />;
-  return <><Stack screenOptions={{ animation: reducedMotion ? 'none' : 'slide_from_right', headerStyle: { backgroundColor: c.bg }, headerTintColor: c.text, headerTitleStyle: { fontFamily: f.title }, contentStyle: { backgroundColor: c.bg }, headerShadowVisible: false }}><Stack.Screen name="(tabs)" options={{ headerShown: false }} /><Stack.Screen name="auth" options={{ title: '', presentation: 'modal' }} /><Stack.Screen name="work/[id]" options={{ title: 'Discover' }} /><Stack.Screen name="read/[workId]/[chapterId]" options={{ title: 'Reading' }} /><Stack.Screen name="settings" options={{ title: 'Make yourself at home' }} /><Stack.Screen name="creator/[uid]" options={{ title: 'Creator' }} /><Stack.Screen name="saved" options={{ title: 'Saved moments' }} /><Stack.Screen name="studio" options={{ title: 'Clip Studio' }} /><Stack.Screen name="verification" options={{ title: 'Creator verification' }} /></Stack><Onboarding /></>;
+  return <><Stack screenOptions={{ animation: reducedMotion ? 'none' : 'slide_from_right', header: () => <BackAffordance />, contentStyle: { backgroundColor: c.bg }, headerShadowVisible: false }}><Stack.Screen name="(tabs)" options={{ headerShown: false }} /><Stack.Screen name="auth" options={{ title: '', presentation: 'modal' }} /><Stack.Screen name="work/[id]" options={{ title: 'Discover' }} /><Stack.Screen name="read/[workId]/[chapterId]" options={{ title: 'Reading' }} /><Stack.Screen name="settings" options={{ title: 'Make yourself at home' }} /><Stack.Screen name="creator/[uid]" options={{ title: 'Creator' }} /><Stack.Screen name="saved" options={{ title: 'Saved moments' }} /><Stack.Screen name="studio" options={{ title: 'Clip Studio' }} /><Stack.Screen name="verification" options={{ title: 'Creator verification' }} /></Stack><Onboarding /></>;
 }
 export default function RootLayout() {
   const [loaded, error] = useFonts({ Syne_500Medium, Syne_700Bold, NotoSans_400Regular, NotoSans_600SemiBold });

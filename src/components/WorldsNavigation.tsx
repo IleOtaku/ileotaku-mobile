@@ -1,0 +1,102 @@
+import { useEffect, useState, type ComponentProps } from 'react';
+import { AppState, Keyboard, Modal, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { router, type Tabs } from 'expo-router';
+import { LinearGradient } from 'expo-linear-gradient';
+import Ionicons from '@expo/vector-icons/Ionicons';
+import { useExperience } from '@/providers/Experience';
+import { setWorldsOpen } from '@/lib/worlds';
+import { colors as c, fonts as f } from '@/lib/theme';
+import { MotionPressable, Reveal } from './Motion';
+import { Label, type } from './ui';
+
+type NavigationProps = Parameters<NonNullable<ComponentProps<typeof Tabs>['tabBar']>>[0];
+const worlds = [
+  { route: 'index', label: 'Discover', detail: 'Find your next obsession.', icon: 'planet-outline', number: '01', accent: '#f0c96a', background: '#302315' },
+  { route: 'feed', label: 'Watch', detail: 'A fresh perspective. One swipe away.', icon: 'play-outline', number: '02', accent: '#eaa28a', background: '#321d1a' },
+  { route: 'library', label: 'Library', detail: 'The worlds you keep.', icon: 'book-outline', number: '03', accent: '#a7c9b1', background: '#182a23' },
+  { route: 'profile', label: 'You', detail: 'Your corner of the universe.', icon: 'finger-print-outline', number: '04', accent: '#bdb1e8', background: '#251f35' },
+] as const;
+type World = typeof worlds[number];
+
+/** The navigator owns history and screen state; its only visible control is this launcher. */
+export function WorldsNavigation({ state, descriptors, emitter, navigateToTab }: NavigationProps) {
+  const [open, setOpen] = useState(false), [keyboard, setKeyboard] = useState(false);
+  const { reducedMotion } = useExperience(), insets = useSafeAreaInsets(), { height } = useWindowDimensions();
+  const current = state.routes[state.index]?.name;
+  const navigation = descriptors[state.routes[state.index]?.key ?? '']?.navigation;
+  useEffect(() => { setWorldsOpen(open); return () => setWorldsOpen(false); }, [open]);
+  useEffect(() => {
+    const show = Keyboard.addListener('keyboardDidShow', () => setKeyboard(true));
+    const hide = Keyboard.addListener('keyboardDidHide', () => setKeyboard(false));
+    const app = AppState.addEventListener('change', value => { if (value !== 'active') setOpen(false); });
+    const blur = navigation?.addListener('blur', () => setOpen(false));
+    return () => { show.remove(); hide.remove(); app.remove(); blur?.(); };
+  }, [navigation]);
+  function choose(world: World) {
+    const route = state.routes.find(route => route.name === world.route);
+    if (!route) return;
+    const event = emitter.emit({ type: 'tabPress', target: route.key, canPreventDefault: true });
+    if (event.defaultPrevented) return;
+    setOpen(false);
+    if (route.name !== current) navigateToTab(route.key);
+  }
+  const compact = height < 760;
+  return <>
+    {!keyboard && <View pointerEvents="box-none" style={[styles.launcherPosition, { bottom: Math.max(insets.bottom, 12) + 14, right: Math.max(insets.right, 0) + 20 }]}>
+      <MotionPressable accessibilityLabel="Open IleOtaku worlds" accessibilityHint="Switch between Discover, Watch, Library and You, or open Clip Studio." accessibilityState={{ expanded: open }} aria-expanded={open} onPress={() => { Keyboard.dismiss(); setOpen(true); }} style={styles.launcher}>
+        <LinearGradient pointerEvents="none" colors={['#f0c96a', '#c08a26', '#80501e']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
+        <View pointerEvents="none" style={styles.launcherRing} /><Ionicons name="planet-outline" color={c.bg} size={27} /><Text style={styles.launcherLabel}>Worlds</Text>
+      </MotionPressable>
+    </View>}
+    <Modal visible={open} transparent animationType={reducedMotion ? 'none' : 'fade'} presentationStyle="overFullScreen" statusBarTranslucent navigationBarTranslucent onRequestClose={() => setOpen(false)}>
+      <View accessibilityViewIsModal style={styles.canvas}>
+        <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={StyleSheet.absoluteFill}>
+          <LinearGradient colors={['#392817', '#15110e', c.bg]} locations={[0, 0.38, 1]} start={{ x: 1, y: 0 }} end={{ x: 0, y: 0.8 }} style={StyleSheet.absoluteFill} />
+          <View style={styles.orbitOuter} /><View style={styles.orbitInner} /><View style={styles.orbitDot} />
+        </View>
+        <SafeAreaView style={{ flex: 1 }} edges={['top', 'bottom', 'left', 'right']}>
+          <View style={styles.menuHeader}><View style={{ flexDirection: 'row', alignItems: 'center', gap: 9 }}><Ionicons name="planet" size={21} color={c.goldLight} /><Text style={styles.wordmark}>ÍLÉOTAKU</Text></View><View style={{ flexDirection: 'row', gap: 8 }}><MotionPressable accessibilityLabel="App preferences" onPress={() => { setOpen(false); router.push('/settings'); }} style={styles.close}><Ionicons name="options-outline" size={21} color={c.goldLight} /></MotionPressable><MotionPressable accessibilityLabel="Close worlds" onPress={() => setOpen(false)} style={styles.close}><Ionicons name="close" size={23} color={c.text} /></MotionPressable></View></View>
+          <ScrollView bounces={false} showsVerticalScrollIndicator={false} contentContainerStyle={styles.menuContent}>
+            <Reveal style={{ gap: 10 }}><Label>FOLLOW YOUR CURIOSITY</Label><Text accessibilityRole="header" style={[styles.headline, compact && { fontSize: 46, lineHeight: 50 }]}>Where to{ '\n' }next<Text style={{ color: c.goldLight }}>?</Text></Text></Reveal>
+            <View style={{ gap: 12 }}>
+              {[worlds.slice(0, 2), worlds.slice(2)].map((row, index) => <View key={index} style={{ flexDirection: 'row', gap: 12 }}>{row.map((world, column) => <Reveal key={world.route} delay={45 + (index * 2 + column) * 35} style={{ flex: 1, marginTop: column ? 18 : 0 }}><WorldCard world={world} selected={current === world.route} compact={compact} onPress={() => choose(world)} /></Reveal>)}</View>)}
+            </View>
+            <Reveal delay={160}><MotionPressable accessibilityLabel="Open Clip Studio" onPress={() => { setOpen(false); router.push('/studio'); }} style={styles.studio}>
+              <View style={styles.studioIcon}><Ionicons name="add" size={29} color={c.goldLight} /></View><View style={{ flex: 1, gap: 4 }}><Text style={styles.studioTitle}>Make something.</Text><Text style={type.small}>Your clips. Your stories. Your spark.</Text></View><Ionicons name="arrow-up-right-box-outline" size={21} color={c.goldLight} />
+            </MotionPressable></Reveal>
+            <Text style={[type.small, { color: c.dim, textAlign: 'center', paddingVertical: 4 }]}>A place for every part of you.</Text>
+          </ScrollView>
+        </SafeAreaView>
+      </View>
+    </Modal>
+  </>;
+}
+
+function WorldCard({ world, selected, compact, onPress }: { world: World; selected: boolean; compact: boolean; onPress: () => void }) {
+  return <MotionPressable accessibilityLabel={`Go to ${world.label}`} accessibilityState={{ selected }} aria-pressed={selected} onPress={onPress} style={[styles.world, { minHeight: compact ? 144 : 162, ...(compact ? { padding: 16, gap: 16 } : {}), borderColor: selected ? world.accent : '#ffffff15' }]}>
+    <LinearGradient pointerEvents="none" colors={[world.background, '#12110f']} style={StyleSheet.absoluteFill} />
+    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}><Ionicons name={world.icon} size={28} color={world.accent} />{selected ? <Ionicons name="checkmark-circle" size={18} color={world.accent} /> : <Text style={{ color: '#ffffff45', fontFamily: f.semibold, fontSize: 10 }}>{world.number}</Text>}</View>
+    <View style={{ gap: 6 }}><Text style={{ fontFamily: f.title, fontSize: 21, color: c.text }}>{world.label}</Text><Text style={{ fontFamily: f.body, fontSize: 11, lineHeight: 17, color: '#c2b8a9' }}>{world.detail}</Text></View>
+  </MotionPressable>;
+}
+
+const styles = StyleSheet.create({
+  launcherPosition: { position: 'absolute', zIndex: 20 },
+  launcher: { width: 66, minHeight: 66, paddingVertical: 9, borderRadius: 24, alignItems: 'center', justifyContent: 'center', overflow: 'hidden', gap: 1, borderWidth: 1, borderColor: '#f8dc9390', shadowColor: '#000', shadowOpacity: 0.45, shadowRadius: 16, shadowOffset: { width: 0, height: 6 }, elevation: 8 },
+  launcherRing: { position: 'absolute', width: 82, height: 82, borderRadius: 41, borderWidth: 1, borderColor: '#fff8', left: 20, top: -27, transform: [{ rotate: '24deg' }] },
+  launcherLabel: { fontFamily: f.semibold, fontSize: 9, color: '#241706', letterSpacing: 0.4 },
+  canvas: { flex: 1, backgroundColor: c.bg },
+  orbitOuter: { position: 'absolute', width: 520, height: 520, borderRadius: 260, borderWidth: 1, borderColor: '#d4a84322', top: -160, right: -230 },
+  orbitInner: { position: 'absolute', width: 380, height: 380, borderRadius: 190, borderWidth: 1, borderColor: '#d4a84322', top: -90, right: -160 },
+  orbitDot: { position: 'absolute', width: 12, height: 12, borderRadius: 6, backgroundColor: '#d4a843', top: 182, right: 25 },
+  menuHeader: { paddingHorizontal: 24, paddingTop: 10, paddingBottom: 8, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  wordmark: { color: c.goldLight, fontFamily: f.title, fontSize: 13, letterSpacing: 3 },
+  close: { width: 44, height: 44, borderRadius: 22, backgroundColor: '#ffffff0b', borderWidth: 1, borderColor: '#ffffff20', alignItems: 'center', justifyContent: 'center' },
+  menuContent: { paddingHorizontal: 24, paddingTop: 18, paddingBottom: 20, gap: 22, maxWidth: 620, width: '100%', alignSelf: 'center' },
+  headline: { color: c.text, fontFamily: f.title, fontSize: 56, lineHeight: 59, letterSpacing: -2 },
+  world: { overflow: 'hidden', borderRadius: 24, borderWidth: 1, padding: 18, gap: 24, justifyContent: 'space-between', flex: 1 },
+  studio: { padding: 18, borderRadius: 24, borderWidth: 1, borderColor: '#d4a84355', flexDirection: 'row', alignItems: 'center', gap: 14, backgroundColor: '#d4a8430a', minHeight: 88 },
+  studioIcon: { width: 44, height: 44, borderRadius: 16, borderWidth: 1, borderColor: '#d4a84366', backgroundColor: '#d4a84314', alignItems: 'center', justifyContent: 'center' },
+  studioTitle: { fontFamily: f.title, fontSize: 17, color: c.goldLight },
+});
