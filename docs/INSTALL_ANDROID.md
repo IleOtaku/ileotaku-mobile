@@ -1,33 +1,42 @@
 # Install ÍléOtaku on Android
 
-The `preview` build produces a signed APK that runs by itself on your phone. There is no APK attached to this source-code change yet: the Expo build project and Android signing identity need their first setup.
+The `preview` build produces a signed APK that runs by itself on your phone. The existing Expo project's public ID is saved in `config/eas.public.json`. The first signed build still needs Expo login and Android signing setup.
 
 ## First build
 
-Use a computer with Node 22.13+ and access to this private GitHub repository. No Android Studio is needed.
+Use a computer with **Node 24 LTS, at least 24.12.0**, and access to this private GitHub repository. Firebase requires Node 24.12.0+, even though Expo's own minimum is lower. `.nvmrc`, GitHub Actions and all EAS build profiles pin Node 24.20.0. No Android Studio is needed.
+
+If you use nvm, run `nvm install` and `nvm use` in the repository folder. Otherwise install [Node 24 LTS](https://nodejs.org/en/download/), reopen Terminal and check `node -v` and `npm -v`.
+
+On macOS, check `sw_vers -productVersion` first: official Node 24 binaries [require macOS 13.5 or newer](https://nodejs.org/en/blog/migrations/v22-to-v24).
 
 ```sh
 git clone https://github.com/IleOtaku/ileotaku-mobile.git
 cd ileotaku-mobile
 npm ci
 npx eas-cli@latest login
-npx eas-cli@latest init
-```
-
-Choose the Expo account or organization that should own IleOtaku. This creates/links the build project; the Firebase database stays the same.
-
-If you already created the Expo project and linked its GitHub repository on the Expo website, keep that project. Linking the repository does not save its Project ID in this source code. Skip `eas init` and copy that existing project's ID in the next step.
-
-Copy its **Project ID** from Expo → `ileotaku-mobile` → Settings → General, then run:
-
-```sh
-npm run configure:expo -- YOUR_EAS_PROJECT_UUID
 npm run build:preview
 ```
 
-This repository uses a dynamic `app.config.ts`. If `eas init` says it cannot write that file automatically, save the project ID with `configure:expo` above. The command writes only the public project identifier to `config/eas.public.json`; commit that file so future builds use the same project. An existing `EAS_PROJECT_ID` environment override takes priority.
+Sign into the Expo account with access to the existing IleOtaku project. No new `eas init` is needed. The Firebase database stays the same. An existing `EAS_PROJECT_ID` environment override takes priority over the saved ID.
+
+If you downloaded a ZIP instead of cloning, extract it and open Terminal in that extracted folder, then start at `npm ci`. `git pull` only applies to a clone. Allow EAS to initialize Git if prompted.
 
 For this app’s first Android build, let EAS generate and securely store the keystore when prompted. If this application ID has already been distributed, select its existing signing identity. Keep that identity for later updates. The configured Android application ID is `com.ileotaku.mobile`.
+
+## npm stops with `ECOMPROMISED` / `Lock compromised`
+
+This error can occur while `npx` installs EAS CLI, before Expo login or a build starts. Check that Node 24 and its bundled npm are active with `node -v` and `npm -v`. npm 11.6.3 included a fix for lock-handling failures; npm 11.6.2 predates that fix. The repository's pinned Node version includes a newer npm. After updating Node, run `npm ci` again.
+
+If the lock error persists, try a fresh temporary npm cache in this Terminal session:
+
+```sh
+export npm_config_cache="$(mktemp -d -t ileotaku-npm)"
+npx --yes eas-cli@latest login
+npm run build:preview
+```
+
+This retry leaves the existing npm cache, project lockfile and app source in place. The cache override lasts for this Terminal session. See [npm's lock-handling fix](https://github.com/npm/cli/pull/8733) and [npm cache configuration](https://docs.npmjs.com/cli/v11/using-npm/config/#cache).
 
 ## Install the finished APK
 

@@ -9,6 +9,8 @@ const media = JSON.parse(fs.readFileSync(new URL('../config/media.public.json', 
 const required = { apiKey: 'API_KEY', authDomain: 'AUTH_DOMAIN', projectId: 'PROJECT_ID', storageBucket: 'STORAGE_BUCKET', messagingSenderId: 'MESSAGING_SENDER_ID', appId: 'APP_ID' };
 const config = Object.fromEntries(Object.entries(required).map(([key, suffix]) => [key, env[`EXPO_PUBLIC_FIREBASE_${suffix}`] || defaults[key]]));
 const errors = [];
+const [nodeMajor, nodeMinor] = process.versions.node.split('.').map(Number);
+if (nodeMajor !== 24 || nodeMinor < 12) errors.push(`Use Node 24 LTS, version 24.12.0 or newer within Node 24 (current: ${process.version}). The Firebase SDK requires it. The repository pins Node 24.20.0 in .nvmrc.`);
 for (const [key, value] of Object.entries(config)) if (!value || /placeholder|example|build-only/i.test(value)) errors.push(`Missing real public Firebase setting: ${key}`);
 if (config.projectId !== 'ileotaku-17a2d') errors.push('Production must share ileotaku.com’s existing Firebase project.');
 if ((env.EXPO_PUBLIC_API_ORIGIN || 'https://ileotaku.com') !== 'https://ileotaku.com') errors.push('Production API origin must be https://ileotaku.com.');

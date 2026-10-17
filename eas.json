@@ -2,6 +2,7 @@
   "cli": { "version": ">= 18.0.0", "appVersionSource": "remote" },
   "build": {
     "development": {
+      "node": "24.20.0",
       "developmentClient": true,
       "distribution": "internal",
       "environment": "development",
@@ -9,12 +10,14 @@
       "ios": { "image": "latest" }
     },
     "preview": {
+      "node": "24.20.0",
       "distribution": "internal",
       "environment": "preview",
       "android": { "buildType": "apk", "image": "latest" },
       "ios": { "image": "latest" }
     },
     "production": {
+      "node": "24.20.0",
       "autoIncrement": true,
       "environment": "production",
       "android": { "buildType": "app-bundle", "image": "latest" },
