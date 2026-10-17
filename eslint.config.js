@@ -8,7 +8,7 @@ module.exports = defineConfig([
     ignores: ['dist/**'],
   },
   {
-    files: ['src/components/FeedVideo.tsx'],
+    files: ['src/components/FeedVideo.tsx', 'src/components/ClipPreview.tsx'],
     // Expo VideoPlayer is a mutable native handle. These assignments use its documented API.
     rules: { 'react-hooks/immutability': 'off' },
   },

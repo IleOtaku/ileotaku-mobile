@@ -1,6 +1,6 @@
 # Shared backend and source boundaries
 
-Website: `IleOtaku/Ileotaku`. Baseline for this native slice: PR #32 merge commit `831fd861c6f519134ae115a8cca967ee60b02230` (includes merged PR #31).
+Website: `IleOtaku/Ileotaku`. Shared-contract snapshot: PR #32 head `831fd861c6f519134ae115a8cca967ee60b02230` (includes PR #31), merged to main as `3fcaabe3cab0ccc1dd69160d4b0e67ed12924cc7`.
 
 | Data/action | Native integration | Shared source |
 | --- | --- | --- |
@@ -11,6 +11,8 @@ Website: `IleOtaku/Ileotaku`. Baseline for this native slice: PR #32 merge commi
 | Username login/availability | Existing server API, no direct email lookup | `/api/auth/username-login`, `/api/auth/username-availability` |
 | Username claim | Same atomic handle/profile transaction | `handles/{handleLower}` |
 | Feed | Existing eligibility query and reach policy | `creatorFeed/{postId}` |
+| Clip publishing | Transaction reads current profile, writes web-compatible post and score; draft ID prevents duplicates | `creatorFeed/{draftId}` |
+| Clip source/render | Existing public unsigned-upload preset and delivery transforms; no second storage backend | Website’s Cloudinary cloud |
 | Feed saves | Same account-owned save; originals rechecked before viewing | `users/{uid}/savedPosts/{postId}` |
 | Feed comments/replies | Atomic comment + engagement counter/score; live latest 100 | `creatorFeed/{postId}/comments/{commentId}` |
 | Follows | Atomic updates to both sides of the existing graph | `users/{uid}.following/followers` |
@@ -28,5 +30,7 @@ Firebase Auth’s React Native runtime exports `getReactNativePersistence`; its 
 The JS SDK keeps authentication between launches. Firestore access still needs a connection; this slice does not claim native Firestore disk persistence or an offline library. Existing image caching belongs to the native image component. Paid chapter content continues to be returned only after server authorization.
 
 Reader appearance, motion, autoplay and haptic preferences are device settings in AsyncStorage. Chapter bookmarks are device-local and scoped to the current account (or guest), work and chapter. These do not create new Firestore fields. Auto-saved paragraph position and percentage remain shared reading progress.
+
+Native clip draft metadata uses per-account AsyncStorage keys; source videos are copied into that account/draft’s document directory. They are separate from web drafts and do not sync across devices. Finishing uploads the source to the existing Cloudinary cloud and renders its trim/crop/audio/cover delivery URLs. Publishing writes only established web feed fields and does not need new indexes, collections, rules or server environment variables. See [Clip Studio](docs/CLIP_STUDIO.md) for media lifecycle and limits.
 
 Following scans the existing chronological feed and filters followed authors, without requiring a new composite index or restricting it to For-you eligibility. Both feed modes use the shared reach/age/visibility policy and both-direction block checks. Own-block changes invalidate feed pages so both directions are rechecked before content returns. An active post listens for engagement and availability changes; comments pause its player. Account/route-scoped loaders hide prior results immediately and reject late responses.
