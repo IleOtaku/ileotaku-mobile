@@ -16,6 +16,8 @@ npx eas-cli@latest init
 
 Choose the Expo account or organization that should own IleOtaku. This creates/links the build project; the Firebase database stays the same.
 
+If you already created the Expo project and linked its GitHub repository on the Expo website, keep that project. Linking the repository does not save its Project ID in this source code. Skip `eas init` and copy that existing project's ID in the next step.
+
 Copy its **Project ID** from Expo → `ileotaku-mobile` → Settings → General, then run:
 
 ```sh
@@ -39,6 +41,14 @@ The preview APK does not need Expo Go, a development server or a computer after 
 ## Future builds from GitHub
 
 After the first interactive build has established the project and credentials:
+
+### Expo GitHub App
+
+If the repository is linked in Expo, open the project's **Builds** page → **Build from GitHub**. Select the intended branch, **Android**, and **preview** for an installable APK. The app lives at the repository root, so leave the base directory empty. The EAS profiles specify build images as required by the [Expo GitHub App setup](https://docs.expo.dev/build/building-from-github/).
+
+Expo's setup guide requires a successful first build from the CLI before GitHub builds. Connecting the repository alone does not establish the Android signing credentials; complete **First build** above first.
+
+### GitHub Actions
 
 1. Commit `config/eas.public.json`, or add the repository/environment variable `EAS_PROJECT_ID`.
 2. In GitHub → Settings → Secrets and variables → Actions, add `EXPO_TOKEN` as a secret for the Expo account with project access. Create the token in your Expo account settings; keep it in the secret store.
