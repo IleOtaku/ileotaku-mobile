@@ -1,6 +1,6 @@
-# Native experience · v0.3
+# Native experience · v0.4
 
-The native client includes a reading room, social feed, Clip Studio and useful motion while keeping the web account, published catalogue and database.
+The native client includes a reading room, social feed, Clip Studio and a custom Worlds switcher while keeping the web account, published catalogue and database. No permanent tab bar or website navigation is rendered.
 
 ## Visual review
 
@@ -10,12 +10,17 @@ These screenshots come from a phone-size local layout preview with isolated samp
 | --- | --- | --- |
 | ![Swipeable discovery spotlight](screens/explore.png) | ![Sepia reader with appearance controls](screens/reader-appearance.png) | ![Native feed comments and replies](screens/comments.png) |
 
+| Worlds switcher | Full-screen Watch |
+| --- | --- |
+| ![Native Worlds switcher](screens/worlds.png) | ![Watch with floating Worlds control](screens/watch.png) |
+
 | Clip Studio | Import and draft |
 | --- | --- |
 | ![Clip Studio and local drafts](screens/studio.png) | ![Native video import and composer](screens/studio-import.png) |
 
 ## Try the flows
 
+- Worlds: tap the floating launcher to switch between Discover, Watch, Library and You. Open Clip Studio or Preferences directly. Close it or press native Back to return to the same screen state. There is no permanent navigation strip. See [Native navigation](NATIVE_NAVIGATION.md).
 - Explore: swipe spotlights, filter a genre or format, change sorting, search loaded titles, or let the app pick a title. Saved reading progress appears in Continue reading.
 - Library: use Reading, Unread or Finished; search and sort the saved collection. Hold a cover to remove a save. The bookmark icon opens saved feed moments.
 - Reader: continue a book to restore its paragraph. Open Aa for colors, type and spacing; use focus mode, the chapter list and the bookmark button. Appearance and chapter bookmarks stay on this device; account reading progress syncs with the website.
@@ -28,7 +33,7 @@ These screenshots come from a phone-size local layout preview with isolated samp
 | Check | Result |
 | --- | --- |
 | TypeScript and ESLint | Pass |
-| Behavioral tests | 28 pass; account isolation, delayed requests, reader boundaries, comments/reach, clip validation, durable drafts, native media cancellation/cleanup and retry-safe publishing |
+| Behavioral tests | 31 pass; account isolation, reading/social/studio handling plus custom route selection, native-back dismissal, keyboard/background behavior, reduced motion and shortcuts |
 | Expo dependency validation / doctor | Compatible; 20/20 checks |
 | Android and iOS Hermes export | Pass; approximately 6 MB JS bundle per platform |
 | Android CNG prebuild | Pass; also added to CI |

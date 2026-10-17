@@ -14,7 +14,7 @@ export const TOUR_EVENT = 'ileotaku:mobile-tour';
 let tourIsOpen = false;
 export const getTourOpen = () => tourIsOpen;
 const steps = [
-  { icon: 'planet-outline' as const, label: 'WELCOME TO YOUR WORLD', title: 'A little curiosity.\nA whole new world.', body: 'Discover original stories, comics and the people behind them. There’s a place for your imagination here.' },
+  { icon: 'planet-outline' as const, label: 'WELCOME TO YOUR WORLD', title: 'A little curiosity.\nA whole new world.', body: 'Discover stories, comics and the people behind them. Tap the floating Worlds button to move between Discover, Watch, Library and your profile.' },
   { icon: 'book-outline' as const, label: 'KEEP YOUR PLACE', title: 'Your stories\ncome with you.', body: 'Save a title to your Library. Use your existing IleOtaku account to sync saves and reading progress with the website.' },
   { icon: 'cut-outline' as const, label: 'MAKE SOMETHING YOURS', title: 'Your spark.\nYour studio.', body: 'Tap + in the feed to import a video, trim it, choose a frame and save a draft. Finish your clip when you’re ready to share.' },
   { icon: 'play-circle-outline' as const, label: 'FIND YOUR PEOPLE', title: 'One swipe.\nA fresh perspective.', body: 'Explore the feed, like what moves you, and discover creators. Videos pause when you leave the feed or switch apps.' },
