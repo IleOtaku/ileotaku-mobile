@@ -30,7 +30,11 @@ jobs:
         with:
           eas-version: latest
           token: ${{ secrets.EXPO_TOKEN }}
-      - name: Queue signed Android build
+      - name: Build signed Android app
         env:
           BUILD_PROFILE: ${{ inputs.profile }}
-        run: eas build --platform android --profile "$BUILD_PROFILE" --non-interactive --wait
+        run: eas build --platform android --profile "$BUILD_PROFILE" --non-interactive --wait --json > eas-build.json
+      - name: Show download and install link
+        env:
+          BUILD_PROFILE: ${{ inputs.profile }}
+        run: node scripts/summarize-build.mjs eas-build.json
