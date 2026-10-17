@@ -1,6 +1,7 @@
 {
   "name": "ileotaku-mobile",
   "version": "0.4.0",
+  "engines": { "node": ">=24.12.0 <25" },
   "main": "expo-router/entry",
   "dependencies": {
     "@expo-google-fonts/noto-sans": "^0.4.2",

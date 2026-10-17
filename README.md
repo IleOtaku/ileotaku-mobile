@@ -10,7 +10,7 @@ For a phone install, follow [Install on Android](docs/INSTALL_ANDROID.md). The p
 
 ## Run
 
-Use Node 22.13+ (Node 22 LTS is used in CI).
+Use **Node 24 LTS, at least 24.12.0**. Firebase's Node requirement is higher than Expo's minimum. The repository pins Node 24.20.0 in `.nvmrc`, GitHub Actions and all EAS build profiles. If you use nvm, run `nvm install` and `nvm use` in this folder before installing packages.
 
 ```sh
 npm ci
@@ -60,6 +60,6 @@ Android and iOS **JavaScript/Hermes bundles** have been generated locally. This 
 
 ## First signed build
 
-See [the complete setup and phone installation guide](docs/INSTALL_ANDROID.md). After Expo login/init, run `npm run configure:expo -- YOUR_EAS_PROJECT_UUID`, then `npm run build:preview`. EAS handles Android signing interactively for the first build. Future GitHub builds use the saved public project ID and the `EXPO_TOKEN` secret; their run summaries show the completed APK download link. Production builds create an AAB for Play.
+See [the complete setup and phone installation guide](docs/INSTALL_ANDROID.md). The existing Expo project's public ID is saved in `config/eas.public.json`. After `npx eas-cli@latest login`, run `npm run build:preview`. EAS handles Android signing interactively for the first build. Future GitHub builds use the saved public project ID and the `EXPO_TOKEN` secret; their run summaries show the completed APK download link. Production builds create an AAB for Play.
 
 The application identifiers are `com.ileotaku.mobile` for Android and iOS. Universal website links are not claimed yet: publish Android `assetlinks.json` and Apple association files in the website repo only after signing identities are established. Custom `ileotaku://` routes are configured now.
