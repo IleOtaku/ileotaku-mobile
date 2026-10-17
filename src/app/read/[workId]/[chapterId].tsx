@@ -1,49 +1,83 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { AppState, FlatList, Pressable, Text, View, useWindowDimensions } from 'react-native';
+import { Alert, AppState, FlatList, Pressable, Text, View, useWindowDimensions } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Image } from 'expo-image';
+import { StatusBar } from 'expo-status-bar';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { chapterContent, chapters, getWork, saveProgress } from '@/lib/data';
 import { useLoad } from '@/hooks/useLoad';
 import { useSession } from '@/providers/Session';
-import { Busy, Button, Notice, type } from '@/components/ui';
-import { colors as c, fonts as f } from '@/lib/theme';
-import { safeMediaUrl } from '@/lib/policy';
-import type { ReadingProgressEntry } from '@/shared/webTypes';
+import { useExperience } from '@/providers/Experience';
+import { Busy, Notice } from '@/components/ui';
+import { MotionPressable } from '@/components/Motion';
+import { ReaderAppearance, ReaderSheet } from '@/components/ReaderSheet';
+import { fonts as f } from '@/lib/theme';
+import { readerPalettes, readingPercent, restoreParagraph } from '@/lib/experience';
+import { isPublicContent, readableError, safeMediaUrl } from '@/lib/policy';
+import type { PublishedChapter, PublishedSeries, ReadingProgressEntry } from '@/shared/webTypes';
 function ComicPage({ url, width }: { url: string; width: number }) {
   const [ratio, setRatio] = useState(0.7);
   return <Image source={safeMediaUrl(url)} contentFit="contain" style={{ width, aspectRatio: ratio }} cachePolicy="memory-disk" onLoad={event => { if (event.source.width && event.source.height) setRatio(event.source.width / event.source.height); }} accessibilityLabel="Comic page" />;
 }
-function Paragraph({ text, size }: { text: string; size: number }) {
-  if (text.trim() === '---') return <Text style={[type.body, { textAlign: 'center', color: c.gold, marginVertical: 30 }]}>✦  ✦  ✦</Text>;
+function Paragraph({ text }: { text: string }) {
+  const { preferences } = useExperience(), p = readerPalettes[preferences.readerTheme], size = preferences.fontSize;
+  if (text.trim() === '---') return <Text style={{ textAlign: 'center', color: p.accent, marginVertical: 30 }}>✦  ✦  ✦</Text>;
   const heading = text.startsWith('## ');
-  return <Text selectable style={{ color: c.text, fontFamily: heading ? f.title : f.body, fontSize: heading ? size + 4 : size, lineHeight: size * 1.85, marginHorizontal: 26, marginBottom: 24 }}>{(heading ? text.slice(3) : text).split(/(\*\*[^*]+\*\*|\*[^*]+\*)/g).map((part, i) => part.startsWith('**') && part.endsWith('**') ? <Text key={i} style={{ fontFamily: f.semibold }}>{part.slice(2, -2)}</Text> : part.startsWith('*') && part.endsWith('*') ? <Text key={i} style={{ fontStyle: 'italic' }}>{part.slice(1, -1)}</Text> : part)}</Text>;
+  return <Text selectable style={{ color: p.text, fontFamily: heading ? f.title : f.body, fontSize: heading ? size + 4 : size, lineHeight: size * preferences.lineHeight, marginHorizontal: 26, marginBottom: 24 }}>{(heading ? text.slice(3) : text).split(/(\*\*[^*]+\*\*|\*[^*]+\*)/g).map((part, i) => part.startsWith('**') && part.endsWith('**') ? <Text key={i} style={{ fontFamily: f.semibold }}>{part.slice(2, -2)}</Text> : part.startsWith('*') && part.endsWith('*') ? <Text key={i} style={{ fontStyle: 'italic' }}>{part.slice(1, -1)}</Text> : part)}</Text>;
 }
 export default function Reader() {
   const { workId, chapterId } = useLocalSearchParams<{ workId: string; chapterId: string }>();
-  const { user } = useSession(); const { width } = useWindowDimensions();
-  const [fontSize, setFontSize] = useState(17);
+  const { user, profile } = useSession();
   const load = useLoad(async signal => { const [work, list, body] = await Promise.all([getWork(workId), chapters(workId, signal), chapterContent(workId, chapterId, signal)]); return { work, list, body }; }, `${workId}:${chapterId}:${user?.uid ?? 'guest'}`);
-  const current = load.data?.list.findIndex(chapter => chapter.id === chapterId) ?? -1;
-  const chapter = load.data?.list[current], work = load.data?.work;
-  const prose = work?.format === 'prose';
-  const rows = prose ? (load.data?.body.content ?? '').split(/\n\s*\n/).map(p => p.trim()).filter(Boolean) : load.data?.body.images ?? [];
-  const furthest = useRef(0), latest = useRef<{ uid: string; workId: string; progress: ReadingProgressEntry } | null>(null);
-  useEffect(() => { furthest.current = 0; }, [workId, chapterId]);
-  useEffect(() => {
-    if (!user || !work || current < 0 || !rows.length) { latest.current = null; return; }
-    latest.current = { uid: user.uid, workId, progress: { title: work.title, coverURL: work.coverImage, chapterIndex: current, chapterLabel: chapter?.title || `Chapter ${current + 1}`, totalChapters: load.data!.list.length, progress: 0, updatedAt: new Date().toISOString() } };
-  }, [user, work, current, chapter, workId, load.data, rows.length]);
-  const persist = useCallback(() => {
-    const value = latest.current;
-    if (!value) return;
-    // Never transfer a departing user's progress into the next user's account.
-    void saveProgress(value.uid, value.workId, { ...value.progress, paragraphIndex: furthest.current, progress: Math.round(((value.progress.chapterIndex + Math.min(1, (furthest.current + 1) / Math.max(1, rows.length))) / value.progress.totalChapters) * 100), updatedAt: new Date().toISOString() }).catch(() => {});
-  }, [rows.length]);
-  useEffect(() => { const sub = AppState.addEventListener('change', state => { if (state !== 'active') persist(); }); const timer = setInterval(persist, 12000); return () => { persist(); clearInterval(timer); sub.remove(); }; }, [persist]);
-  const seen = useCallback(({ viewableItems }: { viewableItems: { index?: number | null }[] }) => { const indices = viewableItems.map(item => item.index ?? 0); if (indices.length) furthest.current = Math.max(furthest.current, ...indices); }, []);
   if (load.loading) return <Busy />;
   if (load.error) return <Notice title="This chapter couldn’t open." detail={load.error} action="Try again" onAction={load.reload} />;
-  if (!work || current < 0) return <Notice title="Chapter unavailable." detail="It may have moved or returned to draft." />;
-  const next = load.data?.list[current + 1];
-  return <><Stack.Screen options={{ title: chapter?.title || 'Reading' }} /><FlatList key={`${chapterId}:${prose ? 'text' : 'comic'}`} data={rows} keyExtractor={(_, index) => String(index)} onViewableItemsChanged={seen} viewabilityConfig={{ itemVisiblePercentThreshold: 50 }} contentContainerStyle={{ paddingBottom: 40, paddingTop: 16 }} ListHeaderComponent={<View style={{ padding: 26, gap: 12 }}><Text style={type.label}>{work.title.toUpperCase()}</Text><Text style={type.title}>{chapter?.title || `Chapter ${current + 1}`}</Text>{prose && <View style={{ flexDirection: 'row', gap: 16 }}><Pressable accessibilityRole="button" accessibilityLabel="Smaller text" onPress={() => setFontSize(n => Math.max(14, n - 1))} style={{ padding: 12 }}><Text style={{ color: c.gold, fontSize: 16 }}>A−</Text></Pressable><Pressable accessibilityRole="button" accessibilityLabel="Larger text" onPress={() => setFontSize(n => Math.min(28, n + 1))} style={{ padding: 12 }}><Text style={{ color: c.gold, fontSize: 20 }}>A+</Text></Pressable></View>}</View>} renderItem={({ item }) => prose ? <Paragraph text={item} size={fontSize} /> : <ComicPage url={item} width={width} />} ListEmptyComponent={<Notice title="This chapter has no pages yet." />} ListFooterComponent={<View style={{ margin: 26, gap: 16 }}><Text style={[type.small, { textAlign: 'center' }]}>You’ve reached the end of this chapter.</Text>{next ? <Button title="Into the next chapter" onPress={() => { persist(); router.replace({ pathname: '/read/[workId]/[chapterId]', params: { workId, chapterId: next.id } }); }} /> : <Button secondary title="Back to this world" onPress={() => { persist(); router.back(); }} />}</View>} /></>;
+  const data = load.data, current = data?.list.findIndex(chapter => chapter.id === chapterId) ?? -1;
+  if (!data?.work || !isPublicContent(data.work, profile?.isAdult) || current < 0) return <Notice title="Chapter unavailable." detail="It may have moved or returned to draft." />;
+  return <ChapterReader key={`${workId}:${chapterId}:${user?.uid ?? 'guest'}`} work={data.work} chapterId={chapterId} list={data.list} current={current} body={data.body} uid={user?.uid} initialProgress={profile?.readingProgress?.[workId]} />;
+}
+function ChapterReader({ work, chapterId, list: chaptersList, current, body, uid, initialProgress }: { work: PublishedSeries; chapterId: string; list: PublishedChapter[]; current: number; body: { content: string; images: string[] }; uid?: string; initialProgress?: ReadingProgressEntry }) {
+  const { width } = useWindowDimensions(), { preferences, haptic } = useExperience();
+  const p = readerPalettes[preferences.readerTheme], prose = work.format === 'prose';
+  const [rows] = useState(() => prose ? body.content.split(/\n\s*\n/).map(text => text.trim()).filter(Boolean) : body.images);
+  const [initial] = useState(() => restoreParagraph(initialProgress, current, rows.length));
+  const [position, setPosition] = useState(initial), [immersive, setImmersive] = useState(false), [sheet, setSheet] = useState<'appearance' | 'chapters' | null>(null), [saveError, setSaveError] = useState(''), [bookmark, setBookmark] = useState<number | null>(null), [bookmarkBusy, setBookmarkBusy] = useState(true);
+  const ref = useRef<FlatList<string>>(null), paragraph = useRef(initial), finished = useRef(false), moved = useRef(false), restoring = useRef(initial > 0), attempts = useRef(0), target = useRef(initial), retry = useRef<ReturnType<typeof setTimeout> | null>(null), lastSaved = useRef('');
+  const chapter = chaptersList[current]!, next = chaptersList[current + 1];
+  const bookmarkKey = `ileotaku:bookmark:${uid ?? 'guest'}:${encodeURIComponent(work.id)}:${encodeURIComponent(chapterId)}`;
+  useEffect(() => { let alive = true; void AsyncStorage.getItem(bookmarkKey).then(raw => { const index = Number(raw); if (alive && raw !== null && Number.isInteger(index) && index >= 0 && index < rows.length) setBookmark(index); }).catch(() => {}).finally(() => { if (alive) setBookmarkBusy(false); }); return () => { alive = false; if (retry.current) clearTimeout(retry.current); }; }, [bookmarkKey, rows.length]);
+  const persist = useCallback(async () => {
+    if (!uid || !rows.length || restoring.current || !moved.current) return;
+    const marker = `${paragraph.current}:${finished.current}`;
+    if (lastSaved.current === marker) return;
+    const entry: ReadingProgressEntry = { title: work.title, coverURL: work.coverImage, chapterIndex: current, chapterLabel: chapter.title || `Chapter ${current + 1}`, totalChapters: chaptersList.length, paragraphIndex: paragraph.current, progress: readingPercent(current, chaptersList.length, paragraph.current, rows.length, finished.current), updatedAt: new Date().toISOString() };
+    try { await saveProgress(uid, work.id, entry); lastSaved.current = marker; setSaveError(''); } catch { setSaveError('Your place hasn’t synced. Check your connection.'); }
+  }, [uid, rows.length, work.title, work.coverImage, work.id, current, chapter.title, chaptersList.length]);
+  useEffect(() => { const sub = AppState.addEventListener('change', state => { if (state !== 'active') void persist(); }); const timer = setInterval(() => { void persist(); }, 12000); return () => { void persist(); clearInterval(timer); sub.remove(); }; }, [persist]);
+  const seen = useCallback(({ viewableItems }: { viewableItems: { index?: number | null }[] }) => {
+    const indices = viewableItems.flatMap(item => item.index == null ? [] : [item.index]);
+    if (!indices.length) return;
+    if (restoring.current) { if (!indices.includes(target.current)) return; restoring.current = false; if (retry.current) clearTimeout(retry.current); }
+    paragraph.current = Math.min(...indices); moved.current = true; setPosition(paragraph.current);
+  }, []);
+  function jump(index: number) { target.current = index; attempts.current = 0; restoring.current = index > 0; finished.current = false; ref.current?.scrollToIndex({ index, animated: false, viewOffset: 16 }); }
+  async function toggleBookmark() {
+    if (bookmarkBusy) return;
+    setBookmarkBusy(true);
+    const value = bookmark === paragraph.current ? null : paragraph.current;
+    try { if (value === null) await AsyncStorage.removeItem(bookmarkKey); else await AsyncStorage.setItem(bookmarkKey, String(value)); setBookmark(value); haptic('success'); }
+    catch (error) { Alert.alert('Couldn’t save this bookmark', readableError(error)); }
+    finally { setBookmarkBusy(false); }
+  }
+  function go(id: string) { void persist(); setSheet(null); router.replace({ pathname: '/read/[workId]/[chapterId]', params: { workId: work.id, chapterId: id } }); }
+  return <SafeAreaView edges={['top', 'left', 'right', 'bottom']} style={{ flex: 1, backgroundColor: p.background }}><Stack.Screen options={{ headerShown: false }} /><StatusBar style={preferences.readerTheme === 'night' ? 'light' : 'dark'} />
+    {!immersive && <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14, paddingVertical: 6, borderBottomWidth: 1, borderColor: p.border }}><MotionPressable accessibilityLabel="Back to book" onPress={() => { void persist(); router.back(); }} style={{ padding: 12 }}><Ionicons name="arrow-back" color={p.text} size={22} /></MotionPressable><View style={{ flex: 1, paddingHorizontal: 10 }}><Text style={{ color: p.muted, fontFamily: f.body, fontSize: 10 }} numberOfLines={1}>{work.title}</Text><Text style={{ color: p.text, fontFamily: f.title, fontSize: 13 }} numberOfLines={1}>{chapter.title}</Text></View><MotionPressable accessibilityLabel="Reading appearance" onPress={() => setSheet('appearance')} style={{ padding: 12 }}><Text style={{ color: p.accent, fontFamily: f.semibold, fontSize: 19 }}>Aa</Text></MotionPressable><MotionPressable accessibilityLabel="Enter focus reading" onPress={() => setImmersive(true)} style={{ padding: 12 }}><Ionicons name="scan-outline" color={p.accent} size={20} /></MotionPressable></View>}
+    <View accessible accessibilityRole="progressbar" accessibilityLabel="Chapter position" accessibilityValue={{ min: 0, max: rows.length, now: position + (rows.length ? 1 : 0) }} style={{ height: 2, backgroundColor: p.border }}><View style={{ width: `${rows.length ? (position + 1) / rows.length * 100 : 0}%`, height: 2, backgroundColor: p.accent }} /></View>
+    {saveError && <Pressable accessibilityRole="button" onPress={() => { lastSaved.current = ''; void persist(); }} style={{ padding: 10, backgroundColor: p.surface }}><Text accessibilityRole="alert" style={{ color: p.text, fontFamily: f.body, fontSize: 11 }}>{saveError} Tap to retry.</Text></Pressable>}
+    <FlatList ref={ref} data={rows} keyExtractor={(_, index) => String(index)} onViewableItemsChanged={seen} viewabilityConfig={{ viewAreaCoveragePercentThreshold: 10 }} onScrollBeginDrag={() => { restoring.current = false; if (retry.current) clearTimeout(retry.current); }} onScroll={event => { const { contentOffset, layoutMeasurement, contentSize } = event.nativeEvent; if (!restoring.current && contentSize.height > 0 && contentOffset.y + layoutMeasurement.height >= contentSize.height - 24) { finished.current = true; moved.current = true; } }} scrollEventThrottle={100} onContentSizeChange={() => { if (restoring.current && attempts.current === 0) { attempts.current++; ref.current?.scrollToIndex({ index: target.current, animated: false, viewOffset: 16 }); } }} onScrollToIndexFailed={info => { if (attempts.current >= 6) { restoring.current = false; return; } ref.current?.scrollToOffset({ offset: Math.max(0, info.averageItemLength * info.index), animated: false }); if (retry.current) clearTimeout(retry.current); retry.current = setTimeout(() => { attempts.current++; ref.current?.scrollToIndex({ index: target.current, animated: false, viewOffset: 16 }); }, 180); }} contentContainerStyle={{ paddingBottom: 40 }} ListHeaderComponent={<View style={{ padding: 26, paddingTop: 36, gap: 15 }}><Text style={{ color: p.accent, fontFamily: f.semibold, fontSize: 9, letterSpacing: 2 }}>CHAPTER {current + 1} OF {chaptersList.length}</Text><Text style={{ color: p.text, fontFamily: f.title, fontSize: 30, lineHeight: 38 }}>{chapter.title || `Chapter ${current + 1}`}</Text><Text style={{ color: p.muted, fontFamily: f.body, fontSize: 11 }}>{prose ? `${Math.max(1, Math.ceil(body.content.split(/\s+/).length / 220))} min read` : `${rows.length} pages`} · {uid ? 'Your place syncs automatically' : 'Sign in to sync your place'}</Text><View style={{ width: 40, height: 2, backgroundColor: p.accent, marginTop: 12, marginBottom: 18 }} /></View>} renderItem={({ item }) => prose ? <Paragraph text={item} /> : <ComicPage url={item} width={width} />} ListEmptyComponent={<Notice title="This chapter has no pages yet." />} ListFooterComponent={<View style={{ margin: 26, gap: 18, paddingTop: 28 }}><Text style={{ color: p.accent, textAlign: 'center' }}>✦</Text><Text style={{ color: p.muted, fontFamily: f.body, fontSize: 12, textAlign: 'center' }}>A good place to pause. Or turn the page.</Text><MotionPressable onPress={() => { finished.current = true; moved.current = true; paragraph.current = Math.max(0, rows.length - 1); if (next) go(next.id); else { void persist(); router.back(); } }} style={{ padding: 18, backgroundColor: p.accent, borderRadius: 18, alignItems: 'center' }}><Text style={{ fontFamily: f.title, color: p.background, fontSize: 14 }}>{next ? 'Into the next chapter →' : 'Back to this world'}</Text></MotionPressable></View>} />
+    {immersive ? <MotionPressable accessibilityLabel="Show reader controls" onPress={() => setImmersive(false)} style={{ position: 'absolute', right: 18, bottom: 30, padding: 14, backgroundColor: p.surface, borderWidth: 1, borderColor: p.border, borderRadius: 28 }}><Ionicons name="options-outline" size={22} color={p.accent} /></MotionPressable> : <View style={{ flexDirection: 'row', borderTopWidth: 1, borderColor: p.border, alignItems: 'center', paddingHorizontal: 18, gap: 14 }}><MotionPressable accessibilityLabel="Open chapter list" onPress={() => setSheet('chapters')} style={{ flexDirection: 'row', gap: 8, alignItems: 'center', minHeight: 52 }}><Ionicons name="list-outline" size={20} color={p.accent} /><Text style={{ color: p.text, fontFamily: f.body, fontSize: 11 }}>Chapters</Text></MotionPressable><Text style={{ flex: 1, color: p.muted, fontFamily: f.body, fontSize: 10, textAlign: 'center' }}>{rows.length ? Math.round((position + 1) / rows.length * 100) : 0}% of chapter</Text><MotionPressable accessibilityLabel={bookmark === position ? 'Remove bookmark at this position' : 'Bookmark this position on this device'} accessibilityState={{ selected: bookmark === position }} disabled={bookmarkBusy} onPress={() => { void toggleBookmark(); }} style={{ padding: 14 }}><Ionicons name={bookmark === position ? 'bookmark' : 'bookmark-outline'} size={21} color={p.accent} /></MotionPressable></View>}
+    <ReaderSheet open={sheet === 'appearance'} title="Your reading room" close={() => setSheet(null)}><ReaderAppearance />{bookmark !== null && <MotionPressable onPress={() => { setSheet(null); jump(bookmark); }} style={{ padding: 16, backgroundColor: p.surface, borderRadius: 14 }}><Text style={{ color: p.accent, fontFamily: f.semibold, fontSize: 12 }}>Return to your bookmark →</Text><Text style={{ color: p.muted, fontFamily: f.body, fontSize: 10, marginTop: 4 }}>Saved on this device for this account.</Text></MotionPressable>}</ReaderSheet>
+    <ReaderSheet open={sheet === 'chapters'} title="Every chapter" close={() => setSheet(null)}>{chaptersList.map((item, index) => <MotionPressable key={item.id} accessibilityLabel={`Chapter ${index + 1}, ${item.title}`} accessibilityState={{ selected: index === current }} onPress={() => { if (index === current) setSheet(null); else go(item.id); }} style={{ flexDirection: 'row', gap: 16, alignItems: 'center', minHeight: 52 }}><Text style={{ fontFamily: f.title, color: index === current ? p.accent : p.muted, fontSize: 15, width: 28 }}>{String(index + 1).padStart(2, '0')}</Text><Text style={{ fontFamily: f.body, color: p.text, fontSize: 13, flex: 1 }}>{item.title || `Chapter ${index + 1}`}</Text>{index === current && <Ionicons name="book-outline" color={p.accent} size={18} />}</MotionPressable>)}</ReaderSheet>
+  </SafeAreaView>;
 }

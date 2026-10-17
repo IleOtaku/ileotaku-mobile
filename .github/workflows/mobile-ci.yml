@@ -25,3 +25,4 @@ jobs:
       - run: npx expo-doctor
       - run: npm run bundle:android
       - run: npm run bundle:ios
+      - run: npx expo prebuild --platform android --no-install

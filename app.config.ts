@@ -1,7 +1,7 @@
 import type { ExpoConfig } from 'expo/config';
 
 const config: ExpoConfig = {
-  name: 'ÍléOtaku', slug: 'ileotaku-mobile', version: '0.1.0',
+  name: 'ÍléOtaku', slug: 'ileotaku-mobile', version: '0.2.0',
   scheme: 'ileotaku', orientation: 'portrait', userInterfaceStyle: 'dark',
   icon: './assets/icon.png', backgroundColor: '#0c0a07',
   ios: { bundleIdentifier: 'com.ileotaku.mobile', supportsTablet: true,

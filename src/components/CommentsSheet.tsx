@@ -1,0 +1,48 @@
+import { useEffect, useRef, useState, type ComponentRef } from 'react';
+import { Alert, FlatList, KeyboardAvoidingView, Modal, Platform, Pressable, Text, TextInput, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import Ionicons from '@expo/vector-icons/Ionicons';
+import { router } from 'expo-router';
+import { useSession } from '@/providers/Session';
+import { useExperience } from '@/providers/Experience';
+import { addComment, blockedAuthors, likeComment, removeComment, subscribeComments } from '@/lib/social';
+import { colors as c, fonts as f } from '@/lib/theme';
+import { readableError } from '@/lib/policy';
+import { Busy, Button, type } from './ui';
+import { Avatar } from './Avatar';
+import { MotionPressable } from './Motion';
+import type { CreatorPost, FeedComment } from '@/shared/webTypes';
+export function CommentsSheet({ post, close }: { post: CreatorPost; close: () => void }) {
+  const { user, profile } = useSession(), uid = user?.uid, { reducedMotion, haptic } = useExperience();
+  const [comments, setComments] = useState<FeedComment[]>([]), [loading, setLoading] = useState(true), [error, setError] = useState(''), [text, setText] = useState(''), [reply, setReply] = useState<FeedComment | null>(null), [sending, setSending] = useState(false), [busyId, setBusyId] = useState('');
+  const input = useRef<ComponentRef<typeof TextInput>>(null), submitting = useRef(false);
+  useEffect(() => {
+    let alive = true, generation = 0;
+    if (!uid) return;
+    const unsubscribe = subscribeComments(post.id, rows => {
+      const next = ++generation;
+      void blockedAuthors(uid, rows.map(row => row.uid)).then(blocked => { if (alive && next === generation) { setComments(rows.filter(row => !blocked.has(row.uid))); setError(''); setLoading(false); } }).catch(e => { if (alive && next === generation) { setError(readableError(e)); setLoading(false); } });
+    }, e => { if (alive) { setError(readableError(e)); setLoading(false); } });
+    return () => { alive = false; unsubscribe(); };
+  }, [post.id, uid]);
+  async function send() {
+    if (!user || !profile || submitting.current || !text.trim()) return;
+    submitting.current = true; setSending(true);
+    try { await addComment(post.id, profile, text, reply?.parentId || reply?.id || null); setText(''); setReply(null); haptic('success'); input.current?.blur(); }
+    catch (e) { Alert.alert('Couldn’t post your comment', readableError(e)); }
+    finally { submitting.current = false; setSending(false); }
+  }
+  async function toggleLike(comment: FeedComment) {
+    if (!user || busyId) return;
+    setBusyId(comment.id);
+    try { await likeComment(post.id, comment, user.uid); haptic(); } catch (e) { Alert.alert('Couldn’t like this comment', readableError(e)); } finally { setBusyId(''); }
+  }
+  function remove(comment: FeedComment) {
+    Alert.alert('Remove this comment?', 'Replies will keep their place in the conversation.', [{ text: 'Keep it', style: 'cancel' }, { text: 'Remove', style: 'destructive', onPress: () => { setBusyId(comment.id); void removeComment(post.id, comment.id).catch(e => Alert.alert('Couldn’t remove comment', readableError(e))).finally(() => setBusyId('')); } }]);
+  }
+  return <Modal visible transparent animationType={reducedMotion ? 'none' : 'slide'} onRequestClose={close}><KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={{ flex: 1, backgroundColor: '#0008', justifyContent: 'flex-end' }}><Pressable style={{ flex: 1 }} accessibilityRole="button" accessibilityLabel="Close comments" onPress={close} /><SafeAreaView edges={['bottom', 'left', 'right']} accessibilityViewIsModal style={{ backgroundColor: c.bg, height: '78%', borderTopLeftRadius: 28, borderTopRightRadius: 28, borderWidth: 1, borderColor: c.border }}><View style={{ width: 36, height: 4, backgroundColor: c.border, borderRadius: 4, alignSelf: 'center', marginTop: 12 }} /><View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 22, paddingVertical: 12 }}><View style={{ flex: 1, gap: 4 }}><Text accessibilityRole="header" style={type.heading}>The conversation</Text><Text style={type.small}>Latest comments · be kind, be curious.</Text></View><MotionPressable accessibilityLabel="Close comments" onPress={close} style={{ padding: 12 }}><Ionicons name="close" color={c.text} size={22} /></MotionPressable></View>
+    {!user ? <View style={{ flex: 1, padding: 24, justifyContent: 'center', gap: 18 }}><Text style={[type.body, { textAlign: 'center' }]}>Step inside to join this conversation.</Text><Button title="Sign in to see comments" onPress={() => { close(); router.push('/auth'); }} /></View> : <><FlatList data={comments} keyExtractor={item => item.id} keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 22, gap: 20, flexGrow: 1 }} ListHeaderComponent={error ? <Text accessibilityRole="alert" style={[type.small, { color: c.danger }]}>{error}</Text> : undefined} ListEmptyComponent={loading ? <Busy /> : <Text style={[type.body, { textAlign: 'center', paddingVertical: 25 }]}>Start a conversation worth having.</Text>} renderItem={({ item }) => <View style={{ flexDirection: 'row', gap: 11 }}><MotionPressable accessibilityLabel={`View ${item.displayName}'s profile`} onPress={() => { close(); router.push({ pathname: '/creator/[uid]', params: { uid: item.uid } }); }}><Avatar name={item.displayName} uri={item.photoURL} size={34} /></MotionPressable><View style={{ flex: 1, gap: 6 }}><View style={{ flexDirection: 'row', gap: 6, alignItems: 'center' }}><Text style={{ fontFamily: f.semibold, color: c.text, fontSize: 12 }} numberOfLines={1}>{item.displayName}</Text>{item.isVerified && <Ionicons name="checkmark-circle" size={12} color={c.gold} />}{item.parentId && <Text style={[type.small, { fontSize: 9 }]}>↳ reply</Text>}</View><Text selectable style={{ fontFamily: f.body, color: item.isDeleted ? c.dim : c.muted, fontSize: 12, lineHeight: 20 }}>{item.isDeleted ? 'This comment was removed.' : item.text}</Text>{!item.isDeleted && <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}><MotionPressable accessibilityLabel={`Reply to ${item.displayName}`} onPress={() => { setReply(item); input.current?.focus(); }} style={{ minHeight: 44, justifyContent: 'center' }}><Text style={{ fontFamily: f.semibold, color: c.gold, fontSize: 10 }}>Reply</Text></MotionPressable>{(item.uid === user.uid || post.uid === user.uid || profile?.isAdmin) && <MotionPressable accessibilityLabel="Remove comment" disabled={!!busyId} onPress={() => remove(item)} style={{ minHeight: 44, justifyContent: 'center' }}><Text style={{ fontFamily: f.body, color: c.dim, fontSize: 10 }}>Remove</Text></MotionPressable>}<MotionPressable accessibilityLabel={item.likes?.includes(user.uid) ? 'Unlike comment' : 'Like comment'} disabled={!!busyId} onPress={() => { void toggleLike(item); }} style={{ marginLeft: 'auto', minHeight: 44, flexDirection: 'row', gap: 5, alignItems: 'center' }}><Ionicons name={item.likes?.includes(user.uid) ? 'heart' : 'heart-outline'} color={item.likes?.includes(user.uid) ? '#f18273' : c.muted} size={16} /><Text style={type.small}>{item.likes?.length ?? 0}</Text></MotionPressable></View>}</View></View>} />
+      <View style={{ paddingHorizontal: 18, paddingTop: 12, paddingBottom: 12, borderTopWidth: 1, borderColor: c.border, gap: 8 }}>{reply && <View style={{ flexDirection: 'row', alignItems: 'center' }}><Text style={[type.small, { flex: 1 }]}>Replying to {reply.displayName}</Text><MotionPressable accessibilityLabel="Cancel reply" onPress={() => setReply(null)} style={{ padding: 10 }}><Ionicons name="close" color={c.muted} size={16} /></MotionPressable></View>}<View style={{ flexDirection: 'row', gap: 10, alignItems: 'flex-end' }}><TextInput ref={input} accessibilityLabel="Your comment" value={text} onChangeText={setText} editable={!sending} multiline maxLength={1500} placeholder="Add your voice…" placeholderTextColor={c.dim} style={{ flex: 1, maxHeight: 100, minHeight: 48, color: c.text, fontFamily: f.body, fontSize: 13, padding: 14, backgroundColor: c.surface, borderRadius: 16, borderWidth: 1, borderColor: c.border }} /><MotionPressable accessibilityLabel="Post comment" disabled={sending || !text.trim() || !profile || !!error} onPress={() => { void send(); }} style={{ width: 48, height: 48, borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: c.gold, opacity: sending || !text.trim() || !profile || error ? 0.4 : 1 }}><Ionicons name={sending ? 'hourglass-outline' : 'arrow-up'} color={c.bg} size={22} /></MotionPressable></View><Text style={[type.small, { alignSelf: 'flex-end', fontSize: 9 }]}>{text.length}/1500</Text></View>
+    </>}
+  </SafeAreaView></KeyboardAvoidingView></Modal>;
+}

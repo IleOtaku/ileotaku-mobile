@@ -1,8 +1,12 @@
 import { Stack, type ErrorBoundaryProps } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useFonts } from 'expo-font';
-import { Syne_500Medium, Syne_700Bold } from '@expo-google-fonts/syne';
-import { NotoSans_400Regular, NotoSans_600SemiBold } from '@expo-google-fonts/noto-sans';
+import { Syne_500Medium } from '@expo-google-fonts/syne/500Medium';
+import { Syne_700Bold } from '@expo-google-fonts/syne/700Bold';
+import { NotoSans_400Regular } from '@expo-google-fonts/noto-sans/400Regular';
+import { NotoSans_600SemiBold } from '@expo-google-fonts/noto-sans/600SemiBold';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import { ExperienceProvider, useExperience } from '@/providers/Experience';
 import { View } from 'react-native';
 import { SessionProvider, useSession } from '@/providers/Session';
 import { colors as c, fonts as f } from '@/lib/theme';
@@ -14,12 +18,13 @@ import { Onboarding } from '@/components/Onboarding';
 
 function Navigation() {
   const { profile } = useSession();
+  const { reducedMotion } = useExperience();
   if (profile?.isBanned) return <Notice title="Account unavailable" detail="Contact IleOtaku support to appeal this account restriction." action="Sign out" onAction={() => { void signOut(firebase().auth); }} />;
-  return <><Stack screenOptions={{ headerStyle: { backgroundColor: c.bg }, headerTintColor: c.text, headerTitleStyle: { fontFamily: f.title }, contentStyle: { backgroundColor: c.bg }, headerShadowVisible: false }}><Stack.Screen name="(tabs)" options={{ headerShown: false }} /><Stack.Screen name="auth" options={{ title: '', presentation: 'modal' }} /><Stack.Screen name="work/[id]" options={{ title: 'Discover' }} /><Stack.Screen name="read/[workId]/[chapterId]" options={{ title: 'Reading' }} /><Stack.Screen name="verification" options={{ title: 'Creator verification' }} /></Stack><Onboarding /></>;
+  return <><Stack screenOptions={{ animation: reducedMotion ? 'none' : 'slide_from_right', headerStyle: { backgroundColor: c.bg }, headerTintColor: c.text, headerTitleStyle: { fontFamily: f.title }, contentStyle: { backgroundColor: c.bg }, headerShadowVisible: false }}><Stack.Screen name="(tabs)" options={{ headerShown: false }} /><Stack.Screen name="auth" options={{ title: '', presentation: 'modal' }} /><Stack.Screen name="work/[id]" options={{ title: 'Discover' }} /><Stack.Screen name="read/[workId]/[chapterId]" options={{ title: 'Reading' }} /><Stack.Screen name="settings" options={{ title: 'Make yourself at home' }} /><Stack.Screen name="creator/[uid]" options={{ title: 'Creator' }} /><Stack.Screen name="saved" options={{ title: 'Saved moments' }} /><Stack.Screen name="verification" options={{ title: 'Creator verification' }} /></Stack><Onboarding /></>;
 }
 export default function RootLayout() {
   const [loaded, error] = useFonts({ Syne_500Medium, Syne_700Bold, NotoSans_400Regular, NotoSans_600SemiBold });
-  return <View style={{ flex: 1, backgroundColor: c.bg }}><StatusBar style="light" />{!loaded && !error ? <Busy /> : !firebaseReady ? <Notice title="Your next world is almost here." detail="IleOtaku’s native app is being prepared. Please check back soon." /> : <SessionProvider><Navigation /></SessionProvider>}</View>;
+  return <GestureHandlerRootView style={{ flex: 1, backgroundColor: c.bg }}><ExperienceProvider><StatusBar style="light" />{!loaded && !error ? <Busy /> : !firebaseReady ? <Notice title="Your next world is almost here." detail="IleOtaku’s native app is being prepared. Please check back soon." /> : <SessionProvider><Navigation /></SessionProvider>}</ExperienceProvider></GestureHandlerRootView>;
 }
 
 export function ErrorBoundary({ retry }: ErrorBoundaryProps) {
