@@ -6,7 +6,7 @@ const projectId = process.env.EAS_PROJECT_ID || easProject.projectId;
 const config: ExpoConfig = {
   name: "ÍléOtaku",
   slug: "ileotaku-mobile",
-  version: "0.7.0",
+  version: "0.7.1",
   scheme: "ileotaku",
   orientation: "portrait",
   userInterfaceStyle: "dark",
@@ -32,6 +32,19 @@ const config: ExpoConfig = {
     ],
   },
   plugins: [
+    [
+      "expo-build-properties",
+      {
+        android: {
+          extraProguardRules: [
+            "# WebRTC M150 retains an unused JNI class-loader override helper.",
+            "# Its generated JniZeroJni bridge is absent from the published AAR.",
+            "# Normal WebRTC startup uses JniZero.init() and the default class loader.",
+            "-dontwarn livekit.org.jni_zero.JniZeroJni",
+          ].join("\n"),
+        },
+      },
+    ],
     ["expo-notifications", { defaultChannel: "messages" }],
     "@livekit/react-native-expo-plugin",
     [
