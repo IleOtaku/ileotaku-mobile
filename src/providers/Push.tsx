@@ -111,6 +111,8 @@ function ScopedPush({ children }: PropsWithChildren) {
           .data,
         id = await installationId();
       if (!mounted.current) return;
+      // Sign-out cleanup must also revoke a registration still awaiting its response.
+      registered.current = id;
       await api("/api/notifications/native/register", {
         installationId: id,
         epoch,
@@ -119,7 +121,6 @@ function ScopedPush({ children }: PropsWithChildren) {
         enabled: true,
       });
       if (!mounted.current) return;
-      registered.current = id;
       await AsyncStorage.setItem(preference, "true");
       setEnabled(true);
     } catch (error) {

@@ -795,7 +795,8 @@ function ConversationScreen() {
               >
                 <Ionicons name="happy-outline" size={23} color={c.muted} />
               </MotionPressable>
-              {text.trim() ? <MotionPressable accessibilityLabel="Send message" disabled={busy || capturing} onPress={() => { void send(); }} style={[s.send, { opacity: busy ? .5 : 1 }]}><Ionicons name="arrow-up" color={c.bg} size={23} /></MotionPressable> : <VoiceRecorder ref={voice} disabled={busy} capturing={setCapturing} ready={value => { setAttachment(value); uploaded.current = null; setOnce(false); setSendError(''); }} />}
+              {!!text.trim() && <MotionPressable accessibilityLabel="Send message" disabled={busy || capturing} onPress={() => { void send(); }} style={[s.send, { opacity: busy ? .5 : 1 }]}><Ionicons name="arrow-up" color={c.bg} size={23} /></MotionPressable>}
+              <VoiceRecorder ref={voice} hidden={!!text.trim()} disabled={busy} capturing={setCapturing} ready={value => { setAttachment(value); uploaded.current = null; setOnce(false); setSendError(''); }} />
             </LinearGradient>
           </View>
         )}

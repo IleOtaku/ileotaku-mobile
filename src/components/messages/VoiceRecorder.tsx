@@ -38,11 +38,13 @@ export function VoiceRecorder({
   ready,
   disabled,
   capturing,
+  hidden,
   ref,
 }: {
   ready: (attachment: MessageAttachment) => void;
   disabled?: boolean;
   capturing?: (value: boolean) => void;
+  hidden?: boolean;
   ref?: Ref<VoiceRecorderHandle>;
 }) {
   const recorder = useAudioRecorder({
@@ -369,6 +371,7 @@ export function VoiceRecorder({
           void controller.current?.begin(true);
         }}
         style={{
+          display: hidden && !active ? "none" : "flex",
           width: 46,
           height: 46,
           borderRadius: 19,
