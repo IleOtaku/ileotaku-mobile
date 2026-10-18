@@ -1,3 +1,4 @@
+import { voicePlaybackUrl } from '@/lib/voiceMedia';
 import { useCallback, useEffect, useState } from 'react';
 import { AppState, DeviceEventEmitter, Text, View } from 'react-native';
 import {
@@ -22,7 +23,7 @@ export function VoicePlayer({
   waveform?: number[];
   active?: boolean;
 }) {
-  const player = useAudioPlayer(uri),
+  const player = useAudioPlayer(voicePlaybackUrl(uri)),
     status = useAudioPlayerStatus(player),
     [speed, setSpeed] = useState(1);
   useEffect(() => {

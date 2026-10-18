@@ -1,3 +1,4 @@
+import { groupInviteCode } from '@/lib/appLinks';
 import { useEffect, useState } from 'react';
 import { Alert, ScrollView, Text, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
@@ -113,7 +114,8 @@ export function NewConversation({
     if (!user) return;
     setBusy(true);
     try {
-      const code = invite.trim().split('/').at(-1)?.split('?')[0] ?? '';
+      const code = groupInviteCode(invite);
+      if (!code) throw Error('Paste an IleOtaku invitation link or its code.');
       const result = await joinGroupViaInvite(code, user.uid);
       if (!result.success || !result.conversationId)
         throw Error(result.message || 'This invitation is unavailable.');

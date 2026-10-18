@@ -225,7 +225,7 @@ export function ThreadSettings({
               title="Copy invitation"
               onPress={() => {
                 void Clipboard.setStringAsync(
-                  `https://ileotaku.com/messages?join=${encodeURIComponent(chat.inviteCode!)}`,
+                  `https://ileotaku.com/invite/${encodeURIComponent(chat.inviteCode!)}`,
                 ).then(() => Alert.alert('Invitation copied'));
               }}
             />

@@ -564,3 +564,41 @@ test('Chapter publication preserves the draft on a failed commit and never doubl
   await h.studio.publishWritingDraft('alice', 'work', 'draft', input);
   assert.equal(h.rows.get('publishedSeries/work').chapterCount, 1);
 });
+
+test('Native voice delivery converts our public browser recordings while preserving private signatures and local previews', () => {
+  const voice = load('src/lib/voiceMedia.ts', {
+    '../../config/media.public.json': { cloudName: 'our-cloud' },
+  }).voicePlaybackUrl;
+  assert.equal(
+    voice('https://res.cloudinary.com/our-cloud/video/upload/v1/note.webm'),
+    'https://res.cloudinary.com/our-cloud/video/upload/v1/note.m4a',
+  );
+  for (const uri of [
+    'file:///cache/note.m4a',
+    'https://elsewhere.test/note.webm',
+    'https://res.cloudinary.com/other/video/upload/note.webm',
+    'https://res.cloudinary.com/our-cloud/video/upload/s--signature--/note.webm',
+    'https://res.cloudinary.com/our-cloud/video/upload/note.webm?__cld_token__=private',
+  ])
+    assert.equal(voice(uri), uri);
+});
+
+test('Circle invitations round-trip between the website and native app and reject third-party links', () => {
+  const parse = load('src/lib/appLinks.ts').groupInviteCode;
+  for (const input of [
+    'abc12345',
+    'https://ileotaku.com/invite/abc12345',
+    'https://www.ileotaku.com/invite/abc12345/',
+    'https://ileotaku.com/messages?join=abc12345',
+  ])
+    assert.equal(parse(input), 'abc12345');
+  for (const input of [
+    'https://evil.test/invite/abc12345',
+    'https://user:secret@ileotaku.com/invite/abc12345',
+    '../abc12345',
+    'not a code',
+  ])
+    assert.equal(parse(input), null);
+  assert.equal(links('/messages?open=thread'), '/chat/thread');
+  assert.equal(links('/invite/abc12345'), '/invite/abc12345');
+});

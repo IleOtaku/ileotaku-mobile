@@ -597,6 +597,7 @@ export async function joinGroupViaInvite(
   code: string,
   uid: string,
 ): Promise<JoinViaInviteResult> {
+  await assertCanMessage(uid, []);
   const trimmed = code.trim();
   if (!trimmed)
     return { success: false, message: 'That invite link looks incomplete.' };

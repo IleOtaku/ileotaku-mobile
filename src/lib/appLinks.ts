@@ -15,9 +15,12 @@ export function appDestination(raw: string): string | null {
     return null;
   const parts = url.pathname.split('/').filter(Boolean);
   const id = parts[1];
+  if (parts[0] === 'invite' && id) return `/invite/${encodeURIComponent(id)}`;
+  const conversation =
+    url.searchParams.get('open') || url.searchParams.get('conversation');
   if (parts[0] === 'messages')
-    return url.searchParams.get('conversation')
-      ? `/chat/${encodeURIComponent(url.searchParams.get('conversation')!)}`
+    return conversation
+      ? `/chat/${encodeURIComponent(conversation)}`
       : '/messages';
   if (parts[0] === 'feed')
     return id ? `/moment/${encodeURIComponent(id)}` : '/(tabs)/feed';
@@ -38,4 +41,29 @@ export function appDestination(raw: string): string | null {
   if (!parts.length || parts[0] === 'browse' || parts[0] === 'explore')
     return '/(tabs)';
   return null;
+}
+
+export function groupInviteCode(input: string): string | null {
+  const raw = input.trim();
+  if (/^[A-Za-z0-9_-]{6,64}$/.test(raw)) return raw;
+  try {
+    const url = new URL(raw, 'https://ileotaku.com');
+    if (
+      url.protocol !== 'https:' ||
+      !['ileotaku.com', 'www.ileotaku.com'].includes(url.hostname) ||
+      url.username ||
+      url.password
+    )
+      return null;
+    const parts = url.pathname.split('/').filter(Boolean);
+    const code =
+      parts[0] === 'invite' && parts.length === 2
+        ? parts[1]
+        : parts[0] === 'messages'
+          ? url.searchParams.get('join')
+          : null;
+    return code && /^[A-Za-z0-9_-]{6,64}$/.test(code) ? code : null;
+  } catch {
+    return null;
+  }
 }

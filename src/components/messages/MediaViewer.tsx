@@ -1,3 +1,4 @@
+import { VoicePlayer } from './VoicePlayer';
 import { useEffect, useState } from 'react';
 import { AppState, Modal, Text, View } from 'react-native';
 import { Image } from 'expo-image';
@@ -32,6 +33,7 @@ export function MediaViewer({
   useEffect(() => {
     let mounted = true,
       consumed = false,
+      serverDeadline = Infinity,
       expiry: ReturnType<typeof setTimeout> | undefined;
     const foreground = AppState.addEventListener('change', (value) => {
       if (value !== 'active') close();
@@ -50,6 +52,8 @@ export function MediaViewer({
             message.id,
           );
           consumed = true;
+          serverDeadline =
+            Date.now() + Math.max(1, opened.expiresInSeconds) * 1000;
           if (!mounted) return;
           setUrls(
             opened.urls.map(safeMediaUrl).filter((url): url is string => !!url),
@@ -77,6 +81,30 @@ export function MediaViewer({
                 .map(safeMediaUrl)
                 .filter((url): url is string => !!url),
             );
+        }
+        const settings = message.viewSettings;
+        const timedExpiry =
+          settings?.mode === 'timed' && settings.deleteAfterMinutes
+            ? (settings.firstOpenedAt
+                ? Date.parse(settings.firstOpenedAt)
+                : Date.now()) +
+              settings.deleteAfterMinutes * 60000
+            : Infinity;
+        const conversationExpiry =
+          !message.isKept && message.expiresAt
+            ? Date.parse(message.expiresAt)
+            : Infinity;
+        const deadline = Math.min(
+          serverDeadline,
+          timedExpiry,
+          conversationExpiry,
+        );
+        if (Number.isFinite(deadline)) {
+          clearTimeout(expiry);
+          expiry = setTimeout(
+            close,
+            Math.max(0, Math.min(2147483647, deadline - Date.now())),
+          );
         }
       } catch (e) {
         if (mounted) setError(readableError(e));
@@ -125,6 +153,16 @@ export function MediaViewer({
           </View>
         ) : message.mediaType === 'video' ? (
           <FeedVideo url={uri} active muted={false} />
+        ) : message.mediaType === 'voice' ? (
+          <View
+            style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}
+          >
+            <VoicePlayer
+              uri={uri}
+              duration={message.mediaDuration}
+              waveform={message.mediaWaveform}
+            />
+          </View>
         ) : message.mediaType === 'file' ? (
           <View style={{ padding: 25, gap: 20 }}>
             <Text style={type.heading}>{message.mediaFileName}</Text>
