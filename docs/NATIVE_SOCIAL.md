@@ -22,6 +22,8 @@ The logo remains the actual IleOtaku manga-eye favicon. Settings shows the insta
 
 A message and its conversation preview/unread counters commit in one Firestore transaction. A native retry uses the same draft message ID. Concurrent first-contact openers cannot bypass the first-reply restriction. Reactions transact against the current message rather than replacing a stale reaction list. Starting a direct conversation cannot overwrite a concurrently created thread. Clearing personal history pages through all messages rather than silently stopping at 500.
 
+Presence updating after delivery is best-effort: its failure cannot mark an already-committed message as failed or suppress the recipient notification.
+
 The companion web change applies these write fixes to `lib/dms.ts` and adds behavioral tests to its existing CI. No schema migration, duplicate Firebase project, new account system or separate mobile Firestore-rules deployment is needed. Verification and privileged account changes still run on the web server.
 
 ## Verification and limits

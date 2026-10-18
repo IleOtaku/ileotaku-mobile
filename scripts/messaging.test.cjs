@@ -332,6 +332,15 @@ function messageHarness() {
     },
   };
 }
+test('A committed DM succeeds even when presence updating fails, and still notifies its recipient', async () => {
+  const h = messageHarness(), notifications = [];
+  h.mocks['./people'].updateLastActive = async () => { throw Error('Presence offline'); };
+  h.mocks['./notifications'].sendPushToUser = async (...args) => notifications.push(args);
+  await h.messages.sendDM('alice_bob', 'alice', 'delivered', undefined, 'presence-draft');
+  assert.equal(h.rows.get('conversations/alice_bob/messages/presence-draft').text, 'delivered');
+  assert.equal(h.rows.get('conversations/alice_bob').unreadCounts.bob, 1);
+  assert.equal(notifications.length, 1);
+});
 test('Sending a DM commits message and unread preview together, and a lost-response retry never duplicates it', async () => {
   const h = messageHarness();
   await h.messages.sendDM('alice_bob', 'alice', 'hello', undefined, 'draft-1');
@@ -602,3 +611,4 @@ test('Circle invitations round-trip between the website and native app and rejec
   assert.equal(links('/messages?open=thread'), '/chat/thread');
   assert.equal(links('/invite/abc12345'), '/invite/abc12345');
 });
+
