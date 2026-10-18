@@ -13,6 +13,8 @@ export interface VoiceState {
   waveform: number[];
   error: string;
   input: string;
+  level: number | null;
+  signalDetected: boolean;
 }
 export const emptyVoice: VoiceState = {
   phase: "idle",
@@ -20,6 +22,8 @@ export const emptyVoice: VoiceState = {
   waveform: [],
   error: "",
   input: "",
+  level: null,
+  signalDetected: false,
 };
 export interface VoicePort {
   permission(): Promise<boolean>;
@@ -42,6 +46,7 @@ export class VoiceCapture {
   private mounted = true;
   private starting: Promise<void> | undefined;
   private finishing: Promise<void> | undefined;
+  private measuredSamples = 0;
   constructor(
     private port: VoicePort,
     private changed: (state: VoiceState) => void,
@@ -70,6 +75,7 @@ export class VoiceCapture {
   }
   private async start(epoch: number, locked: boolean) {
     this.set({ ...emptyVoice, phase: "requesting" });
+    this.measuredSamples = 0;
     try {
       if (!(await this.port.permission()))
         throw Error(
@@ -83,6 +89,7 @@ export class VoiceCapture {
         return;
       }
       this.port.record();
+      if (!this.port.status().isRecording) throw Error('The microphone did not start. Try Phone microphone in Settings.');
       this.set({
         phase: locked ? "locked" : "recording",
         input: this.port.input(),
@@ -122,12 +129,16 @@ export class VoiceCapture {
     )
       return;
     const status = this.port.status();
+    const level = typeof status.metering === 'number' && Number.isFinite(status.metering) ? status.metering : null;
+    if (level !== null && this.state.phase !== 'paused') this.measuredSamples++;
     const value =
       typeof status.metering === "number"
         ? Math.max(5, Math.min(100, 100 * Math.pow(10, status.metering / 35)))
         : 8;
     this.set({
       duration: Math.max(this.state.duration, status.durationMillis),
+      level,
+      signalDetected: this.state.signalDetected || (level !== null && level > -90),
       waveform:
         this.state.phase === "paused"
           ? this.state.waveform
@@ -153,6 +164,10 @@ export class VoiceCapture {
         await this.port.stop();
         this.prepared = false;
         const uri = this.port.uri();
+        if (duration >= 1500 && this.measuredSamples >= 8 && !this.state.signalDetected) {
+          if (uri) this.port.remove(uri);
+          throw Error('No microphone signal was detected. Check the phone’s microphone privacy switch, disconnect your headset, or choose Phone microphone in Settings. Nothing was sent.');
+        }
         if (!uri || duration < 500) {
           if (uri) this.port.remove(uri);
           throw Error(

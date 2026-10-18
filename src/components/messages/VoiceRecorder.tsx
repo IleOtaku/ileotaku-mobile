@@ -13,6 +13,8 @@ import {
   Keyboard,
   Linking,
   PanResponder,
+  PermissionsAndroid,
+  Platform,
   Pressable,
   Text,
   View,
@@ -55,7 +57,7 @@ export function VoiceRecorder({
     isMeteringEnabled: true,
     android: {
       ...RecordingPresets.HIGH_QUALITY.android,
-      audioSource: "voice_communication",
+      audioSource: "mic",
     },
   });
   const [state, setState] = useState(emptyVoice),
@@ -67,7 +69,9 @@ export function VoiceRecorder({
   useLayoutEffect(() => {
     callbacks.current = { ready, capturing };
   }, [ready, capturing]);
-  const { haptic } = useExperience();
+  const { haptic, preferences } = useExperience();
+  const preferredInput = useRef(preferences.microphoneInput);
+  useLayoutEffect(() => { preferredInput.current = preferences.microphoneInput; }, [preferences.microphoneInput]);
   const haptics = useRef(haptic);
   useLayoutEffect(() => {
     haptics.current = haptic;
@@ -97,19 +101,18 @@ export function VoiceRecorder({
             });
             await recorder.prepareToRecordAsync();
             try {
-              const external = recorder
-                .getAvailableInputs()
-                .find((device) =>
-                  /bluetooth|headset|headphone|usb|external/i.test(
-                    `${device.name} ${device.type}`,
-                  ),
-                );
-              if (external) {
-                recorder.setInput(external.uid);
-                input.current = external.name;
-              } else input.current = "Microphone ready";
+              const devices = recorder.getAvailableInputs();
+              const phone = devices.find(device => /built.?in|microphone|mic/i.test(`${device.name} ${device.type}`) && !/bluetooth|headset|headphone|usb/i.test(`${device.name} ${device.type}`));
+              let selected = preferredInput.current === 'device' ? phone : devices.find(device => /wired|headset|usb/i.test(`${device.name} ${device.type}`) && !/bluetooth/i.test(`${device.name} ${device.type}`));
+              if (!selected && preferredInput.current === 'automatic') {
+                const bluetooth = devices.find(device => /bluetooth/i.test(`${device.name} ${device.type}`));
+                if (bluetooth && (Platform.OS !== 'android' || Number(Platform.Version) < 31 || await PermissionsAndroid.request(PermissionsAndroid.PERMISSIONS.BLUETOOTH_CONNECT) === PermissionsAndroid.RESULTS.GRANTED)) selected = bluetooth;
+              }
+              selected ??= phone;
+              if (selected) recorder.setInput(selected.uid);
+              input.current = selected?.name || 'System microphone';
             } catch {
-              input.current = "Microphone ready";
+              input.current = "System microphone";
             }
           },
           record: () => recorder.record(),
@@ -285,7 +288,7 @@ export function VoiceRecorder({
           >
             {state.error ||
               (locked
-                ? `${state.input} · five minutes maximum`
+                ? `${state.input} · ${state.signalDetected ? 'Voice detected' : state.duration > 2000 ? 'No voice detected — check your microphone' : 'Speak to check your microphone'}`
                 : cancelHint
                   ? "Release to discard"
                   : "Release to preview · slide left to discard · ↑ lock")}
