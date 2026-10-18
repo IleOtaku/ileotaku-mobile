@@ -1,20 +1,86 @@
-import type { ExpoConfig } from 'expo/config';
-import google from './config/google.public.json';
-import easProject from './config/eas.public.json';
+import type { ExpoConfig } from "expo/config";
+import google from "./config/google.public.json";
+import easProject from "./config/eas.public.json";
 const projectId = process.env.EAS_PROJECT_ID || easProject.projectId;
 
 const config: ExpoConfig = {
-  name: 'ÍléOtaku', slug: 'ileotaku-mobile', version: '0.6.0',
-  scheme: 'ileotaku', orientation: 'portrait', userInterfaceStyle: 'dark',
-  icon: './assets/icon.png', backgroundColor: '#0c0a07',
-  ios: { bundleIdentifier: 'com.ileotaku.mobile', supportsTablet: true,
-    config: { usesNonExemptEncryption: false } },
-  android: { package: 'com.ileotaku.mobile',
-    adaptiveIcon: { foregroundImage: './assets/adaptive-icon.png', backgroundColor: '#0c0a07' },
-    blockedPermissions: ['android.permission.CAMERA', 'android.permission.READ_EXTERNAL_STORAGE', 'android.permission.WRITE_EXTERNAL_STORAGE'] },
-  plugins: ['expo-asset', ['expo-audio', { microphonePermission: 'Record voice notes to share in your IleOtaku conversations.', enableBackgroundPlayback: false, enableBackgroundRecording: false }], ...(google.iosClientId ? [['react-native-nitro-google-signin', { iosUrlScheme: google.iosClientId.split('.').reverse().join('.') }] as [string, { iosUrlScheme: string }]] : []), 'expo-router', 'expo-font', 'expo-document-picker', 'expo-sharing', ['expo-image-picker', { photosPermission: 'Choose clips to edit and share on IleOtaku.', cameraPermission: false, microphonePermission: 'Record voice notes to share in your IleOtaku conversations.' }], ['expo-video', { supportsBackgroundPlayback: false, supportsPictureInPicture: false }]],
+  name: "ÍléOtaku",
+  slug: "ileotaku-mobile",
+  version: "0.7.0",
+  scheme: "ileotaku",
+  orientation: "portrait",
+  userInterfaceStyle: "dark",
+  icon: "./assets/icon.png",
+  backgroundColor: "#0c0a07",
+  ios: {
+    bundleIdentifier: "com.ileotaku.mobile",
+    supportsTablet: true,
+    config: { usesNonExemptEncryption: false },
+  },
+  android: {
+    package: "com.ileotaku.mobile",
+    ...(process.env.GOOGLE_SERVICES_JSON
+      ? { googleServicesFile: process.env.GOOGLE_SERVICES_JSON }
+      : {}),
+    adaptiveIcon: {
+      foregroundImage: "./assets/adaptive-icon.png",
+      backgroundColor: "#0c0a07",
+    },
+    blockedPermissions: [
+      "android.permission.READ_EXTERNAL_STORAGE",
+      "android.permission.WRITE_EXTERNAL_STORAGE",
+    ],
+  },
+  plugins: [
+    ["expo-notifications", { defaultChannel: "messages" }],
+    "@livekit/react-native-expo-plugin",
+    [
+      "@config-plugins/react-native-webrtc",
+      {
+        cameraPermission:
+          "Use your camera only when you start or answer a video call.",
+        microphonePermission: "Use your microphone for calls and voice notes.",
+      },
+    ],
+    "expo-asset",
+    [
+      "expo-audio",
+      {
+        microphonePermission:
+          "Record voice notes to share in your IleOtaku conversations.",
+        enableBackgroundPlayback: false,
+        enableBackgroundRecording: false,
+      },
+    ],
+    ...(google.iosClientId
+      ? [
+          [
+            "react-native-nitro-google-signin",
+            { iosUrlScheme: google.iosClientId.split(".").reverse().join(".") },
+          ] as [string, { iosUrlScheme: string }],
+        ]
+      : []),
+    "expo-router",
+    "expo-font",
+    "expo-document-picker",
+    "expo-sharing",
+    [
+      "expo-image-picker",
+      {
+        photosPermission: "Choose clips to edit and share on IleOtaku.",
+        cameraPermission:
+          "Use your camera only for video calls when you choose.",
+        microphonePermission:
+          "Record voice notes to share in your IleOtaku conversations.",
+      },
+    ],
+    [
+      "expo-video",
+      { supportsBackgroundPlayback: false, supportsPictureInPicture: false },
+    ],
+  ],
   experiments: { typedRoutes: false },
-  web: { bundler: 'metro', output: 'single', favicon: './assets/favicon.png' },
+  web: { bundler: "metro", output: "single", favicon: "./assets/favicon.png" },
   extra: { ...(projectId ? { eas: { projectId } } : {}) },
 };
 export default config;

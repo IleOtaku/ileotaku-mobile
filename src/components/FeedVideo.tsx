@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, DeviceEventEmitter, Pressable, StyleSheet, Text, View } from 'react-native';
 import Slider from '@react-native-community/slider';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useVideoPlayer, VideoView } from 'expo-video';
@@ -17,6 +17,7 @@ export function FeedVideo({ url, active, muted, onDoubleTap, onSeeking }: { url:
   useEffect(() => { currentActive.current = active; }, [active]);
   const paused = intent ?? !preferences.autoplay;
   const player = useVideoPlayer(url, instance => { instance.loop = true; instance.muted = true; instance.timeUpdateEventInterval = 0.2; });
+  useEffect(() => { const listener = DeviceEventEmitter.addListener('ileotaku:media-interruption', () => { player.pause(); setIntent(true); }); return () => listener.remove(); }, [player]);
   const singleTap = useTapGesture({ runOnJS: true, maxDistance: 12, onActivate: () => setIntent(!paused) });
   const doubleTap = useTapGesture({ runOnJS: true, numberOfTaps: 2, maxDelay: 250, maxDistance: 12, onActivate: () => onDoubleTap?.() });
   const taps = useExclusiveGestures(doubleTap, singleTap);

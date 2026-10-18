@@ -1,17 +1,18 @@
-import { voicePlaybackUrl } from '@/lib/voiceMedia';
-import { useCallback, useEffect, useState } from 'react';
-import { AppState, DeviceEventEmitter, Text, View } from 'react-native';
+import { audioActivity } from "@/lib/audioActivity";
+import { voicePlaybackUrl } from "@/lib/voiceMedia";
+import { useCallback, useEffect, useState } from "react";
+import { Alert, AppState, DeviceEventEmitter, Text, View } from "react-native";
 import {
   setAudioModeAsync,
   useAudioPlayer,
   useAudioPlayerStatus,
-} from 'expo-audio';
-import { useFocusEffect } from 'expo-router';
-import Slider from '@react-native-community/slider';
-import Ionicons from '@expo/vector-icons/Ionicons';
-import { clock } from '@/lib/messagePresentation';
-import { colors as c, fonts as f } from '@/lib/theme';
-import { MotionPressable } from '../Motion';
+} from "expo-audio";
+import { useFocusEffect } from "expo-router";
+import Slider from "@react-native-community/slider";
+import Ionicons from "@expo/vector-icons/Ionicons";
+import { clock } from "@/lib/messagePresentation";
+import { colors as c, fonts as f } from "@/lib/theme";
+import { MotionPressable } from "../Motion";
 export function VoicePlayer({
   uri,
   duration = 0,
@@ -41,13 +42,13 @@ export function VoicePlayer({
   );
   useEffect(() => {
     const focus = DeviceEventEmitter.addListener(
-      'ileotaku:voice-focus',
+      "ileotaku:voice-focus",
       (id) => {
         if (id !== uri) player.pause();
       },
     );
-    const event = AppState.addEventListener('change', (state) => {
-      if (state !== 'active') player.pause();
+    const event = AppState.addEventListener("change", (state) => {
+      if (state !== "active") player.pause();
     });
     return () => {
       event.remove();
@@ -57,14 +58,16 @@ export function VoicePlayer({
   }, [player, uri]);
   return (
     <View style={{ width: 225, gap: 4 }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
         <MotionPressable
           accessibilityLabel={
-            status.playing ? 'Pause voice note' : 'Play voice note'
+            status.playing ? "Pause voice note" : "Play voice note"
           }
-          onPress={() => {
-            DeviceEventEmitter.emit('ileotaku:voice-focus', uri);
-            void setAudioModeAsync({
+          onPress={async () => {
+            if (audioActivity()) return;
+            try {
+            DeviceEventEmitter.emit("ileotaku:voice-focus", uri);
+            await setAudioModeAsync({
               playsInSilentMode: true,
               allowsRecording: false,
               shouldPlayInBackground: false,
@@ -75,21 +78,24 @@ export function VoicePlayer({
                 status.didJustFinish ||
                 status.currentTime >= status.duration - 0.1
               )
-                void player.seekTo(0);
+                await player.seekTo(0);
               player.play();
+            }
+            } catch {
+              Alert.alert("Voice note couldn’t play", "Check your connection and try again.");
             }
           }}
           style={{
             width: 42,
             height: 42,
             borderRadius: 21,
-            backgroundColor: '#ffffff15',
-            alignItems: 'center',
-            justifyContent: 'center',
+            backgroundColor: "#ffffff15",
+            alignItems: "center",
+            justifyContent: "center",
           }}
         >
           <Ionicons
-            name={status.playing ? 'pause' : 'play'}
+            name={status.playing ? "pause" : "play"}
             color={c.goldLight}
             size={23}
           />
@@ -99,8 +105,8 @@ export function VoicePlayer({
           style={{
             flex: 1,
             height: 35,
-            flexDirection: 'row',
-            alignItems: 'center',
+            flexDirection: "row",
+            alignItems: "center",
             gap: 2,
           }}
         >
@@ -118,7 +124,7 @@ export function VoicePlayer({
                   index / bars.length <
                   status.currentTime / (status.duration || duration || 1)
                     ? c.goldLight
-                    : '#ffffff38',
+                    : "#ffffff38",
               }}
             />
           ))}
@@ -137,7 +143,7 @@ export function VoicePlayer({
           void player.seekTo(value);
         }}
       />
-      <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+      <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
         <Text style={{ color: c.muted, fontFamily: f.body, fontSize: 10 }}>
           {clock(
             status.playing ? status.currentTime : status.duration || duration,
@@ -150,7 +156,7 @@ export function VoicePlayer({
             player.setPlaybackRate(next);
             setSpeed(next);
           }}
-          style={{ minWidth: 44, minHeight: 28, alignItems: 'center' }}
+          style={{ minWidth: 44, minHeight: 28, alignItems: "center" }}
         >
           <Text
             style={{ color: c.goldLight, fontFamily: f.semibold, fontSize: 11 }}

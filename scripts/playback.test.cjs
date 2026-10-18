@@ -31,6 +31,7 @@ function harness(autoplay = true) {
     react: React,
     'react/jsx-runtime': require('react/jsx-runtime'),
     'react-native': {
+      DeviceEventEmitter: { addListener(name, callback) { events[name] = callback; return { remove: () => delete events[name] }; } },
       View: 'View',
       Text: 'Text',
       Pressable: 'Pressable',

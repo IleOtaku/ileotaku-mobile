@@ -5,6 +5,9 @@ import {
   useState,
   type PropsWithChildren,
 } from 'react';
+import { AppState } from 'react-native';
+import { setPresence } from '@/lib/presence';
+import { updateLastActive } from '@/lib/people';
 import { subscribeToConversations } from '@/lib/messages';
 import { subscribeToNotifications } from '@/lib/notifications';
 import { readableError } from '@/lib/policy';
@@ -33,6 +36,12 @@ export function SocialProvider({ children }: PropsWithChildren) {
   const { user } = useSession(),
     uid = user?.uid,
     [state, setState] = useState<SocialState>(empty);
+  useEffect(() => {
+    if (!uid) return;
+    const active = () => { if (AppState.currentState === 'active') { void setPresence(uid, true).catch(() => {}); void updateLastActive(uid).catch(() => {}); } };
+    active(); const timer = setInterval(active, 45000), listener = AppState.addEventListener('change', state => { if (state === 'active') active(); else void setPresence(uid, false).catch(() => {}); });
+    return () => { clearInterval(timer); listener.remove(); void setPresence(uid, false).catch(() => {}); };
+  }, [uid]);
   useEffect(() => {
     if (!uid) return;
     let alive = true;
