@@ -1,3 +1,5 @@
+import { subscribePresence } from '@/lib/presence';
+import { useCalling } from '@/providers/Calling';
 import { useClock } from '@/hooks/useClock';
 import { Image } from 'expo-image';
 import { useLoad } from '@/hooks/useLoad';
@@ -63,7 +65,7 @@ import { NativeSheet } from '@/components/NativeSheet';
 import { MotionPressable } from '@/components/Motion';
 import { Busy, Button, Notice, type } from '@/components/ui';
 import { MessageBubble } from '@/components/messages/MessageBubble';
-import { VoiceRecorder } from '@/components/messages/VoiceRecorder';
+import { VoiceRecorder, type VoiceRecorderHandle } from '@/components/messages/VoiceRecorder';
 import { AttachmentPreview } from '@/components/messages/AttachmentPreview';
 import { MediaViewer } from '@/components/messages/MediaViewer';
 import { ThreadSettings } from '@/components/messages/ThreadSettings';
@@ -105,6 +107,7 @@ function ConversationScreen() {
     { user, profile } = useSession(),
     uid = user?.uid,
     { haptic } = useExperience(),
+    calling = useCalling(),
     data = useConversation(id, uid),
     chat = data.conversation,
     blocks = useOwnBlocks(uid);
@@ -118,7 +121,7 @@ function ConversationScreen() {
     [settings, setSettings] = useState(false),
     [emoji, setEmoji] = useState(false),
     [attachMenu, setAttachMenu] = useState(false),
-    [recording, setRecording] = useState(false),
+    [capturing, setCapturing] = useState(false),
     [attachment, setAttachment] = useState<MessageAttachment | null>(null),
     [once, setOnce] = useState(false),
     [progress, setProgress] = useState(0),
@@ -131,7 +134,8 @@ function ConversationScreen() {
     [active, setActive] = useState(false),
     [searchOpen, setSearchOpen] = useState(false),
     [search, setSearch] = useState(''),
-    [atBottom, setAtBottom] = useState(true);
+    [atBottom, setAtBottom] = useState(true),
+    [presence, setPresence] = useState({ online: false, at: 0 });
   const list = useRef<FlatList<DMMessage>>(null),
     input = useRef<React.ComponentRef<typeof TextInput>>(null),
     typingTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined),
@@ -140,8 +144,8 @@ function ConversationScreen() {
     upload = useRef<AbortController | null>(null),
     draftId = useRef(randomUUID()),
     uploaded = useRef<SendDMOptions | null>(null);
-  const closeViewer = useCallback(() => setViewer(null), []),
-    closeRecorder = useCallback(() => setRecording(false), []);
+  const voice = useRef<VoiceRecorderHandle>(null);
+  const closeViewer = useCallback(() => setViewer(null), []);
   const [searchTerm, setSearchTerm] = useState(''),
     [sticker, setSticker] = useState<string | null>(null),
     [pickerTab, setPickerTab] = useState<'emoji' | 'stickers'>('emoji');
@@ -245,6 +249,7 @@ function ConversationScreen() {
   }, [participantKey]);
   const other = chat?.participants.find((person) => person !== uid),
     newest = data.messages[0]?.id;
+  useEffect(() => { if (other && chat?.type !== 'group') return subscribePresence(other, setPresence); }, [other, chat?.type]);
   useEffect(() => {
     if (!uid || !other || chat?.type === 'group') {
       return;
@@ -570,10 +575,12 @@ function ConversationScreen() {
                     .join(', ')} typing…`
                 : chat.type === 'group'
                   ? `${chat.participants.length} people in your circle`
-                  : 'Your private corner of IleOtaku'}
+                  : presence.online && now - presence.at < 120000 ? 'Active now' : presence.at ? `Last seen ${new Date(presence.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}` : 'Your private corner of IleOtaku'}
             </Text>
           </View>
         </MotionPressable>
+        <MotionPressable accessibilityLabel={chat.type === 'group' ? 'Start or join circle call' : 'Start voice call'} onPress={() => { void calling.start(chat); }} style={s.icon}><Ionicons name="call-outline" color={c.gold} size={23} /></MotionPressable>
+        {chat.type !== 'group' && <MotionPressable accessibilityLabel="Start video call" onPress={() => { void calling.start(chat, 'video'); }} style={s.icon}><Ionicons name="videocam-outline" color={c.gold} size={23} /></MotionPressable>}
         <MotionPressable
           accessibilityLabel="Search conversation"
           onPress={() => setSearchOpen(!searchOpen)}
@@ -769,7 +776,7 @@ function ConversationScreen() {
                 onChangeText={change}
                 placeholder="Make a little connection…"
                 placeholderTextColor={c.dim}
-                editable={!busy}
+                editable={!busy && !capturing}
                 multiline
                 maxLength={10000}
                 style={{
@@ -788,20 +795,7 @@ function ConversationScreen() {
               >
                 <Ionicons name="happy-outline" size={23} color={c.muted} />
               </MotionPressable>
-              <MotionPressable
-                accessibilityLabel={
-                  text.trim() ? 'Send message' : 'Record voice note'
-                }
-                disabled={busy}
-                onPress={() => (text.trim() ? void send() : setRecording(true))}
-                style={[s.send, { opacity: busy ? 0.5 : 1 }]}
-              >
-                <Ionicons
-                  name={text.trim() ? 'arrow-up' : 'mic'}
-                  color={c.bg}
-                  size={23}
-                />
-              </MotionPressable>
+              {text.trim() ? <MotionPressable accessibilityLabel="Send message" disabled={busy || capturing} onPress={() => { void send(); }} style={[s.send, { opacity: busy ? .5 : 1 }]}><Ionicons name="arrow-up" color={c.bg} size={23} /></MotionPressable> : <VoiceRecorder ref={voice} disabled={busy} capturing={setCapturing} ready={value => { setAttachment(value); uploaded.current = null; setOnce(false); setSendError(''); }} />}
             </LinearGradient>
           </View>
         )}
@@ -1012,19 +1006,7 @@ function ConversationScreen() {
             title="Record a voice note"
             onPress={() => {
               setAttachMenu(false);
-              setRecording(true);
-            }}
-          />
-        </NativeSheet>
-      )}
-      {recording && (
-        <NativeSheet title="Let them hear you" close={closeRecorder}>
-          <VoiceRecorder
-            close={closeRecorder}
-            ready={(value) => {
-              setRecording(false);
-              setAttachment(value);
-              uploaded.current = null;
+              voice.current?.startLocked();
             }}
           />
         </NativeSheet>

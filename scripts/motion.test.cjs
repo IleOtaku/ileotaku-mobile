@@ -101,6 +101,7 @@ test('Discover stops its orbits while Worlds or onboarding covers it and detache
     },
     'react-native-safe-area-context': { SafeAreaView: 'SafeArea' },
     'expo-router': { useIsFocused: () => focused, router: { push: () => {} } },
+    '@/components/stories/StoriesBar': { StoriesBar: 'Stories' },
     '@/components/SocialShortcuts': { SocialShortcuts: 'Social' },
     '@/components/AmbientOrbits': { AmbientOrbits: 'Orbits' },
     '@/components/animation/AnimationShortcut': {

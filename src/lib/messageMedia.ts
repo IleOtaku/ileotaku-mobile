@@ -75,7 +75,11 @@ export async function uploadMessageAttachment(
     : {
         upload_preset: media.uploadPreset,
         folder:
-          conversationId === 'feed'
+          conversationId === 'stories'
+            ? `stories/${uid}`
+            : conversationId === 'avatars'
+              ? `avatars/${uid}`
+              : conversationId === 'feed'
             ? `feed/images/${uid}`
             : conversationId === 'covers'
               ? `covers/${uid}`

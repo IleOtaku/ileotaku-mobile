@@ -4,6 +4,10 @@ The `preview` build produces a signed APK that runs by itself on your phone. The
 
 ## First build
 
+If you already installed a signed build and the repository is connected to Expo, you can build **0.7.0 entirely on your phone**: open the Expo project's **Builds** page → **Build from GitHub** → select **main**, **Android**, **preview**. Leave the base directory empty. Download the resulting **.apk** and open it from your phone's Files app. An **.aab** is a Play Store bundle and cannot open Android's package installer.
+
+Version 0.7.0 adds native calling and notification modules, so install a new APK before testing them. Keep the existing Expo project and signing credentials so Android can update the installed app. See [communications configuration and device checks](COMMUNICATIONS_SPRINT.md).
+
 Use a computer with **Node 24 LTS, at least 24.12.0**, and access to this private GitHub repository. Firebase requires Node 24.12.0+, even though Expo's own minimum is lower. `.nvmrc`, GitHub Actions and all EAS build profiles pin Node 24.20.0. No Android Studio is needed.
 
 If you use nvm, run `nvm install` and `nvm use` in the repository folder. Otherwise install [Node 24 LTS](https://nodejs.org/en/download/), reopen Terminal and check `node -v` and `npm -v`.

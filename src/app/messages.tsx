@@ -1,3 +1,4 @@
+import { StoriesBar } from '@/components/stories/StoriesBar';
 import { BackAffordance } from '@/components/BackAffordance';
 import { useClock } from '@/hooks/useClock';
 import { useState } from 'react';
@@ -89,6 +90,7 @@ export default function Messages() {
           gap: 22,
         }}
       >
+        <StoriesBar />
         <View style={s.header}>
           <MotionPressable
             accessibilityLabel="Go back"
@@ -101,6 +103,7 @@ export default function Messages() {
           </MotionPressable>
           <BrandMark size={31} />
           <Text style={[type.label, { flex: 1 }]}>YOUR PEOPLE</Text>
+          <MotionPressable accessibilityLabel="Your call history" onPress={() => router.push('/calls')} style={s.icon}><Ionicons name="call-outline" color={c.gold} size={24} /></MotionPressable>
           <MotionPressable
             accessibilityLabel="New message or circle"
             onPress={() => setCreating(true)}

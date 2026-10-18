@@ -53,6 +53,7 @@ export function ThreadSettings({
   }
   return (
     <NativeSheet title={conversationTitle(chat, uid)} close={close}>
+      <Button secondary title="Shared media, voice notes, files & kept messages" onPress={() => { close(); router.push(`/chat-media/${chat.id}`); }} />
       <Label>MAKE THIS SPACE YOURS</Label>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
         <Text style={[type.body, { flex: 1 }]}>Send read receipts</Text>
