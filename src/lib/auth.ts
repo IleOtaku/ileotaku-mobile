@@ -14,7 +14,7 @@ export async function ensureProfile(user: User, birthYear?: number) {
       if (birthYear !== undefined) tx.update(ref, { displayName: user.displayName || existing.data().displayName || 'Reader', displayNameLower: (user.displayName || existing.data().displayName || 'Reader').toLowerCase(), birthYear, isAdult: new Date().getFullYear() - birthYear >= 18 });
       return;
     }
-    tx.set(ref, { uid: user.uid, displayName: user.displayName || 'Reader', email: user.email || '', photoURL: user.photoURL || '',
+    tx.set(ref, { uid: user.uid, displayName: user.displayName || 'Reader', displayNameLower: (user.displayName || 'Reader').toLowerCase(), email: user.email || '', photoURL: user.photoURL || '',
       role: 'reader', tier: 'free', coins: 0, favorites: [], readingList: [], following: [], followers: [],
       isCreator: false, isAdmin: false, isPlatinum: false, createdAt: new Date().toISOString(),
       ...(birthYear ? { birthYear, isAdult: new Date().getFullYear() - birthYear >= 18 } : {}) });

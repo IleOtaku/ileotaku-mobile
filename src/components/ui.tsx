@@ -1,3 +1,4 @@
+import { BrandMark } from './BrandMark';
 import { ActivityIndicator, StyleSheet, Text, TextInput, View, type TextInputProps, type ViewStyle } from 'react-native';
 import { Image } from 'expo-image';
 import Ionicons from '@expo/vector-icons/Ionicons';
@@ -20,9 +21,9 @@ export function IconButton({ name, label, onPress, color = c.text, disabled = fa
   return <MotionPressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} disabled={disabled} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 22, backgroundColor: c.surface, borderWidth: 1, borderColor: c.border, opacity: disabled ? 0.4 : 1 }}><Ionicons name={name} size={21} color={color} /></MotionPressable>;
 }
 export function Notice({ title, detail, action, onAction }: { title: string; detail?: string; action?: string; onAction?: () => void }) {
-  return <View style={{ padding: 24, gap: 14, alignItems: 'center', justifyContent: 'center', flex: 1 }}><Ionicons name="sparkles-outline" color={c.gold} size={28} /><Text style={[type.heading, { textAlign: 'center' }]}>{title}</Text>{detail && <Text style={[type.body, { textAlign: 'center' }]}>{detail}</Text>}{action && onAction && <Button title={action} onPress={onAction} />}</View>;
+  return <View style={{ padding: 24, gap: 14, alignItems: 'center', justifyContent: 'center', flex: 1 }}><BrandMark size={44} /><Text style={[type.heading, { textAlign: 'center' }]}>{title}</Text>{detail && <Text style={[type.body, { textAlign: 'center' }]}>{detail}</Text>}{action && onAction && <Button title={action} onPress={onAction} />}</View>;
 }
-export function Busy() { return <View style={{ padding: 32 }}><ActivityIndicator color={c.gold} accessibilityLabel="Loading" /></View>; }
+export function Busy() { return <View style={{ padding: 32, alignItems: 'center', gap: 16 }}><BrandMark size={40} /><ActivityIndicator color={c.gold} accessibilityLabel="Loading" /></View>; }
 export function WorkCard({ work, width = 150, progress, onLongPress }: { work: PublishedSeries; width?: number; progress?: number; onLongPress?: () => void }) {
   const { reducedMotion } = useExperience();
   return <MotionPressable accessibilityRole="button" accessibilityLabel={`Read ${work.title} by ${work.authorName}`} accessibilityHint={onLongPress ? "Hold for library options" : undefined} onLongPress={onLongPress} onPress={() => router.push({ pathname: '/work/[id]', params: { id: work.id } })} style={{ width, gap: 9 }}>

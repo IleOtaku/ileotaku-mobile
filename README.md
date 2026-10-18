@@ -24,9 +24,9 @@ Optional `.env.local` values can override the public client settings in `config/
 ## Native experience
 
 - Custom [Worlds navigation](docs/NATIVE_NAVIGATION.md): a floating launcher and full-screen native switcher replace the permanent tab bar. Screens retain their state/history, the feed fills the screen and pauses under the switcher, and secondary pages use an icon-only back control.
-- Persistent email/password and username login; signup with an atomic username reservation, age field and email verification; password reset.
+- Native Google sign-in and optional Google linking on the existing account ([signing registration](docs/GOOGLE_SIGN_IN.md)); persistent email/password and username login; signup with an atomic username reservation, age field and email verification; password reset.
 - Real-time profile updates, editable name/username/bio and safe creator activation through the existing authenticated API.
-- Swipeable cover spotlights with depth, genre/format filters, newest/most-read sorting, a surprise-me pick and search within the paginated catalogue. A continue-reading shelf uses the same saved progress as the web.
+- Swipeable cover spotlights with depth, genre/format filters, newest/most-read sorting, a surprise-me pick and accent-insensitive search across the complete catalogue, with title relevance and virtualized result pages. A continue-reading shelf uses the same saved progress as the web.
 - Book details and metadata-only chapter listings from the website’s server API.
 - Native prose and image readers with focus mode, chapter navigation, night/sepia/paper themes, adjustable type and spacing, and per-account device bookmarks. Existing paid unlocks and eligible membership are checked by the same server; mobile never fetches chapter collections directly.
 - Shared reading list and chapter/paragraph progress in `users/{uid}`. Variable-height readers restore the saved paragraph with bounded retries. Library shelves derive Reading/Unread/Finished from existing progress, with search, last-read/title sorting and hold-to-remove saves.
@@ -38,7 +38,9 @@ Optional `.env.local` values can override the public client settings in `config/
 - Native verification checklist and application using the web API introduced in merged PR #32. Its web deployment and Firestore rules must be deployed together before testing creator workflows.
 - Error/retry states, request cancellation/deadlines, and a release workflow for a signed APK/AAB.
 
-These are the first native flows, not full website parity. Native DMs/calls, push delivery, social login, account deletion, offline reading and multi-clip composition remain for subsequent slices. Story publishing in Creator Studio and support open the existing website in the system browser. No WebView embeds the website as the app.
+These are the first native flows, not full website parity. Native DMs/calls, push delivery, Apple sign-in, account deletion, offline reading and multi-clip composition remain for subsequent slices. Story publishing in Creator Studio and support open the existing website in the system browser. No WebView embeds the website as the app.
+
+The website’s original manga-eye favicon appears in the Worlds launcher, switcher, Discover greeting, sign-in, onboarding, loading states and profile footer.
 
 ## Shared backend contract
 

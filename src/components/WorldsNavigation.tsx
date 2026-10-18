@@ -1,3 +1,4 @@
+import { BrandMark } from './BrandMark';
 import { useEffect, useState, type ComponentProps } from 'react';
 import { AppState, Keyboard, Modal, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -45,8 +46,8 @@ export function WorldsNavigation({ state, descriptors, emitter, navigateToTab }:
   return <>
     {!keyboard && <View pointerEvents="box-none" style={[styles.launcherPosition, { bottom: Math.max(insets.bottom, 12) + 14, right: Math.max(insets.right, 0) + 20 }]}>
       <MotionPressable accessibilityLabel="Open IleOtaku worlds" accessibilityHint="Switch between Discover, Watch, Library and You, or open Clip Studio." accessibilityState={{ expanded: open }} aria-expanded={open} onPress={() => { Keyboard.dismiss(); setOpen(true); }} style={styles.launcher}>
-        <LinearGradient pointerEvents="none" colors={['#f0c96a', '#c08a26', '#80501e']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
-        <View pointerEvents="none" style={styles.launcherRing} /><Ionicons name="planet-outline" color={c.bg} size={27} /><Text style={styles.launcherLabel}>Worlds</Text>
+        <LinearGradient pointerEvents="none" colors={['#352918', '#17120d', '#0c0a07']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
+        <View pointerEvents="none" style={styles.launcherRing} /><BrandMark size={34} /><Text style={styles.launcherLabel}>Worlds</Text>
       </MotionPressable>
     </View>}
     <Modal visible={open} transparent animationType={reducedMotion ? 'none' : 'fade'} presentationStyle="overFullScreen" statusBarTranslucent navigationBarTranslucent onRequestClose={() => setOpen(false)}>
@@ -56,7 +57,7 @@ export function WorldsNavigation({ state, descriptors, emitter, navigateToTab }:
           <View style={styles.orbitOuter} /><View style={styles.orbitInner} /><View style={styles.orbitDot} />
         </View>
         <SafeAreaView style={{ flex: 1 }} edges={['top', 'bottom', 'left', 'right']}>
-          <View style={styles.menuHeader}><View style={{ flexDirection: 'row', alignItems: 'center', gap: 9 }}><Ionicons name="planet" size={21} color={c.goldLight} /><Text style={styles.wordmark}>ÍLÉOTAKU</Text></View><View style={{ flexDirection: 'row', gap: 8 }}><MotionPressable accessibilityLabel="App preferences" onPress={() => { setOpen(false); router.push('/settings'); }} style={styles.close}><Ionicons name="options-outline" size={21} color={c.goldLight} /></MotionPressable><MotionPressable accessibilityLabel="Close worlds" onPress={() => setOpen(false)} style={styles.close}><Ionicons name="close" size={23} color={c.text} /></MotionPressable></View></View>
+          <View style={styles.menuHeader}><View style={{ flexDirection: 'row', alignItems: 'center', gap: 9 }}><BrandMark size={32} /><Text style={styles.wordmark}>ÍLÉOTAKU</Text></View><View style={{ flexDirection: 'row', gap: 8 }}><MotionPressable accessibilityLabel="App preferences" onPress={() => { setOpen(false); router.push('/settings'); }} style={styles.close}><Ionicons name="options-outline" size={21} color={c.goldLight} /></MotionPressable><MotionPressable accessibilityLabel="Close worlds" onPress={() => setOpen(false)} style={styles.close}><Ionicons name="close" size={23} color={c.text} /></MotionPressable></View></View>
           <ScrollView bounces={false} showsVerticalScrollIndicator={false} contentContainerStyle={styles.menuContent}>
             <Reveal style={{ gap: 10 }}><Label>FOLLOW YOUR CURIOSITY</Label><Text accessibilityRole="header" style={[styles.headline, compact && { fontSize: 46, lineHeight: 50 }]}>Where to{ '\n' }next<Text style={{ color: c.goldLight }}>?</Text></Text></Reveal>
             <View style={{ gap: 12 }}>
@@ -84,8 +85,8 @@ function WorldCard({ world, selected, compact, onPress }: { world: World; select
 const styles = StyleSheet.create({
   launcherPosition: { position: 'absolute', zIndex: 20 },
   launcher: { width: 66, minHeight: 66, paddingVertical: 9, borderRadius: 24, alignItems: 'center', justifyContent: 'center', overflow: 'hidden', gap: 1, borderWidth: 1, borderColor: '#f8dc9390', shadowColor: '#000', shadowOpacity: 0.45, shadowRadius: 16, shadowOffset: { width: 0, height: 6 }, elevation: 8 },
-  launcherRing: { position: 'absolute', width: 82, height: 82, borderRadius: 41, borderWidth: 1, borderColor: '#fff8', left: 20, top: -27, transform: [{ rotate: '24deg' }] },
-  launcherLabel: { fontFamily: f.semibold, fontSize: 9, color: '#241706', letterSpacing: 0.4 },
+  launcherRing: { position: 'absolute', width: 82, height: 82, borderRadius: 41, borderWidth: 1, borderColor: '#d4a84333', left: 20, top: -27, transform: [{ rotate: '24deg' }] },
+  launcherLabel: { fontFamily: f.semibold, fontSize: 9, color: c.goldLight, letterSpacing: 0.4 },
   canvas: { flex: 1, backgroundColor: c.bg },
   orbitOuter: { position: 'absolute', width: 520, height: 520, borderRadius: 260, borderWidth: 1, borderColor: '#d4a84322', top: -160, right: -230 },
   orbitInner: { position: 'absolute', width: 380, height: 380, borderRadius: 190, borderWidth: 1, borderColor: '#d4a84322', top: -90, right: -160 },

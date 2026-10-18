@@ -16,7 +16,7 @@ function harness(reducedMotion = false) {
     'expo-router': { router: { push: value => pushed.push(value) } },
     'expo-linear-gradient': { LinearGradient: 'Gradient' }, '@expo/vector-icons/Ionicons': { __esModule: true, default: 'Icon' },
     '@/providers/Experience': { useExperience: () => ({ reducedMotion }) }, '@/lib/worlds': { setWorldsOpen: value => visibility.push(value) },
-    '@/lib/theme': load('src/lib/theme.ts'), './Motion': { MotionPressable: 'Button', Reveal: 'Reveal' }, './ui': { Label: 'Label', type: { small: {} } },
+    '@/lib/theme': load('src/lib/theme.ts'), './BrandMark': { BrandMark: 'BrandMark' }, './Motion': { MotionPressable: 'Button', Reveal: 'Reveal' }, './ui': { Label: 'Label', type: { small: {} } },
   };
   const { WorldsNavigation } = load('src/components/WorldsNavigation.tsx', mocks);
   const state = { index: 0, routes: ['index', 'feed', 'library', 'profile'].map(name => ({ key: `key-${name}`, name })) };

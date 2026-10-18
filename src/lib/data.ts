@@ -1,4 +1,4 @@
-import { arrayRemove, arrayUnion, collection, doc, documentId, FieldPath, getDoc, getDocs, limit, onSnapshot, orderBy, query, startAfter, updateDoc, where, type DocumentData, type QueryDocumentSnapshot } from 'firebase/firestore';
+import { arrayRemove, arrayUnion, collection, doc, documentId, FieldPath, getDoc, getDocs, getDocsFromServer, limit, onSnapshot, orderBy, query, startAfter, updateDoc, where, type DocumentData, type QueryDocumentSnapshot, type QuerySnapshot } from 'firebase/firestore';
 import type { CreatorPost, PublishedChapter, PublishedSeries, ReadingProgressEntry, UserProfile } from '@/shared/webTypes';
 import { viewerSees, interleaveFeedAuthors } from '@/shared/feedAlgorithm';
 import { calculateForYouScore } from '@/shared/forYouScore';
@@ -8,6 +8,21 @@ import { isPublicContent } from './policy';
 import { blockedAuthors, normalizePost } from './social';
 
 export type Cursor = QueryDocumentSnapshot<DocumentData> | null;
+/** Load searchable metadata, never chapter bodies. Rendering can page independently of search. */
+export async function fullCatalog(isAdult = false, signal?: AbortSignal) {
+  const base = query(collection(firebase().db, 'publishedSeries'), orderBy(documentId()));
+  const items: PublishedSeries[] = [];
+  let cursor: Cursor = null;
+  do {
+    signal?.throwIfAborted();
+    const page: QuerySnapshot<DocumentData> = await getDocsFromServer(cursor ? query(base, startAfter(cursor), limit(100)) : query(base, limit(100)));
+    signal?.throwIfAborted();
+    items.push(...page.docs.filter(row => isPublicContent(row.data(), isAdult)).map(row => ({ ...row.data(), id: row.id } as PublishedSeries)));
+    cursor = page.docs.at(-1) ?? null;
+    if (page.size < 100) break;
+  } while (cursor);
+  return items;
+}
 export async function catalog(cursor: Cursor = null, isAdult = false) {
   const base = query(collection(firebase().db, 'publishedSeries'), orderBy('publishedAt', 'desc'));
   const snap = await getDocs(cursor ? query(base, startAfter(cursor), limit(40)) : query(base, limit(40)));
