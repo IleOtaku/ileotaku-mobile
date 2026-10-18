@@ -78,3 +78,80 @@ test('Ambient motion runs only while visible and foregrounded, cancels immediate
   await act(async () => root.unmount());
   assert.equal(listener, null);
 });
+
+test('Discover stops its orbits while Worlds or onboarding covers it and detaches overlay listeners on exit', async () => {
+  let focused = true;
+  const listeners = {};
+  const { default: Discover } = load('src/app/(tabs)/index.tsx', {
+    react: React,
+    'react/jsx-runtime': require('react/jsx-runtime'),
+    'react-native': {
+      DeviceEventEmitter: {
+        addListener: (name, callback) => {
+          listeners[name] = callback;
+          return { remove: () => delete listeners[name] };
+        },
+      },
+      FlatList: 'List',
+      ScrollView: 'Scroll',
+      Text: 'Text',
+      TextInput: 'Input',
+      View: 'View',
+      useWindowDimensions: () => ({ width: 390 }),
+    },
+    'react-native-safe-area-context': { SafeAreaView: 'SafeArea' },
+    'expo-router': { useIsFocused: () => focused, router: { push: () => {} } },
+    '@/components/SocialShortcuts': { SocialShortcuts: 'Social' },
+    '@/components/AmbientOrbits': { AmbientOrbits: 'Orbits' },
+    '@/components/animation/AnimationShortcut': {
+      AnimationShortcut: 'Animations',
+    },
+    '@/lib/worlds': { getWorldsOpen: () => true, WORLDS_VISIBILITY: 'worlds' },
+    '@/components/Onboarding': { getTourOpen: () => false },
+    '@expo/vector-icons/Ionicons': { __esModule: true, default: 'Icon' },
+    '@/providers/Session': {
+      useSession: () => ({ user: null, profile: null }),
+    },
+    '@/lib/data': { fullCatalog: async () => [] },
+    '@/lib/catalogSearch': { searchCatalog: () => [] },
+    '@/components/BrandMark': { BrandMark: 'Brand' },
+    '@/hooks/useLoad': {
+      useLoad: () => ({
+        data: [],
+        loading: false,
+        error: '',
+        reload: async () => {},
+      }),
+    },
+    '@/lib/theme': load('src/lib/theme.ts'),
+    '@/components/ui': {
+      Busy: 'Busy',
+      Button: 'Button',
+      IconButton: 'Button',
+      Label: 'Label',
+      Notice: 'Notice',
+      WorkCard: 'Card',
+      type: {},
+    },
+    '@/components/Motion': { MotionPressable: 'Button', Reveal: 'Reveal' },
+    '@/components/discovery/Spotlight': { Spotlight: 'Spotlight' },
+    '@/components/discovery/ContinueReading': { ContinueReading: 'Continue' },
+  });
+  let root;
+  await act(async () => {
+    root = create(React.createElement(Discover));
+  });
+  const active = () => root.root.findByType('Orbits').props.active;
+  assert.equal(active(), false);
+  await act(async () => listeners.worlds(false));
+  assert.equal(active(), true);
+  await act(async () => listeners['ileotaku:mobile-tour-visibility'](true));
+  assert.equal(active(), false);
+  await act(async () => listeners['ileotaku:mobile-tour-visibility'](false));
+  assert.equal(active(), true);
+  focused = false;
+  await act(async () => root.update(React.createElement(Discover)));
+  assert.equal(active(), false);
+  await act(async () => root.unmount());
+  assert.equal(Object.keys(listeners).length, 0);
+});

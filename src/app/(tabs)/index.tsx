@@ -1,10 +1,12 @@
 import { SocialShortcuts } from '@/components/SocialShortcuts';
-import { useMemo, useState } from 'react';
-import { FlatList, ScrollView, Text, TextInput, View, useWindowDimensions } from 'react-native';
+import { useEffect, useMemo, useState } from 'react';
+import { DeviceEventEmitter, FlatList, ScrollView, Text, TextInput, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router, useIsFocused } from 'expo-router';
 import { AmbientOrbits } from '@/components/AmbientOrbits';
 import { AnimationShortcut } from '@/components/animation/AnimationShortcut';
+import { getWorldsOpen, WORLDS_VISIBILITY } from '@/lib/worlds';
+import { getTourOpen } from '@/components/Onboarding';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useSession } from '@/providers/Session';
 import { fullCatalog } from '@/lib/data';
@@ -21,6 +23,11 @@ const filters = ['All worlds', 'Stories', 'Comics', 'Originals'] as const;
 const emptyCatalog: PublishedSeries[] = [];
 export default function Explore() {
   const { user, profile } = useSession(), { width } = useWindowDimensions(), focused = useIsFocused();
+  const [worldsOpen, setWorldsOpen] = useState(getWorldsOpen), [tourOpen, setTourOpen] = useState(getTourOpen);
+  useEffect(() => {
+    const worlds = DeviceEventEmitter.addListener(WORLDS_VISIBILITY, setWorldsOpen), tour = DeviceEventEmitter.addListener('ileotaku:mobile-tour-visibility', setTourOpen);
+    return () => { worlds.remove(); tour.remove(); };
+  }, []);
   const [search, setSearch] = useState(''), [filter, setFilter] = useState<CatalogFilter>('All worlds'), [genre, setGenre] = useState('All'), [sort, setSort] = useState<'new' | 'popular'>('new');
   const scope = `${user?.uid ?? 'guest'}:${profile?.isAdult}`;
   const page = useLoad(signal => fullCatalog(profile?.isAdult, signal), scope);
@@ -36,7 +43,7 @@ export default function Explore() {
   const genres = [...new Set(works.flatMap(w => w.genres ?? []))].sort();
   const columns = width >= 700 ? 4 : 2, cardWidth = (width - 48 - (columns - 1) * 16) / columns;
   const firstName = profile?.displayName?.split(' ')[0];
-  return <SafeAreaView edges={['top', 'left', 'right']} style={{ flex: 1, backgroundColor: c.bg }}><AmbientOrbits active={focused} /><FlatList key={columns} data={items.slice(0, visibleCount)} numColumns={columns} keyExtractor={w => w.id} columnWrapperStyle={{ gap: 16 }} contentContainerStyle={{ padding: 24, gap: 24, paddingBottom: 130 }} keyboardShouldPersistTaps="handled" refreshing={page.loading && !!works.length} onRefresh={() => { void page.reload(); }}
+  return <SafeAreaView edges={['top', 'left', 'right']} style={{ flex: 1, backgroundColor: c.bg }}><AmbientOrbits active={focused && !worldsOpen && !tourOpen} /><FlatList key={columns} data={items.slice(0, visibleCount)} numColumns={columns} keyExtractor={w => w.id} columnWrapperStyle={{ gap: 16 }} contentContainerStyle={{ padding: 24, gap: 24, paddingBottom: 130 }} keyboardShouldPersistTaps="handled" refreshing={page.loading && !!works.length} onRefresh={() => { void page.reload(); }}
     ListHeaderComponent={<View style={{ gap: 24 }}>
 
       <Reveal delay={50}><View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}><BrandMark size={32} /><Label>{firstName ? `WELCOME HOME, ${firstName.toLocaleUpperCase()}.` : 'YOUR IMAGINATION, AT HOME.'}</Label></View><Text style={[type.title, { marginTop: 9, fontSize: 34, lineHeight: 39 }]}>Find your{ '\n' }next obsession<Text style={{ color: c.gold }}>.</Text></Text></Reveal>
