@@ -4,7 +4,7 @@ Android uses Google's native Credential Manager through `react-native-nitro-goog
 
 `config/google.public.json` contains the real Web OAuth client ID already used by this project's Google provider. This is a public client identifier. The app requests basic identity only, without offline access or access to Google APIs. Tokens are never logged or stored in app documents.
 
-Existing profiles are preserved. A reader can use **Profile → Connect Google** to link Google to their current Firebase UID, retaining their library, username, role and entitlements. Google credentials that belong to another account are reported without merging or replacing either profile. Cancelling the account picker leaves the current session alone. New Google accounts start with the same reader/free defaults; they choose their username in Profile and can set their birth year in Preferences. Unknown age continues to exclude adult content.
+Existing profiles are preserved. A reader can use **Profile → Connect Google** to link Google to their current Firebase UID, retaining their library, username, role and entitlements. Google credentials that belong to another account are reported without merging or replacing either profile. Cancelling the account picker leaves the current session alone. New Google accounts start with the same reader/free defaults; they choose their username in Profile and can set their birth year in the website’s account settings. Unknown age continues to exclude adult content.
 
 ## Android: one-time signing registration
 
