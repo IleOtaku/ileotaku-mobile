@@ -1,0 +1,1189 @@
+import { useClock } from '@/hooks/useClock';
+import { Image } from 'expo-image';
+import { useLoad } from '@/hooks/useLoad';
+import { StickerPicker } from '@/components/messages/StickerPicker';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  Alert,
+  AppState,
+  FlatList,
+  KeyboardAvoidingView,
+  Platform,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import {
+  Stack,
+  router,
+  useFocusEffect,
+  useLocalSearchParams,
+} from 'expo-router';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import * as ImagePicker from 'expo-image-picker';
+import * as DocumentPicker from 'expo-document-picker';
+import * as Clipboard from 'expo-clipboard';
+import { randomUUID } from 'expo-crypto';
+import Ionicons from '@expo/vector-icons/Ionicons';
+import { LinearGradient } from 'expo-linear-gradient';
+import { useSession } from '@/providers/Session';
+import { useExperience } from '@/providers/Experience';
+import { useConversation } from '@/hooks/useConversation';
+import { useOwnBlocks } from '@/hooks/useOwnBlocks';
+import {
+  addReaction,
+  deleteMessage,
+  editMessage,
+  isAwaitingFirstReply,
+  keepMessage,
+  markAllMessagesSeen,
+  markDMRead,
+  removeReaction,
+  searchConversationMessages,
+  sendDM,
+  setTyping,
+  subscribeToTyping,
+  unkeepMessage,
+  type SendDMOptions,
+} from '@/lib/messages';
+import { conversationTitle, safeChatColor } from '@/lib/messagePresentation';
+import { getUserProfile } from '@/lib/people';
+import {
+  uploadMessageAttachment,
+  type MessageAttachment,
+} from '@/lib/messageMedia';
+import { readableError } from '@/lib/policy';
+import { colors as c, fonts as f } from '@/lib/theme';
+import type { DMMessage, UserProfile } from '@/shared/webTypes';
+import { Avatar } from '@/components/Avatar';
+import { VerificationBadge } from '@/components/VerificationBadge';
+import { NativeSheet } from '@/components/NativeSheet';
+import { MotionPressable } from '@/components/Motion';
+import { Busy, Button, Notice, type } from '@/components/ui';
+import { MessageBubble } from '@/components/messages/MessageBubble';
+import { VoiceRecorder } from '@/components/messages/VoiceRecorder';
+import { AttachmentPreview } from '@/components/messages/AttachmentPreview';
+import { MediaViewer } from '@/components/messages/MediaViewer';
+import { ThreadSettings } from '@/components/messages/ThreadSettings';
+import { ShareToChat } from '@/components/messages/ShareToChat';
+const EMOJIS = [
+  '❤️',
+  '🔥',
+  '😂',
+  '😭',
+  '🥰',
+  '👏',
+  '✨',
+  '💀',
+  '🤯',
+  '🙌',
+  '💖',
+  '🚀',
+  '👀',
+  '😎',
+  '🥳',
+  '💯',
+  '⚡',
+  '🫶',
+  '🎉',
+  '🤍',
+  '🤝',
+  '🦋',
+  '🌸',
+  '😤',
+];
+export default function Chat() {
+  const { id } = useLocalSearchParams<{ id: string }>(),
+    { user } = useSession();
+  return <ConversationScreen key={`${user?.uid}:${id}`} />;
+}
+function ConversationScreen() {
+  const params = useLocalSearchParams<{ id: string }>(),
+    id = typeof params.id === 'string' ? params.id : '',
+    { user, profile } = useSession(),
+    uid = user?.uid,
+    { haptic } = useExperience(),
+    data = useConversation(id, uid),
+    chat = data.conversation,
+    blocks = useOwnBlocks(uid);
+  const [text, setText] = useState(''),
+    [draftLoaded, setDraftLoaded] = useState(false),
+    [reply, setReply] = useState<DMMessage | null>(null),
+    [editing, setEditing] = useState<DMMessage | null>(null),
+    [actions, setActions] = useState<DMMessage | null>(null),
+    [forward, setForward] = useState<DMMessage | null>(null),
+    [viewer, setViewer] = useState<DMMessage | null>(null),
+    [settings, setSettings] = useState(false),
+    [emoji, setEmoji] = useState(false),
+    [attachMenu, setAttachMenu] = useState(false),
+    [recording, setRecording] = useState(false),
+    [attachment, setAttachment] = useState<MessageAttachment | null>(null),
+    [once, setOnce] = useState(false),
+    [progress, setProgress] = useState(0),
+    [busy, setBusy] = useState(false),
+    [sendError, setSendError] = useState(''),
+    [typing, setTypingUsers] = useState<string[]>([]),
+    [awaiting, setAwaiting] = useState(false),
+    [people, setPeople] = useState<Record<string, UserProfile>>({}),
+    [visible, setVisible] = useState<Set<string>>(new Set()),
+    [active, setActive] = useState(false),
+    [searchOpen, setSearchOpen] = useState(false),
+    [search, setSearch] = useState(''),
+    [atBottom, setAtBottom] = useState(true);
+  const list = useRef<FlatList<DMMessage>>(null),
+    input = useRef<React.ComponentRef<typeof TextInput>>(null),
+    typingTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined),
+    typingAt = useRef(0),
+    lock = useRef(false),
+    upload = useRef<AbortController | null>(null),
+    draftId = useRef(randomUUID()),
+    uploaded = useRef<SendDMOptions | null>(null);
+  const closeViewer = useCallback(() => setViewer(null), []),
+    closeRecorder = useCallback(() => setRecording(false), []);
+  const [searchTerm, setSearchTerm] = useState(''),
+    [sticker, setSticker] = useState<string | null>(null),
+    [pickerTab, setPickerTab] = useState<'emoji' | 'stickers'>('emoji');
+  useEffect(() => {
+    const timer = setTimeout(
+      () => setSearchTerm(searchOpen ? search.trim() : ''),
+      350,
+    );
+    return () => clearTimeout(timer);
+  }, [search, searchOpen]);
+  const searchResults = useLoad(
+    (signal) =>
+      searchTerm && uid
+        ? searchConversationMessages(id, searchTerm, uid, signal)
+        : Promise.resolve([]),
+    `${uid}:${id}:${searchTerm}`,
+  );
+  const now = useClock();
+  const key = `ileotaku:message-draft:v1:${uid}:${id}`;
+  useFocusEffect(
+    useCallback(() => {
+      setActive(AppState.currentState === 'active');
+      const state = AppState.addEventListener('change', (value) =>
+        setActive(value === 'active'),
+      );
+      return () => {
+        setActive(false);
+        state.remove();
+        if (uid) void setTyping(id, uid, false).catch(() => {});
+      };
+    }, [id, uid]),
+  );
+  useEffect(() => {
+    let current = true;
+    void AsyncStorage.getItem(key)
+      .then((value) => {
+        if (current) {
+          try {
+            const draft = value ? JSON.parse(value) : null;
+            if (draft?.text && typeof draft.text === 'string')
+              setText(draft.text.slice(0, 10000));
+            if (typeof draft?.id === 'string') draftId.current = draft.id;
+          } catch {}
+          setDraftLoaded(true);
+        }
+      })
+      .catch(() => {
+        if (current) setDraftLoaded(true);
+      });
+    return () => {
+      current = false;
+    };
+  }, [key]);
+  useEffect(() => {
+    if (!draftLoaded || editing) return;
+    const timer = setTimeout(() => {
+      void AsyncStorage.setItem(
+        key,
+        JSON.stringify({ text, id: draftId.current }),
+      ).catch(() => {});
+    }, 450);
+    return () => clearTimeout(timer);
+  }, [key, text, draftLoaded, editing]);
+  useEffect(
+    () => () => {
+      clearTimeout(typingTimer.current);
+      upload.current?.abort();
+    },
+    [id, uid],
+  );
+  useEffect(() => {
+    if (!uid) return;
+    return subscribeToTyping(id, (ids) =>
+      setTypingUsers(ids.filter((person) => person !== uid)),
+    );
+  }, [id, uid]);
+  useEffect(() => {
+    if (!typing.length) return;
+    const expiry = setTimeout(() => setTypingUsers([]), 5000);
+    return () => clearTimeout(expiry);
+  }, [typing]);
+  const participantKey = chat?.participants.join(',') ?? '';
+  useEffect(() => {
+    let current = true;
+    if (participantKey)
+      void Promise.all(participantKey.split(',').map(getUserProfile))
+        .then((profiles) => {
+          if (current)
+            setPeople(
+              Object.fromEntries(
+                profiles
+                  .filter((person): person is UserProfile => !!person)
+                  .map((person) => [person.uid, person]),
+              ),
+            );
+        })
+        .catch(() => {});
+    return () => {
+      current = false;
+    };
+  }, [participantKey]);
+  const other = chat?.participants.find((person) => person !== uid),
+    newest = data.messages[0]?.id;
+  useEffect(() => {
+    if (!uid || !other || chat?.type === 'group') {
+      return;
+    }
+    let current = true;
+    void isAwaitingFirstReply(id, uid, other)
+      .then((value) => {
+        if (current) setAwaiting(value);
+      })
+      .catch(() => {});
+    return () => {
+      current = false;
+    };
+  }, [id, uid, other, newest, chat?.type]);
+  useEffect(() => {
+    if (!uid || !active || !chat) return;
+    const seen = data.messages.filter((message) => visible.has(message.id));
+    if (seen.length)
+      void markAllMessagesSeen(
+        id,
+        uid,
+        [...seen].reverse(),
+        () => false,
+        profile?.dmPreferences?.sendReadReceipts !== false,
+      ).catch(() => {});
+    if (!searchTerm && atBottom && (chat.unreadCounts?.[uid] ?? 0) > 0)
+      void markDMRead(id, uid).catch(() => {});
+  }, [
+    id,
+    uid,
+    active,
+    chat,
+    visible,
+    data.messages,
+    atBottom,
+    profile?.dmPreferences?.sendReadReceipts,
+    searchTerm,
+  ]);
+  const onViewable = useCallback(
+    ({
+      viewableItems,
+    }: {
+      viewableItems: { isViewable: boolean; item: DMMessage }[];
+    }) => {
+      const ids = new Set(
+        viewableItems
+          .filter((item) => item.isViewable)
+          .map((item) => item.item.id),
+      );
+      setVisible((previous) =>
+        previous.size === ids.size &&
+        [...previous].every((value) => ids.has(value))
+          ? previous
+          : ids,
+      );
+    },
+    [],
+  );
+  function change(value: string) {
+    if (sendError && value !== text) draftId.current = randomUUID();
+    setText(value);
+    setSendError('');
+    if (!uid || !active) return;
+    const now = Date.now();
+    if (now - typingAt.current > 2200) {
+      typingAt.current = now;
+      void setTyping(id, uid, true).catch(() => {});
+    }
+    clearTimeout(typingTimer.current);
+    typingTimer.current = setTimeout(() => {
+      void setTyping(id, uid, false).catch(() => {});
+    }, 3000);
+  }
+  async function send() {
+    if (
+      !uid ||
+      !profile ||
+      lock.current ||
+      (!text.trim() && !attachment && !sticker)
+    )
+      return;
+    lock.current = true;
+    setBusy(true);
+    setSendError('');
+    const capturedUid = uid,
+      capturedText = text;
+    try {
+      if (editing) await editMessage(id, editing.id, capturedText);
+      else {
+        if (sticker)
+          uploaded.current = { mediaType: 'sticker', mediaUrl: sticker };
+        if (attachment && !uploaded.current) {
+          upload.current = new AbortController();
+          uploaded.current = await uploadMessageAttachment(
+            uid,
+            id,
+            attachment,
+            once,
+            upload.current.signal,
+            setProgress,
+          );
+        }
+        const sendOptions: SendDMOptions = { ...uploaded.current };
+        delete sendOptions.replyTo;
+        if (reply)
+          Object.assign(sendOptions, {
+            replyTo: {
+              messageId: reply.id,
+              senderName: chat?.participantNames?.[reply.senderId] || 'Reader',
+              preview:
+                reply.text.slice(0, 150) || reply.mediaType || 'Shared moment',
+            },
+          });
+        await sendDM(
+          id,
+          capturedUid,
+          capturedText,
+          sendOptions,
+          draftId.current,
+        );
+      }
+      setText('');
+      setReply(null);
+      setEditing(null);
+      setAttachment(null);
+      setSticker(null);
+      setOnce(false);
+      uploaded.current = null;
+      draftId.current = randomUUID();
+      setProgress(0);
+      haptic('success');
+      void AsyncStorage.removeItem(key);
+      list.current?.scrollToOffset({ offset: 0, animated: true });
+      void setTyping(id, capturedUid, false).catch(() => {});
+    } catch (e) {
+      setSendError(readableError(e));
+    } finally {
+      lock.current = false;
+      setBusy(false);
+      upload.current = null;
+    }
+  }
+  async function pick(kind: 'gallery' | 'file') {
+    setAttachMenu(false);
+    setSendError('');
+    try {
+      if (kind === 'gallery') {
+        const result = await ImagePicker.launchImageLibraryAsync({
+          mediaTypes: ['images', 'videos'],
+          quality: 1,
+          videoMaxDuration: 180,
+        });
+        const asset = result.canceled ? null : result.assets[0];
+        if (!asset) return;
+        setAttachment({
+          uri: asset.uri,
+          name:
+            asset.fileName ||
+            (asset.type === 'video' ? 'clip.mp4' : 'photo.jpg'),
+          mimeType:
+            asset.mimeType ||
+            (asset.type === 'video' ? 'video/mp4' : 'image/jpeg'),
+          kind: asset.type === 'video' ? 'video' : 'image',
+          width: asset.width,
+          height: asset.height,
+          ...(asset.duration ? { duration: asset.duration / 1000 } : {}),
+        });
+      } else {
+        const result = await DocumentPicker.getDocumentAsync({
+          type: [
+            'application/pdf',
+            'text/plain',
+            'application/zip',
+            'image/*',
+            'video/*',
+            'audio/*',
+          ],
+          copyToCacheDirectory: true,
+        });
+        const asset = result.canceled ? null : result.assets[0];
+        if (asset)
+          setAttachment({
+            uri: asset.uri,
+            name: asset.name,
+            mimeType: asset.mimeType || 'application/octet-stream',
+            kind: asset.mimeType?.startsWith('image/')
+              ? 'image'
+              : asset.mimeType?.startsWith('video/')
+                ? 'video'
+                : asset.mimeType?.startsWith('audio/')
+                  ? 'voice'
+                  : 'file',
+          });
+      }
+      uploaded.current = null;
+      setOnce(false);
+    } catch (e) {
+      setSendError(readableError(e));
+    }
+  }
+  async function react(message: DMMessage, reaction: string) {
+    if (!uid) return;
+    setActions(null);
+    try {
+      await (message.reactions?.some(
+        (r) => r.emoji === reaction && r.uids.includes(uid),
+      )
+        ? removeReaction(id, message.id, uid, reaction)
+        : addReaction(id, message.id, uid, reaction));
+      haptic();
+    } catch (e) {
+      Alert.alert('Couldn’t react', readableError(e));
+    }
+  }
+  async function act(operation: () => Promise<unknown>) {
+    setActions(null);
+    try {
+      await operation();
+    } catch (e) {
+      Alert.alert('Couldn’t update message', readableError(e));
+    }
+  }
+  const replyTo = useCallback(
+    (message: DMMessage) => {
+      setReply(message);
+      setEditing(null);
+      haptic();
+      input.current?.focus();
+    },
+    [haptic],
+  );
+  if (!uid)
+    return (
+      <Notice
+        title="Your conversations are waiting."
+        action="Sign in"
+        onAction={() => router.push('/auth')}
+      />
+    );
+  if (data.loading && !chat) return <Busy />;
+  if (!chat)
+    return (
+      <Notice
+        title="This conversation couldn’t open."
+        detail={data.error}
+        action="Back to messages"
+        onAction={() => router.replace('/messages')}
+      />
+    );
+  const title = conversationTitle(chat, uid),
+    blocked = chat.type !== 'group' && other && blocks.ids.has(other),
+    unavailable =
+      profile?.isBanned || Date.parse(profile?.suspendedUntil ?? '') > now,
+    filtered = searchTerm ? (searchResults.data ?? []) : data.messages;
+  return (
+    <SafeAreaView
+      style={{
+        flex: 1,
+        backgroundColor: safeChatColor(
+          chat.wallpaperType === 'color' ? chat.wallpaperUrl : undefined,
+          c.bg,
+        ),
+      }}
+      edges={['top', 'bottom', 'left', 'right']}
+    >
+      <Stack.Screen options={{ headerShown: false }} />
+      <View style={s.header}>
+        <MotionPressable
+          accessibilityLabel="Back to inbox"
+          onPress={() => router.back()}
+          style={s.icon}
+        >
+          <Ionicons name="arrow-back" color={c.text} size={25} />
+        </MotionPressable>
+        <MotionPressable
+          accessibilityLabel="Conversation details"
+          onPress={() => setSettings(true)}
+          style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: 11,
+            flex: 1,
+          }}
+        >
+          <Avatar
+            name={title}
+            uri={
+              chat.type === 'group'
+                ? chat.photoURL
+                : chat.participantPhotos?.[other ?? '']
+            }
+            size={44}
+            radius={17}
+          />
+          <View style={{ flex: 1, gap: 4 }}>
+            <View
+              style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}
+            >
+              <Text
+                style={[type.heading, { fontSize: 17, flexShrink: 1 }]}
+                numberOfLines={1}
+              >
+                {title}
+              </Text>
+              {other && people[other] && chat.type !== 'group' && (
+                <VerificationBadge user={people[other]} size={15} />
+              )}
+            </View>
+            <Text
+              style={[
+                type.small,
+                { fontSize: 10, color: typing.length ? c.goldLight : c.dim },
+              ]}
+            >
+              {typing.length
+                ? `${typing
+                    .slice(0, 2)
+                    .map(
+                      (person) =>
+                        chat.participantNames?.[person]?.split(' ')[0] ||
+                        'Someone',
+                    )
+                    .join(', ')} typing…`
+                : chat.type === 'group'
+                  ? `${chat.participants.length} people in your circle`
+                  : 'Your private corner of IleOtaku'}
+            </Text>
+          </View>
+        </MotionPressable>
+        <MotionPressable
+          accessibilityLabel="Search conversation"
+          onPress={() => setSearchOpen(!searchOpen)}
+          style={s.icon}
+        >
+          <Ionicons name="search-outline" color={c.gold} size={23} />
+        </MotionPressable>
+      </View>
+      {searchOpen && (
+        <View style={{ padding: 15, gap: 7 }}>
+          <TextInput
+            accessibilityLabel="Search full conversation"
+            value={search}
+            onChangeText={setSearch}
+            placeholder="Find in your whole conversation…"
+            placeholderTextColor={c.dim}
+            style={s.search}
+          />
+          <Text style={type.small}>
+            {searchResults.loading
+              ? 'Searching your full history…'
+              : searchResults.error ||
+                (searchTerm
+                  ? `${searchResults.data?.length ?? 0} matching moments`
+                  : 'Search messages and file names. Protected media stays private.')}
+          </Text>
+        </View>
+      )}
+      <KeyboardAvoidingView
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        style={{ flex: 1 }}
+      >
+        <View pointerEvents="none" style={s.orbit} />
+        <FlatList
+          ref={list}
+          inverted
+          data={filtered}
+          keyExtractor={(message) => message.id}
+          contentContainerStyle={{
+            paddingHorizontal: 16,
+            paddingVertical: 16,
+            flexGrow: 1,
+          }}
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag"
+          maintainVisibleContentPosition={{ minIndexForVisible: 0 }}
+          onViewableItemsChanged={onViewable}
+          viewabilityConfig={{
+            itemVisiblePercentThreshold: 45,
+            minimumViewTime: 300,
+          }}
+          onScroll={(event) =>
+            setAtBottom(event.nativeEvent.contentOffset.y < 100)
+          }
+          scrollEventThrottle={100}
+          onEndReached={() => {
+            if (!data.loading && !searchTerm) void data.older();
+          }}
+          onEndReachedThreshold={0.4}
+          ListEmptyComponent={
+            <View style={{ transform: [{ scaleY: -1 }], padding: 30 }}>
+              <Text style={[type.heading, { textAlign: 'center' }]}>
+                {search
+                  ? 'No matching moments.'
+                  : 'Every good conversation\nstarts with a hello.'}
+              </Text>
+            </View>
+          }
+          ListFooterComponent={
+            !searchTerm && data.hasOlder && data.messages.length ? (
+              <View style={{ padding: 18 }}>
+                <Button
+                  secondary
+                  title="Earlier messages"
+                  loading={data.olderBusy}
+                  onPress={() => {
+                    void data.older();
+                  }}
+                />
+              </View>
+            ) : undefined
+          }
+          renderItem={({ item, index }) => {
+            const previous = filtered[index + 1],
+              date = new Date(item.createdAt).toLocaleDateString([], {
+                weekday: 'short',
+                month: 'short',
+                day: 'numeric',
+              }),
+              showDate =
+                !previous ||
+                new Date(previous.createdAt).toDateString() !==
+                  new Date(item.createdAt).toDateString();
+            return (
+              <View>
+                {showDate && <Text style={s.date}>{date}</Text>}
+                <MessageBubble
+                  message={item}
+                  uid={uid}
+                  conversation={chat}
+                  sender={people[item.senderId]}
+                  visible={active && visible.has(item.id)}
+                  onReply={replyTo}
+                  onActions={setActions}
+                  onMedia={setViewer}
+                  onReaction={(message, reaction) => {
+                    void react(message, reaction);
+                  }}
+                />
+              </View>
+            );
+          }}
+        />
+        {!atBottom && (
+          <MotionPressable
+            accessibilityLabel="Jump to latest messages"
+            onPress={() =>
+              list.current?.scrollToOffset({ offset: 0, animated: true })
+            }
+            style={s.latest}
+          >
+            <Ionicons name="arrow-down" color={c.bg} size={21} />
+          </MotionPressable>
+        )}
+        {(reply || editing) && (
+          <View style={s.reply}>
+            <View style={{ flex: 1, gap: 3 }}>
+              <Text
+                style={{ color: c.gold, fontFamily: f.semibold, fontSize: 11 }}
+              >
+                {editing
+                  ? 'Editing your message'
+                  : `Replying to ${chat.participantNames?.[reply!.senderId] || 'Reader'}`}
+              </Text>
+              <Text style={type.small} numberOfLines={1}>
+                {editing?.text || reply?.text || reply?.mediaType}
+              </Text>
+            </View>
+            <MotionPressable
+              accessibilityLabel="Cancel reply or edit"
+              onPress={() => {
+                setReply(null);
+                if (editing) {
+                  setEditing(null);
+                  setText('');
+                }
+              }}
+              style={s.icon}
+            >
+              <Ionicons name="close" size={20} color={c.muted} />
+            </MotionPressable>
+          </View>
+        )}
+        {sendError || data.error ? (
+          <Text
+            accessibilityRole="alert"
+            style={{
+              color: c.danger,
+              fontFamily: f.body,
+              fontSize: 11,
+              paddingHorizontal: 22,
+              paddingVertical: 10,
+            }}
+          >
+            {sendError || data.error}
+          </Text>
+        ) : null}
+        {blocked || unavailable || awaiting ? (
+          <View style={{ padding: 20 }}>
+            <Text style={[type.small, { textAlign: 'center' }]}>
+              {blocked
+                ? 'You’ve blocked this account. Manage blocked accounts in Settings.'
+                : unavailable
+                  ? 'Messaging is unavailable while your account is restricted.'
+                  : 'Your hello is on its way. You can send more when they reply.'}
+            </Text>
+          </View>
+        ) : (
+          <View style={s.composerWrap}>
+            <LinearGradient colors={['#2a2219', '#17130e']} style={s.composer}>
+              <MotionPressable
+                accessibilityLabel="Attach a moment"
+                disabled={busy}
+                onPress={() => setAttachMenu(true)}
+                style={s.icon}
+              >
+                <Ionicons name="add" size={27} color={c.gold} />
+              </MotionPressable>
+              <TextInput
+                ref={input}
+                accessibilityLabel="Message"
+                value={text}
+                onChangeText={change}
+                placeholder="Make a little connection…"
+                placeholderTextColor={c.dim}
+                editable={!busy}
+                multiline
+                maxLength={10000}
+                style={{
+                  flex: 1,
+                  maxHeight: 120,
+                  fontFamily: f.body,
+                  color: c.text,
+                  fontSize: 13,
+                  paddingVertical: 12,
+                }}
+              />
+              <MotionPressable
+                accessibilityLabel="Emoji and stickers"
+                onPress={() => setEmoji(true)}
+                style={s.icon}
+              >
+                <Ionicons name="happy-outline" size={23} color={c.muted} />
+              </MotionPressable>
+              <MotionPressable
+                accessibilityLabel={
+                  text.trim() ? 'Send message' : 'Record voice note'
+                }
+                disabled={busy}
+                onPress={() => (text.trim() ? void send() : setRecording(true))}
+                style={[s.send, { opacity: busy ? 0.5 : 1 }]}
+              >
+                <Ionicons
+                  name={text.trim() ? 'arrow-up' : 'mic'}
+                  color={c.bg}
+                  size={23}
+                />
+              </MotionPressable>
+            </LinearGradient>
+          </View>
+        )}
+      </KeyboardAvoidingView>
+      {actions && (
+        <NativeSheet title="This moment" close={() => setActions(null)}>
+          <View
+            style={{
+              flexDirection: 'row',
+              justifyContent: 'space-between',
+              gap: 5,
+            }}
+          >
+            {EMOJIS.slice(0, 6).map((reaction) => (
+              <MotionPressable
+                key={reaction}
+                accessibilityLabel={`React ${reaction}`}
+                onPress={() => {
+                  void react(actions, reaction);
+                }}
+                style={{ padding: 8 }}
+              >
+                <Text style={{ fontSize: 27 }}>{reaction}</Text>
+              </MotionPressable>
+            ))}
+          </View>
+          {!actions.isDeleted && (
+            <>
+              <Button
+                secondary
+                title="Reply"
+                onPress={() => {
+                  replyTo(actions);
+                  setActions(null);
+                }}
+              />
+              {actions.text && !actions.viewSettings && (
+                <Button
+                  secondary
+                  title="Copy text"
+                  onPress={() => {
+                    void Clipboard.setStringAsync(actions.text);
+                    setActions(null);
+                  }}
+                />
+              )}
+              {!actions.viewSettings && !actions.privateMedia?.length && (
+                <Button
+                  secondary
+                  title="Forward"
+                  onPress={() => {
+                    setForward(actions);
+                    setActions(null);
+                  }}
+                />
+              )}
+              {actions.senderId === uid && !actions.viewSettings && (
+                <Button
+                  secondary
+                  title="Edit message"
+                  onPress={() => {
+                    setEditing(actions);
+                    setText(actions.text);
+                    setReply(null);
+                    setActions(null);
+                    input.current?.focus();
+                  }}
+                />
+              )}
+              {chat.disappearingMessages?.enabled && (
+                <Button
+                  secondary
+                  title={
+                    actions.keptBy?.includes(uid)
+                      ? 'Stop keeping this message'
+                      : 'Keep this message'
+                  }
+                  onPress={() => {
+                    void act(() =>
+                      actions.keptBy?.includes(uid)
+                        ? unkeepMessage(id, actions.id, uid)
+                        : keepMessage(id, actions.id, uid),
+                    );
+                  }}
+                />
+              )}
+            </>
+          )}
+          <Button
+            secondary
+            title="Remove for me"
+            onPress={() => {
+              void act(() => deleteMessage(id, actions.id, uid, false));
+            }}
+          />
+          {(actions.senderId === uid || chat.adminUids?.includes(uid)) &&
+            !actions.isDeleted && (
+              <Button
+                secondary
+                title="Delete for everyone"
+                onPress={() =>
+                  Alert.alert(
+                    'Delete this message?',
+                    'Everyone will see that it was removed.',
+                    [
+                      { text: 'Cancel', style: 'cancel' },
+                      {
+                        text: 'Delete',
+                        style: 'destructive',
+                        onPress: () => {
+                          void act(() =>
+                            deleteMessage(id, actions.id, uid, true),
+                          );
+                        },
+                      },
+                    ],
+                  )
+                }
+              />
+            )}
+        </NativeSheet>
+      )}
+      {emoji && (
+        <NativeSheet
+          title="A little more feeling"
+          close={() => setEmoji(false)}
+        >
+          <View style={{ flexDirection: 'row', gap: 10 }}>
+            <Button
+              secondary={pickerTab !== 'emoji'}
+              title="Emoji"
+              onPress={() => setPickerTab('emoji')}
+            />
+            <Button
+              secondary={pickerTab !== 'stickers'}
+              title="Stickers"
+              onPress={() => setPickerTab('stickers')}
+            />
+          </View>
+          {pickerTab === 'stickers' ? (
+            <StickerPicker
+              uid={uid}
+              pick={(url) => {
+                setSticker(url);
+                setEmoji(false);
+                uploaded.current = null;
+              }}
+            />
+          ) : (
+            <>
+              <Text style={type.small}>
+                Send one to three emoji on their own to bring them to life.
+              </Text>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
+                {EMOJIS.map((glyph) => (
+                  <MotionPressable
+                    key={glyph}
+                    accessibilityLabel={`Insert ${glyph}`}
+                    onPress={() => {
+                      change(text + glyph);
+                      haptic();
+                    }}
+                    style={{
+                      width: 46,
+                      height: 49,
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      backgroundColor: c.raised,
+                      borderRadius: 16,
+                    }}
+                  >
+                    <Text style={{ fontSize: 27 }}>{glyph}</Text>
+                  </MotionPressable>
+                ))}
+              </View>
+            </>
+          )}
+          <Button
+            title="Back to my message"
+            onPress={() => {
+              setEmoji(false);
+              input.current?.focus();
+            }}
+          />
+        </NativeSheet>
+      )}
+      {attachMenu && (
+        <NativeSheet
+          title="Share a little of your world"
+          close={() => setAttachMenu(false)}
+        >
+          <Button
+            secondary
+            title="Photos & clips"
+            onPress={() => {
+              void pick('gallery');
+            }}
+          />
+          <Button
+            secondary
+            title="A file or audio"
+            onPress={() => {
+              void pick('file');
+            }}
+          />
+          <Button
+            secondary
+            title="Record a voice note"
+            onPress={() => {
+              setAttachMenu(false);
+              setRecording(true);
+            }}
+          />
+        </NativeSheet>
+      )}
+      {recording && (
+        <NativeSheet title="Let them hear you" close={closeRecorder}>
+          <VoiceRecorder
+            close={closeRecorder}
+            ready={(value) => {
+              setRecording(false);
+              setAttachment(value);
+              uploaded.current = null;
+            }}
+          />
+        </NativeSheet>
+      )}
+      {attachment && (
+        <NativeSheet
+          title="Your moment, ready?"
+          close={
+            busy
+              ? () => {}
+              : () => {
+                  setAttachment(null);
+                  uploaded.current = null;
+                  setOnce(false);
+                }
+          }
+        >
+          <AttachmentPreview
+            attachment={attachment}
+            caption={text}
+            setCaption={setText}
+            privateOnce={once}
+            setPrivateOnce={(value) => {
+              setOnce(value);
+              uploaded.current = null;
+            }}
+            platinum={profile?.isPlatinum === true}
+            busy={busy}
+            progress={progress}
+            send={() => {
+              void send();
+            }}
+          />
+          {sendError && (
+            <Text accessibilityRole="alert" style={{ color: c.danger }}>
+              {sendError}
+            </Text>
+          )}
+        </NativeSheet>
+      )}
+      {sticker && (
+        <NativeSheet
+          title="A little more expression"
+          close={
+            busy
+              ? () => {}
+              : () => {
+                  setSticker(null);
+                  uploaded.current = null;
+                }
+          }
+        >
+          <Image
+            source={sticker}
+            style={{ height: 230 }}
+            contentFit="contain"
+          />
+          <Button
+            title="Send sticker"
+            loading={busy}
+            onPress={() => {
+              void send();
+            }}
+          />
+          {sendError && <Text style={{ color: c.danger }}>{sendError}</Text>}
+        </NativeSheet>
+      )}
+      {viewer && <MediaViewer message={viewer} uid={uid} close={closeViewer} />}
+      {settings && (
+        <ThreadSettings conversation={chat} close={() => setSettings(false)} />
+      )}
+      {forward && (
+        <ShareToChat message={forward} close={() => setForward(null)} />
+      )}
+    </SafeAreaView>
+  );
+}
+const s = StyleSheet.create({
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 12,
+    paddingVertical: 12,
+    gap: 7,
+    borderBottomWidth: 1,
+    borderColor: '#34291b88',
+    backgroundColor: '#0c0a07ee',
+  },
+  icon: {
+    width: 42,
+    height: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  search: {
+    backgroundColor: c.surface,
+    color: c.text,
+    borderRadius: 15,
+    padding: 14,
+    fontFamily: f.body,
+  },
+  composerWrap: { paddingHorizontal: 12, paddingTop: 9, paddingBottom: 9 },
+  composer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 2,
+    borderWidth: 1,
+    borderColor: '#d4a84335',
+    borderRadius: 28,
+    padding: 5,
+  },
+  send: {
+    width: 43,
+    height: 43,
+    borderRadius: 22,
+    backgroundColor: c.gold,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  reply: {
+    marginHorizontal: 20,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    borderLeftWidth: 3,
+    borderColor: c.gold,
+    paddingLeft: 12,
+    paddingVertical: 8,
+  },
+  date: {
+    alignSelf: 'center',
+    color: c.dim,
+    fontFamily: f.body,
+    fontSize: 10,
+    paddingHorizontal: 13,
+    paddingVertical: 7,
+    borderRadius: 15,
+    backgroundColor: '#17130eb0',
+    marginVertical: 12,
+  },
+  orbit: {
+    position: 'absolute',
+    height: 340,
+    width: 340,
+    right: -180,
+    top: '28%',
+    borderRadius: 170,
+    borderWidth: 1,
+    borderColor: '#d4a8430c',
+  },
+  latest: {
+    position: 'absolute',
+    right: 22,
+    bottom: 100,
+    width: 43,
+    height: 43,
+    borderRadius: 22,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: c.gold,
+  },
+});

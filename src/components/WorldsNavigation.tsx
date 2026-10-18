@@ -1,3 +1,6 @@
+import { SocialShortcuts } from './SocialShortcuts';
+import { AnimationShortcut } from './animation/AnimationShortcut';
+import { AmbientOrbits } from './AmbientOrbits';
 import { BrandMark } from './BrandMark';
 import { useEffect, useState, type ComponentProps } from 'react';
 import { AppState, Keyboard, Modal, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
@@ -54,7 +57,7 @@ export function WorldsNavigation({ state, descriptors, emitter, navigateToTab }:
       <View accessibilityViewIsModal style={styles.canvas}>
         <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={StyleSheet.absoluteFill}>
           <LinearGradient colors={['#392817', '#15110e', c.bg]} locations={[0, 0.38, 1]} start={{ x: 1, y: 0 }} end={{ x: 0, y: 0.8 }} style={StyleSheet.absoluteFill} />
-          <View style={styles.orbitOuter} /><View style={styles.orbitInner} /><View style={styles.orbitDot} />
+          <AmbientOrbits active={open} />
         </View>
         <SafeAreaView style={{ flex: 1 }} edges={['top', 'bottom', 'left', 'right']}>
           <View style={styles.menuHeader}><View style={{ flexDirection: 'row', alignItems: 'center', gap: 9 }}><BrandMark size={32} /><Text style={styles.wordmark}>ÍLÉOTAKU</Text></View><View style={{ flexDirection: 'row', gap: 8 }}><MotionPressable accessibilityLabel="App preferences" onPress={() => { setOpen(false); router.push('/settings'); }} style={styles.close}><Ionicons name="options-outline" size={21} color={c.goldLight} /></MotionPressable><MotionPressable accessibilityLabel="Close worlds" onPress={() => setOpen(false)} style={styles.close}><Ionicons name="close" size={23} color={c.text} /></MotionPressable></View></View>
@@ -63,7 +66,7 @@ export function WorldsNavigation({ state, descriptors, emitter, navigateToTab }:
             <View style={{ gap: 12 }}>
               {[worlds.slice(0, 2), worlds.slice(2)].map((row, index) => <View key={index} style={{ flexDirection: 'row', gap: 12 }}>{row.map((world, column) => <Reveal key={world.route} delay={45 + (index * 2 + column) * 35} style={{ flex: 1, marginTop: column ? 18 : 0 }}><WorldCard world={world} selected={current === world.route} compact={compact} onPress={() => choose(world)} /></Reveal>)}</View>)}
             </View>
-            <Reveal delay={160}><MotionPressable accessibilityLabel="Open Clip Studio" onPress={() => { setOpen(false); router.push('/studio'); }} style={styles.studio}>
+            <SocialShortcuts beforeNavigate={() => setOpen(false)} /><AnimationShortcut beforeNavigate={() => setOpen(false)} /><Reveal delay={160}><MotionPressable accessibilityLabel="Open Clip Studio" onPress={() => { setOpen(false); router.push('/studio'); }} style={styles.studio}>
               <View style={styles.studioIcon}><Ionicons name="add" size={29} color={c.goldLight} /></View><View style={{ flex: 1, gap: 4 }}><Text style={styles.studioTitle}>Make something.</Text><Text style={type.small}>Your clips. Your stories. Your spark.</Text></View><Ionicons name="arrow-up-right-box-outline" size={21} color={c.goldLight} />
             </MotionPressable></Reveal>
             <Text style={[type.small, { color: c.dim, textAlign: 'center', paddingVertical: 4 }]}>A place for every part of you.</Text>
@@ -88,9 +91,6 @@ const styles = StyleSheet.create({
   launcherRing: { position: 'absolute', width: 82, height: 82, borderRadius: 41, borderWidth: 1, borderColor: '#d4a84333', left: 20, top: -27, transform: [{ rotate: '24deg' }] },
   launcherLabel: { fontFamily: f.semibold, fontSize: 9, color: c.goldLight, letterSpacing: 0.4 },
   canvas: { flex: 1, backgroundColor: c.bg },
-  orbitOuter: { position: 'absolute', width: 520, height: 520, borderRadius: 260, borderWidth: 1, borderColor: '#d4a84322', top: -160, right: -230 },
-  orbitInner: { position: 'absolute', width: 380, height: 380, borderRadius: 190, borderWidth: 1, borderColor: '#d4a84322', top: -90, right: -160 },
-  orbitDot: { position: 'absolute', width: 12, height: 12, borderRadius: 6, backgroundColor: '#d4a843', top: 182, right: 25 },
   menuHeader: { paddingHorizontal: 24, paddingTop: 10, paddingBottom: 8, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   wordmark: { color: c.goldLight, fontFamily: f.title, fontSize: 13, letterSpacing: 3 },
   close: { width: 44, height: 44, borderRadius: 22, backgroundColor: '#ffffff0b', borderWidth: 1, borderColor: '#ffffff20', alignItems: 'center', justifyContent: 'center' },
@@ -101,3 +101,4 @@ const styles = StyleSheet.create({
   studioIcon: { width: 44, height: 44, borderRadius: 16, borderWidth: 1, borderColor: '#d4a84366', backgroundColor: '#d4a84314', alignItems: 'center', justifyContent: 'center' },
   studioTitle: { fontFamily: f.title, fontSize: 17, color: c.goldLight },
 });
+
