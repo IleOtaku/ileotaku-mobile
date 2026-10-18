@@ -1,6 +1,6 @@
 # Install ÍléOtaku on Android
 
-The `preview` build produces a signed APK that runs by itself on your phone. The existing Expo project's public ID is saved in `config/eas.public.json`. The first signed build still needs Expo login and Android signing setup.
+The `preview` build produces a signed APK that runs by itself on your phone. The existing Expo project's public ID is saved in `config/eas.public.json`. The first signed preview build has been produced. Updates must use the same Expo project and its saved Android signing identity.
 
 ## First build
 
@@ -23,6 +23,8 @@ Sign into the Expo account with access to the existing IleOtaku project. No new 
 If you downloaded a ZIP instead of cloning, extract it and open Terminal in that extracted folder, then start at `npm ci`. `git pull` only applies to a clone. Allow EAS to initialize Git if prompted.
 
 For this app’s first Android build, let EAS generate and securely store the keystore when prompted. If this application ID has already been distributed, select its existing signing identity. Keep that identity for later updates. The configured Android application ID is `com.ileotaku.mobile`.
+
+For Google sign-in in version 0.5.0, complete the one-time [Google signing registration](GOOGLE_SIGN_IN.md) before testing login. Adding the native sign-in module requires a new APK.
 
 ## npm stops with `ECOMPROMISED` / `Lock compromised`
 

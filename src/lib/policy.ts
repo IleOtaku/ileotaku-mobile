@@ -29,6 +29,10 @@ export function readableError(error: unknown) {
   if (code === 'auth/invalid-email') return 'Enter a valid email address.';
   if (code === 'auth/weak-password') return 'Choose a stronger password and try again.';
   if (code === 'auth/email-already-in-use') return 'This email already has an account. Sign in instead.';
+  if (code === 'auth/account-exists-with-different-credential') return 'Sign in with your existing email or username first, then connect Google from your profile.';
+  if (code === 'auth/credential-already-in-use') return 'That Google account is already connected to another IleOtaku account. Sign in to that account, or choose a different Google account.';
+  if (code === 'auth/provider-already-linked') return 'Google is already connected to your account.';
+  if (code === 'auth/requires-recent-login') return 'Sign in again before changing your account connections.';
   if (code === 'auth/too-many-requests') return 'Too many attempts. Please try again later.';
   if (code === 'auth/network-request-failed' || code === 'unavailable') return 'Check your connection and try again.';
   if (code === 'permission-denied') return 'You do not have access to this action.';
