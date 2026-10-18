@@ -30,6 +30,8 @@ The companion web change applies these write fixes to `lib/dms.ts` and adds beha
 
 Automated checks cover the domain rules, account isolation, message transactions/retries, scrub/pause lifecycle, navigation, upload boundaries and existing native flows. Release validation includes TypeScript, ESLint, Expo dependency checks, Expo Doctor, Android/iOS Hermes exports and the existing full Android native compilation workflow. Tests use mocks and fixtures; they do not create production content or change real accounts.
 
+Full Android arm64 debug compilation passes locally, alongside the Android/iOS Hermes exports and generated microphone-permission check. The hosted Actions jobs are still failing before runner allocation.
+
 Authenticated two-device QA is still required for real upload delivery, voice recording, screen-capture behavior, keyboard/gesture feel, moderation and signed APK installation. A browser layout preview does not substitute for a device test.
 
 This release does **not** claim every website feature is native. Calls and background incoming-call handling, device push registration/delivery, store billing, offline reading, stories, Spotify experiences, account deletion and multi-clip timeline composition still need separate native implementations or service setup. Native notification history is available; that is distinct from closed-app push. View-once uploads depend on the web server's configured private-media credentials. No secret keys are embedded in the app.

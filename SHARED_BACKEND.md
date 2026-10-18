@@ -1,6 +1,6 @@
 # Shared backend and source boundaries
 
-Website: `IleOtaku/Ileotaku`. Shared-contract snapshot: PR #32 head `831fd861c6f519134ae115a8cca967ee60b02230` (includes PR #31), merged to main as `3fcaabe3cab0ccc1dd69160d4b0e67ed12924cc7`.
+Website: `IleOtaku/Ileotaku`. Shared-contract snapshot: PR #32 head `831fd861c6f519134ae115a8cca967ee60b02230` (includes PR #31), merged to main as `3fcaabe3cab0ccc1dd69160d4b0e67ed12924cc7`. The shared messaging transaction and presence fixes from PR #33 are merged as `943b605461309f0dd420c7af449d0e56c9757572`.
 
 | Data/action | Native integration | Shared source |
 | --- | --- | --- |

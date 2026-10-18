@@ -29,4 +29,6 @@ Worlds and Discover have slow, counter-rotating background orbits rendered on th
 
 TypeScript, ESLint and 75 behavioral tests pass. Tests cover approval filtering, private-account isolation, input validation, server moderation routes, upload boundaries/cancellation, submission retries, playback receipts, player focus/background behavior and orbit cleanup. Both Android and iOS Hermes exports, the 20 Expo Doctor checks and generated Android microphone-permission validation pass.
 
+Full Android arm64 debug compilation also passes locally (`:app:assembleDebug`, 577 tasks), including the native audio, private-media and Reanimated modules. Hosted GitHub Actions jobs still fail before runner allocation, independently of that local build.
+
 These checks do not substitute for a signed APK install or authenticated two-device QA. Real upload delivery, fullscreen/keyboard feel, voice recording, private media, moderation and cross-client syncing still need device testing. Full website parity remains a separate goal; calls, closed-app push, stories, Spotify and offline reading are outside this change.
