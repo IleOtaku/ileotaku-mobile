@@ -4,7 +4,7 @@ import { apiUrl } from './policy';
 export class ApiError extends Error {
   constructor(public status: number, message: string) { super(message); }
 }
-export async function api<T>(path: string, body?: unknown, authenticated = true, signal?: AbortSignal): Promise<T> {
+export async function api<T>(path: string, body?: unknown, authenticated = true, signal?: AbortSignal, mutationMethod: 'POST' | 'PATCH' = 'POST'): Promise<T> {
   const url = apiUrl(path, API_ORIGIN);
   const user = firebaseReady ? firebase().auth.currentUser : null;
   if (authenticated && !user) throw new ApiError(401, 'Sign in to continue.');
@@ -16,7 +16,7 @@ export async function api<T>(path: string, body?: unknown, authenticated = true,
     const timeout = setTimeout(abort, 30000);
     try {
       const token = user ? await user.getIdToken(refresh) : null;
-      return await fetch(url, { method: body === undefined ? 'GET' : 'POST',
+      return await fetch(url, { method: body === undefined ? 'GET' : mutationMethod,
         headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}), ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}) },
         ...(body !== undefined ? { body: JSON.stringify(body) } : {}), signal: controller.signal });
     } finally { clearTimeout(timeout); signal?.removeEventListener('abort', abort); }
@@ -29,3 +29,4 @@ export async function api<T>(path: string, body?: unknown, authenticated = true,
   if (result === null) throw new Error('The server returned an unreadable response.');
   return result as T;
 }
+

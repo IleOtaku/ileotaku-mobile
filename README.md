@@ -38,7 +38,7 @@ Optional `.env.local` values can override the public client settings in `config/
 - Native verification checklist and application using the web API introduced in merged PR #32. Its web deployment and Firestore rules must be deployed together before testing creator workflows.
 - Error/retry states, request cancellation/deadlines, and a release workflow for a signed APK/AAB.
 
-The 0.6.0 [native social release](docs/NATIVE_SOCIAL.md) adds native DMs/circles, voice notes, animated emoji, private media, a full writing room, richer feed tools, role-aware staff controls and consistent verification badges. Both clients share the existing accounts, messages, content and permissions. Calls, closed-app push, store billing, Apple sign-in, offline reading and several other web features still require native work; the linked release note gives the exact scope. Support/legal pages open in the system browser.
+The 0.6.0 [native social release](docs/NATIVE_SOCIAL.md) adds native DMs/circles, voice notes, animated emoji, private media, a full writing room, richer feed tools, role-aware staff controls and consistent verification badges. The [native screening room and Animation Studio](docs/NATIVE_ANIMATION.md) connect animation playback, series/episode uploads, review and rights reports; the motion layer adds foreground-only Worlds orbits and native transitions. Both clients share the existing accounts, messages, content and permissions. Calls, closed-app push, store billing, Apple sign-in, offline reading and several other web features still require native work; the linked release notes give the exact scope. Support/legal pages open in the system browser.
 
 The website’s original manga-eye favicon appears in the Worlds launcher, switcher, Discover greeting, sign-in, onboarding, loading states and profile footer.
 
@@ -65,3 +65,4 @@ Android and iOS **JavaScript/Hermes bundles** have been generated locally. This 
 See [the complete setup and phone installation guide](docs/INSTALL_ANDROID.md). The existing Expo project's public ID is saved in `config/eas.public.json`. After `npx eas-cli@latest login`, run `npm run build:preview`. EAS handles Android signing interactively for the first build. Future GitHub builds use the saved public project ID and the `EXPO_TOKEN` secret; their run summaries show the completed APK download link. Production builds create an AAB for Play.
 
 The application identifiers are `com.ileotaku.mobile` for Android and iOS. Universal website links are not claimed yet: publish Android `assetlinks.json` and Apple association files in the website repo only after signing identities are established. Custom `ileotaku://` routes are configured now.
+

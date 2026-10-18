@@ -24,6 +24,7 @@ export function appDestination(raw: string): string | null {
       : '/messages';
   if (parts[0] === 'feed')
     return id ? `/moment/${encodeURIComponent(id)}` : '/(tabs)/feed';
+  if (parts[0] === 'animation') return id ? `/animation/${encodeURIComponent(id)}` : '/animations';
   if (
     (parts[0] === 'manga' || parts[0] === 'novel' || parts[0] === 'work') &&
     id
@@ -37,7 +38,7 @@ export function appDestination(raw: string): string | null {
   if (parts[0] === 'profile' || parts[0] === 'settings')
     return '/(tabs)/profile';
   if (parts[0] === 'library') return '/(tabs)/library';
-  if (parts[0] === 'creator' && !id) return '/(tabs)/profile';
+  if (parts[0] === 'creator' && !id) return '/creator-studio';
   if (!parts.length || parts[0] === 'browse' || parts[0] === 'explore')
     return '/(tabs)';
   return null;
@@ -67,3 +68,4 @@ export function groupInviteCode(input: string): string | null {
     return null;
   }
 }
+

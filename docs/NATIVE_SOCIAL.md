@@ -13,6 +13,8 @@ The Android/iOS client uses native React Native views, Expo Router, native video
 - Creator Studio: submit a prose/comic work with a cover and originality confirmation, inspect work status, create and save private cross-device chapter drafts, import text/Markdown, order comic pages and publish approved works' chapters. Chapter prices follow the web's shared rules, including five free chapters and verified-creator restrictions.
 - Staff: role-aware native control room for people, verification applications, reports, work review, published-work suspension/restoration, technical logs/bugs, maintenance requests, server-verified finance and super-admin announcements. Super admins can revert creator/publisher accounts to readers or restore creator access through the existing authenticated API, with a reason. Staff/founder/self accounts are protected from those controls.
 - Badges: Founder gold `#d4a843`, Admin platinum `#9ecfef`, Publisher purple `#a855f7`, Creator blue `#3b82f6`, Member white `#ffffff`, with the same hierarchy and expiry behavior as the website. Used on feed cards, comments, profiles, work cards, search, DMs and staff surfaces.
+- Animation: native screening room, episode playback, creator project/episode submissions, review status, private previews and staff moderation/report resolution. See [native animation and motion](NATIVE_ANIMATION.md) for the shared API contract and upload behavior.
+- Motion: slow Worlds/Discover orbits, fading world changes and native page transitions respect reduced motion and stop when inactive.
 
 The logo remains the actual IleOtaku manga-eye favicon. Settings shows the installed app version to make APK updates easy to verify. The guided tour now explains the new feed controls, messages and writing room.
 
@@ -28,6 +30,7 @@ Automated checks cover the domain rules, account isolation, message transactions
 
 Authenticated two-device QA is still required for real upload delivery, voice recording, screen-capture behavior, keyboard/gesture feel, moderation and signed APK installation. A browser layout preview does not substitute for a device test.
 
-This release does **not** claim every website feature is native. Calls and background incoming-call handling, device push registration/delivery, store billing, offline reading, stories, animation/Spotify experiences, account deletion and multi-clip timeline composition still need separate native implementations or service setup. Native notification history is available; that is distinct from closed-app push. View-once uploads depend on the web server's configured private-media credentials. No secret keys are embedded in the app.
+This release does **not** claim every website feature is native. Calls and background incoming-call handling, device push registration/delivery, store billing, offline reading, stories, Spotify experiences, account deletion and multi-clip timeline composition still need separate native implementations or service setup. Native notification history is available; that is distinct from closed-app push. View-once uploads depend on the web server's configured private-media credentials. No secret keys are embedded in the app.
 
 Build a new APK after pulling 0.6.0: this release adds native audio/clipboard/crypto/screen-capture modules, so the old APK cannot receive these changes merely by refreshing JavaScript.
+

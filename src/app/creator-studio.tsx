@@ -19,6 +19,7 @@ import { readableError } from '@/lib/policy';
 import { colors as c } from '@/lib/theme';
 import { BrandMark } from '@/components/BrandMark';
 import { NativeSheet } from '@/components/NativeSheet';
+import { Reveal } from '@/components/Motion';
 import { Busy, Button, Field, Label, Notice, type } from '@/components/ui';
 export default function CreatorStudio() {
   const { user, profile } = useSession(),
@@ -43,18 +44,19 @@ export default function CreatorStudio() {
     <ScrollView
       contentContainerStyle={{ padding: 24, paddingBottom: 60, gap: 23 }}
     >
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}>
+      <Reveal><View style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}>
         <BrandMark size={46} />
         <View>
           <Label>YOUR IMAGINATION, MADE REAL</Label>
           <Text style={type.title}>The writing room.</Text>
         </View>
-      </View>
+      </View></Reveal>
       <Text style={type.body}>
         Start a world. Save a chapter. Share it when it’s ready. Your work and
         drafts stay connected across mobile and web.
       </Text>
       <Button title="Start a new work" onPress={() => setCreating(true)} />
+      <Button secondary title="Create films & series · Animation Studio" onPress={() => router.push('/animation-studio')} />
       {load.loading ? (
         <Busy />
       ) : load.error ? (
@@ -307,3 +309,4 @@ function NewWork({
     </NativeSheet>
   );
 }
+

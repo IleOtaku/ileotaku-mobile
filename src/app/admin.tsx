@@ -54,6 +54,8 @@ import { BrandMark } from '@/components/BrandMark';
 import { Avatar } from '@/components/Avatar';
 import { VerificationBadge } from '@/components/VerificationBadge';
 import { AccountControls } from '@/components/admin/AccountControls';
+import { AnimationModeration } from '@/components/admin/AnimationModeration';
+import { animationCatalog, animationReports, animationReviewQueue } from '@/lib/animation';
 import { NativeSheet } from '@/components/NativeSheet';
 import { MotionPressable } from '@/components/Motion';
 import { Busy, Button, Field, Label, Notice, type } from '@/components/ui';
@@ -62,6 +64,7 @@ type Tab =
   | 'Verification'
   | 'Reports'
   | 'Works'
+  | 'Animation'
   | 'Diagnostics'
   | 'Maintenance'
   | 'Finance'
@@ -71,7 +74,7 @@ export default function Admin() {
     access = adminAccess(profile),
     tabs: Tab[] = [
       ...(access.moderation
-        ? (['People', 'Verification', 'Reports', 'Works'] as Tab[])
+        ? (['People', 'Verification', 'Reports', 'Works', 'Animation'] as Tab[])
         : []),
       ...(access.community ? (['Reports'] as Tab[]) : []),
       ...(access.technical ? (['Diagnostics', 'Maintenance'] as Tab[]) : []),
@@ -151,11 +154,17 @@ export default function Admin() {
         : Promise.resolve(null),
     `${user?.uid}:${selectedTab}:finance:${access.finance}`,
   );
+  const animations = useLoad(async signal => {
+    if (!user || !access.moderation || selectedTab !== 'Animation') return null;
+    const [queue, published, reports] = await Promise.all([animationReviewQueue(user.uid, signal), animationCatalog(signal), animationReports(user.uid, signal)]);
+    return { ...queue, published, reports };
+  }, `${user?.uid}:${selectedTab}:animation:${access.moderation}`);
   const loads = {
       People: people,
       Verification: verification,
       Reports: reports,
       Works: works,
+      Animation: animations,
       Diagnostics: diagnostics,
       Maintenance: maintenance,
       Finance: finance,
@@ -282,6 +291,7 @@ export default function Admin() {
           />
         )}
         {load.loading && !load.data && <Busy />}
+        {selectedTab === 'Animation' && <AnimationModeration key={user.uid} uid={user.uid} data={animations.data} reload={animations.reload} />}
         {selectedTab === 'People' && (
           <>
             <Field
@@ -922,3 +932,4 @@ function Broadcast({ uid }: { uid: string }) {
     </Card>
   );
 }
+

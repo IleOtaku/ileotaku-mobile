@@ -20,6 +20,9 @@ Website: `IleOtaku/Ileotaku`. Shared-contract snapshot: PR #32 head `831fd861c6f
 | Creator activation | Existing server API checks durable restrictions | `/api/creator/account` |
 | Verification | PR #32 checklist/submission API | `/api/verification/application` |
 | Staff authority | Remains in website’s authenticated server endpoints | Creator moderation and review APIs |
+| Animation catalogue / playback | Approved series/episodes through existing public APIs; native hosted-video player and official external links | `/api/animation`, `/api/animation/episodes` |
+| Animation Studio / staff review | Existing bearer-authenticated series, episode, review and rights-report APIs; existing Cloudinary upload folder and server asset verifier | `/api/animation`, `/api/animation/episodes`, `/api/animation/review`, `/api/animation/report` |
+| Animation watch receipts | Active playback only; existing server verifies eligibility, elapsed time and monthly deduplication | `/api/animation/watch` |
 
 `src/shared/webTypes.ts`, `feedAlgorithm.ts`, `forYouScore.ts` and `boostConfig.ts` are snapshots of the website’s pure contracts/policies. The sole algorithm adjustment is a TypeScript non-null assertion after a length-guarded splice; behavior is unchanged. Update these snapshots together when changing web policies, or extract a shared private package as both repositories mature.
 
@@ -34,3 +37,4 @@ Reader appearance, motion, autoplay and haptic preferences are device settings i
 Native clip draft metadata uses per-account AsyncStorage keys; source videos are copied into that account/draft’s document directory. They are separate from web drafts and do not sync across devices. Finishing uploads the source to the existing Cloudinary cloud and renders its trim/crop/audio/cover delivery URLs. Publishing writes only established web feed fields and does not need new indexes, collections, rules or server environment variables. See [Clip Studio](docs/CLIP_STUDIO.md) for media lifecycle and limits.
 
 Following scans the existing chronological feed and filters followed authors, without requiring a new composite index or restricting it to For-you eligibility. Both feed modes use the shared reach/age/visibility policy and both-direction block checks. Own-block changes invalidate feed pages so both directions are rechecked before content returns. An active post listens for engagement and availability changes; comments pause its player. Account/route-scoped loaders hide prior results immediately and reject late responses.
+

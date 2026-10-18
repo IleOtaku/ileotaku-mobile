@@ -16,9 +16,10 @@ function harness(reducedMotion = false) {
     'expo-router': { router: { push: value => pushed.push(value) } },
     'expo-linear-gradient': { LinearGradient: 'Gradient' }, '@expo/vector-icons/Ionicons': { __esModule: true, default: 'Icon' },
     '@/providers/Experience': { useExperience: () => ({ reducedMotion }) }, '@/lib/worlds': { setWorldsOpen: value => visibility.push(value) },
-    '@/lib/theme': load('src/lib/theme.ts'), './BrandMark': { BrandMark: 'BrandMark' }, './Motion': { MotionPressable: 'Button', Reveal: 'Reveal' }, './ui': { Label: 'Label', type: { small: {} } },
+    '@/lib/theme': load('src/lib/theme.ts'), './BrandMark': { BrandMark: 'BrandMark' }, './AmbientOrbits': { AmbientOrbits: 'AmbientOrbits' }, './Motion': { MotionPressable: 'Button', Reveal: 'Reveal' }, './ui': { Label: 'Label', type: { small: {} } },
   };
   mocks['@/providers/Social'] = { useSocial: () => ({ unread: 4, alerts: 2 }) };
+  mocks['./animation/AnimationShortcut'] = load('src/components/animation/AnimationShortcut.tsx', { ...mocks, '../Motion': mocks['./Motion'], '../ui': mocks['./ui'] });
   mocks['./SocialShortcuts'] = load('src/components/SocialShortcuts.tsx', mocks);
   const { WorldsNavigation } = load('src/components/WorldsNavigation.tsx', mocks);
   const state = { index: 0, routes: ['index', 'feed', 'library', 'profile'].map(name => ({ key: `key-${name}`, name })) };
@@ -77,3 +78,4 @@ test('Messages and activity open native stack routes and close Worlds before fee
   assert.equal(h.pushed.at(-1), '/notifications'); assert.equal(h.visibility.at(-1), false);
   await act(async () => root.unmount());
 });
+
