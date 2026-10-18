@@ -18,6 +18,8 @@ function harness(reducedMotion = false) {
     '@/providers/Experience': { useExperience: () => ({ reducedMotion }) }, '@/lib/worlds': { setWorldsOpen: value => visibility.push(value) },
     '@/lib/theme': load('src/lib/theme.ts'), './BrandMark': { BrandMark: 'BrandMark' }, './Motion': { MotionPressable: 'Button', Reveal: 'Reveal' }, './ui': { Label: 'Label', type: { small: {} } },
   };
+  mocks['@/providers/Social'] = { useSocial: () => ({ unread: 4, alerts: 2 }) };
+  mocks['./SocialShortcuts'] = load('src/components/SocialShortcuts.tsx', mocks);
   const { WorldsNavigation } = load('src/components/WorldsNavigation.tsx', mocks);
   const state = { index: 0, routes: ['index', 'feed', 'library', 'profile'].map(name => ({ key: `key-${name}`, name })) };
   const props = { state, descriptors: { 'key-index': { navigation: { addListener: (name, callback) => { const listener = on(name, callback); return () => listener.remove(); } } } }, emitter: { emit: event => { emitted.push(event); return { defaultPrevented: prevented }; } }, navigateToTab: key => navigated.push(key) };
@@ -62,5 +64,16 @@ test('Studio and preferences remain reachable from the custom switcher without c
   await act(async () => button(root, 'Open IleOtaku worlds').props.onPress());
   await act(async () => button(root, 'App preferences').props.onPress());
   assert.deepEqual(h.pushed, ['/studio', '/settings']); assert.equal(h.navigated.length, 0);
+  await act(async () => root.unmount());
+});
+test('Messages and activity open native stack routes and close Worlds before feed playback can resume', async () => {
+  const h = harness(); let root;
+  await act(async () => { root = create(React.createElement(h.Component, h.props)); });
+  await act(async () => button(root, 'Open IleOtaku worlds').props.onPress());
+  await act(async () => button(root, 'Your people. 4 unread moments').props.onPress());
+  assert.equal(h.pushed.at(-1), '/messages'); assert.equal(h.visibility.at(-1), false);
+  await act(async () => button(root, 'Open IleOtaku worlds').props.onPress());
+  await act(async () => button(root, 'Your world. 2 new updates').props.onPress());
+  assert.equal(h.pushed.at(-1), '/notifications'); assert.equal(h.visibility.at(-1), false);
   await act(async () => root.unmount());
 });

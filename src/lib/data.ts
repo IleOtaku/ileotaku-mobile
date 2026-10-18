@@ -1,4 +1,4 @@
-import { arrayRemove, arrayUnion, collection, doc, documentId, FieldPath, getDoc, getDocs, getDocsFromServer, limit, onSnapshot, orderBy, query, startAfter, updateDoc, where, type DocumentData, type QueryDocumentSnapshot, type QuerySnapshot } from 'firebase/firestore';
+import { arrayRemove, arrayUnion, collection, doc, documentId, FieldPath, getDoc, getDocs, getDocsFromServer, limit, onSnapshot, orderBy, query, runTransaction, startAfter, updateDoc, where, type DocumentData, type QueryDocumentSnapshot, type QuerySnapshot } from 'firebase/firestore';
 import type { CreatorPost, PublishedChapter, PublishedSeries, ReadingProgressEntry, UserProfile } from '@/shared/webTypes';
 import { viewerSees, interleaveFeedAuthors } from '@/shared/feedAlgorithm';
 import { calculateForYouScore } from '@/shared/forYouScore';
@@ -79,9 +79,16 @@ export async function feedPage(profile: UserProfile | null, cursor: Cursor = nul
   return { items: interleaveFeedAuthors(items), cursor: next, hasMore };
 }
 export async function toggleLike(uid: string, post: CreatorPost) {
-  const liked = post.likes.includes(uid);
-  const likes = liked ? post.likes.filter(id => id !== uid) : [...post.likes, uid];
-  await updateDoc(doc(firebase().db, 'creatorFeed', post.id), { likes: liked ? arrayRemove(uid) : arrayUnion(uid), forYouScore: calculateForYouScore({ ...post, likes }) });
+  const { db, auth } = firebase();
+  if (auth.currentUser?.uid !== uid) throw Error('Sign in again to like this moment.');
+  const desired = !post.likes.includes(uid), ref = doc(db, 'creatorFeed', post.id);
+  await runTransaction(db, async tx => {
+    const snapshot = await tx.get(ref);
+    if (!snapshot.exists()) throw Error('This moment is no longer available.');
+    const current = normalizePost(snapshot.data() as CreatorPost, snapshot.id);
+    const likes = desired ? [...new Set([...current.likes, uid])] : current.likes.filter(person => person !== uid);
+    tx.update(ref, { likes, forYouScore: calculateForYouScore({ ...current, likes }) });
+  });
 }
 export function subscribeSaved(uid: string, callback: (ids: Set<string>) => void, error: (error: Error) => void) {
   return onSnapshot(collection(firebase().db, 'users', uid, 'savedPosts'), s => callback(new Set(s.docs.map(d => d.id))), error);

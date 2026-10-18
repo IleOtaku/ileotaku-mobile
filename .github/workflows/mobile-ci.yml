@@ -26,6 +26,7 @@ jobs:
       - run: npm run bundle:android
       - run: npm run bundle:ios
       - run: npx expo prebuild --platform android --no-install
+      - run: node scripts/validate-native-permissions.mjs
       - uses: actions/setup-java@v4
         with:
           distribution: temurin

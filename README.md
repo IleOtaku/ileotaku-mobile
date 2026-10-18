@@ -38,7 +38,7 @@ Optional `.env.local` values can override the public client settings in `config/
 - Native verification checklist and application using the web API introduced in merged PR #32. Its web deployment and Firestore rules must be deployed together before testing creator workflows.
 - Error/retry states, request cancellation/deadlines, and a release workflow for a signed APK/AAB.
 
-These are the first native flows, not full website parity. Native DMs/calls, push delivery, Apple sign-in, account deletion, offline reading and multi-clip composition remain for subsequent slices. Story publishing in Creator Studio and support open the existing website in the system browser. No WebView embeds the website as the app.
+The 0.6.0 [native social release](docs/NATIVE_SOCIAL.md) adds native DMs/circles, voice notes, animated emoji, private media, a full writing room, richer feed tools, role-aware staff controls and consistent verification badges. Both clients share the existing accounts, messages, content and permissions. Calls, closed-app push, store billing, Apple sign-in, offline reading and several other web features still require native work; the linked release note gives the exact scope. Support/legal pages open in the system browser.
 
 The website’s original manga-eye favicon appears in the Worlds launcher, switcher, Discover greeting, sign-in, onboarding, loading states and profile footer.
 
@@ -56,7 +56,7 @@ npm run bundle:android
 npm run bundle:ios
 ```
 
-`check` runs TypeScript, ESLint and 31 behavioral tests for authentication, visibility, onboarding, reach, preferences, reading/library boundaries, account isolation, comments, native studio media/draft/publish handling and custom navigation behavior.
+`check` runs TypeScript, ESLint and behavioral tests for authentication, visibility, onboarding, reach, preferences, reading/library boundaries, account isolation, comments, native studio media/draft/publish handling and custom navigation behavior.
 
 Android and iOS **JavaScript/Hermes bundles** have been generated locally. This is not an APK/IPA or device test. Authenticated end-to-end syncing and signed native binaries still need device QA and the Expo build account. No test creates production accounts or writes production content.
 

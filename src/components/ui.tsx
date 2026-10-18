@@ -1,3 +1,5 @@
+import { VerificationBadge } from './VerificationBadge';
+import { badgeSnapshot } from '@/lib/badges';
 import { BrandMark } from './BrandMark';
 import { ActivityIndicator, StyleSheet, Text, TextInput, View, type TextInputProps, type ViewStyle } from 'react-native';
 import { Image } from 'expo-image';
@@ -32,6 +34,6 @@ export function WorkCard({ work, width = 150, progress, onLongPress }: { work: P
       <View style={{ position: 'absolute', left: 8, bottom: 8, backgroundColor: '#0c0a07dd', borderRadius: 7, paddingHorizontal: 8, paddingVertical: 4 }}><Text style={{ color: c.goldLight, fontSize: 9, fontFamily: f.semibold }}>{work.format === 'prose' ? 'STORY' : 'COMIC'}</Text></View>
       {progress !== undefined && <View style={{ position: 'absolute', bottom: 0, left: 0, right: 0, height: 3, backgroundColor: c.border }}><View style={{ height: 3, width: `${Math.max(0, Math.min(100, progress))}%`, backgroundColor: c.gold }} /></View>}
     </View>
-    <Text style={{ fontFamily: f.title, color: c.text, fontSize: 14 }} numberOfLines={2}>{work.title}</Text><Text style={type.small} numberOfLines={1}>{work.authorName}</Text>
+    <Text style={{ fontFamily: f.title, color: c.text, fontSize: 14 }} numberOfLines={2}>{work.title}</Text><View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}><Text style={[type.small, { flexShrink: 1 }]} numberOfLines={1}>{work.authorName}</Text><VerificationBadge user={badgeSnapshot(work.authorVerifiedType, work.authorVerified)} size={12} /></View>
   </MotionPressable>;
 }

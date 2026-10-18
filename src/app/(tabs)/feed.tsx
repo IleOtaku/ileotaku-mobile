@@ -1,3 +1,4 @@
+import { useSocial } from '@/providers/Social';
 import { useEffect, useState } from 'react';
 import { DeviceEventEmitter, Text, View } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -14,6 +15,7 @@ import { MotionPressable } from '@/components/Motion';
 import { colors as c, fonts as f } from '@/lib/theme';
 export default function Feed() {
   const { user, profile } = useSession(), blocks = useOwnBlocks(user?.uid), insets = useSafeAreaInsets();
+  const social = useSocial();
   const [muted, setMuted] = useState(true), [mode, setMode] = useState<'forYou' | 'following'>('forYou');
   const [published, setPublished] = useState(0);
   useEffect(() => { const event = DeviceEventEmitter.addListener(CLIP_PUBLISHED, (uid: string) => { if (uid === user?.uid) { setPublished(value => value + 1); setMode('forYou'); } }); return () => event.remove(); }, [user?.uid]);
@@ -26,12 +28,12 @@ export default function Feed() {
         {[{ value: 'forYou' as const, title: 'For you' }, { value: 'following' as const, title: 'Following' }].map(tab => <MotionPressable key={tab.value} accessibilityState={{ selected: mode === tab.value }} onPress={() => { if (tab.value === 'following' && !user) router.push('/auth'); else setMode(tab.value); }} style={{ minHeight: 44, justifyContent: 'center', borderBottomWidth: 2, borderColor: mode === tab.value ? c.gold : 'transparent' }}><Text style={{ fontFamily: f.title, fontSize: 16, color: mode === tab.value ? c.text : c.dim }}>{tab.title}</Text></MotionPressable>)}
       </View>
       <View style={{ flexDirection: 'row' }}>
-        <MotionPressable accessibilityLabel="Create a clip" onPress={() => router.push('/studio')} style={actionStyle}><Ionicons name="add-circle-outline" color={c.gold} size={25} /></MotionPressable>
-        <MotionPressable accessibilityLabel="Open saved feed moments" onPress={() => router.push('/saved')} style={actionStyle}><Ionicons name="bookmark-outline" color={c.gold} size={21} /></MotionPressable>
+        <MotionPressable accessibilityLabel="Create a moment" onPress={() => router.push('/compose')} style={actionStyle}><Ionicons name="add-circle-outline" color={c.gold} size={25} /></MotionPressable>
+        <MotionPressable accessibilityLabel="Search feed" onPress={() => router.push('/feed-search')} style={actionStyle}><Ionicons name="search-outline" color={c.text} size={22} /></MotionPressable><MotionPressable accessibilityLabel={`Messages, ${social.unread} unread`} onPress={() => router.push('/messages')} style={actionStyle}><Ionicons name="chatbubbles-outline" color={c.gold} size={22} />{social.unread > 0 && <View style={{ width: 7, height: 7, backgroundColor: c.goldLight, borderRadius: 4, position: 'absolute', top: 7, right: 7 }} />}</MotionPressable>
         <MotionPressable accessibilityLabel={muted ? 'Turn sound on' : 'Mute sound'} onPress={() => setMuted(!muted)} style={actionStyle}><Ionicons name={muted ? 'volume-mute-outline' : 'volume-high-outline'} size={22} color={c.text} /></MotionPressable>
       </View>
     </View>
 
   </SafeAreaView>;
 }
-const actionStyle = { width: 44, height: 44, alignItems: 'center' as const, justifyContent: 'center' as const };
+const actionStyle = { width: 39, height: 44, alignItems: 'center' as const, justifyContent: 'center' as const };

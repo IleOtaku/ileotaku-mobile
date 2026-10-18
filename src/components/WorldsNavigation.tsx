@@ -1,3 +1,4 @@
+import { SocialShortcuts } from './SocialShortcuts';
 import { BrandMark } from './BrandMark';
 import { useEffect, useState, type ComponentProps } from 'react';
 import { AppState, Keyboard, Modal, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
@@ -63,7 +64,7 @@ export function WorldsNavigation({ state, descriptors, emitter, navigateToTab }:
             <View style={{ gap: 12 }}>
               {[worlds.slice(0, 2), worlds.slice(2)].map((row, index) => <View key={index} style={{ flexDirection: 'row', gap: 12 }}>{row.map((world, column) => <Reveal key={world.route} delay={45 + (index * 2 + column) * 35} style={{ flex: 1, marginTop: column ? 18 : 0 }}><WorldCard world={world} selected={current === world.route} compact={compact} onPress={() => choose(world)} /></Reveal>)}</View>)}
             </View>
-            <Reveal delay={160}><MotionPressable accessibilityLabel="Open Clip Studio" onPress={() => { setOpen(false); router.push('/studio'); }} style={styles.studio}>
+            <SocialShortcuts beforeNavigate={() => setOpen(false)} /><Reveal delay={160}><MotionPressable accessibilityLabel="Open Clip Studio" onPress={() => { setOpen(false); router.push('/studio'); }} style={styles.studio}>
               <View style={styles.studioIcon}><Ionicons name="add" size={29} color={c.goldLight} /></View><View style={{ flex: 1, gap: 4 }}><Text style={styles.studioTitle}>Make something.</Text><Text style={type.small}>Your clips. Your stories. Your spark.</Text></View><Ionicons name="arrow-up-right-box-outline" size={21} color={c.goldLight} />
             </MotionPressable></Reveal>
             <Text style={[type.small, { color: c.dim, textAlign: 'center', paddingVertical: 4 }]}>A place for every part of you.</Text>

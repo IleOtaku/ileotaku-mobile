@@ -1,0 +1,41 @@
+/** Only known first-party destinations can enter the native router. */
+export function appDestination(raw: string): string | null {
+  let url: URL;
+  try {
+    url = new URL(raw, 'https://ileotaku.com');
+  } catch {
+    return null;
+  }
+  if (
+    url.protocol !== 'https:' ||
+    !['ileotaku.com', 'www.ileotaku.com'].includes(url.hostname) ||
+    url.username ||
+    url.password
+  )
+    return null;
+  const parts = url.pathname.split('/').filter(Boolean);
+  const id = parts[1];
+  if (parts[0] === 'messages')
+    return url.searchParams.get('conversation')
+      ? `/chat/${encodeURIComponent(url.searchParams.get('conversation')!)}`
+      : '/messages';
+  if (parts[0] === 'feed')
+    return id ? `/moment/${encodeURIComponent(id)}` : '/(tabs)/feed';
+  if (
+    (parts[0] === 'manga' || parts[0] === 'novel' || parts[0] === 'work') &&
+    id
+  )
+    return `/work/${encodeURIComponent(id)}`;
+  if (parts[0] === 'read' && id && parts[2])
+    return `/read/${encodeURIComponent(id)}/${encodeURIComponent(parts[2])}`;
+  if (parts[0] === 'admin') return '/admin';
+  if (parts[0] === 'verification') return '/verification';
+  if (parts[0] === 'notifications') return '/notifications';
+  if (parts[0] === 'profile' || parts[0] === 'settings')
+    return '/(tabs)/profile';
+  if (parts[0] === 'library') return '/(tabs)/library';
+  if (parts[0] === 'creator' && !id) return '/(tabs)/profile';
+  if (!parts.length || parts[0] === 'browse' || parts[0] === 'explore')
+    return '/(tabs)';
+  return null;
+}
