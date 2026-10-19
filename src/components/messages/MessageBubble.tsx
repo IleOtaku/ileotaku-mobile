@@ -73,6 +73,8 @@ export const MessageBubble = memo(function MessageBubble({
       sender?.displayName ||
       conversation.participantNames?.[message.senderId] ||
       'Reader';
+  const shape = conversation.participantBubbleStyles?.[message.senderId] || (hasPlatinum(sender) ? sender?.dmPreferences?.bubbleStyle : 1);
+  const radius = shape === 2 ? 32 : shape === 3 ? 9 : 24;
   const bubble = safeChatColor(
     conversation.participantColors?.[message.senderId] || (hasPlatinum(sender) && sender?.dmPreferences?.universalBubble !== false ? sender?.dmPreferences?.bubbleColor : undefined),
     own ? '#40331d' : '#201b17',
@@ -113,8 +115,10 @@ export const MessageBubble = memo(function MessageBubble({
               s.bubble,
               {
                 backgroundColor: emojis.length ? 'transparent' : bubble,
-                borderBottomRightRadius: own ? 7 : 24,
-                borderBottomLeftRadius: own ? 24 : 7,
+                borderRadius: radius,
+                borderTopLeftRadius: shape === 4 ? 5 : radius,
+                borderBottomRightRadius: own ? (shape === 2 ? 32 : 7) : radius,
+                borderBottomLeftRadius: own ? radius : (shape === 2 ? 32 : 7),
                 borderColor: own ? '#d4a8432a' : '#ffffff0d',
                 borderWidth: emojis.length ? 0 : 1,
               },

@@ -1,10 +1,18 @@
-import { useState } from 'react';
+import { useClock } from '@/hooks/useClock';
+import { useEffect, useRef, useState } from 'react';
+import * as ImagePicker from 'expo-image-picker';
+import { uploadMessageAttachment } from '@/lib/messageMedia';
+import { hasPlatinum } from '@/lib/accountPreferences';
 import { Alert, Switch, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import * as Clipboard from 'expo-clipboard';
 import { useSession } from '@/providers/Session';
 import {
   clearConversationForUser,
+  clearConversationWallpaper,
+  setConversationWallpaperBlur,
+  addUploadedWallpaper,
+  setConversationBubbleStyle,
   leaveGroup,
   makeGroupAdmin,
   muteConversation,
@@ -36,10 +44,14 @@ export function ThreadSettings({
     [busy, setBusy] = useState(false),
     [nickname, setNicknameText] = useState(''),
     [name, setName] = useState(chat.name ?? '');
+  const now = useClock();
+  const upload = useRef<AbortController | null>(null);
+  useEffect(() => () => upload.current?.abort(), []);
   if (!user) return null;
   const uid = user.uid,
     other = chat.participants.find((id) => id !== uid),
-    admin = chat.type === 'group' && chat.adminUids?.includes(uid);
+    admin = chat.type === 'group' && chat.adminUids?.includes(uid),
+    mute = chat.mutedBy?.[uid], muted = !!mute && (mute.until === 'forever' || Date.parse(mute.until) > now);
   async function act(operation: () => Promise<unknown>) {
     if (busy) return;
     setBusy(true);
@@ -69,15 +81,16 @@ export function ThreadSettings({
       <Button
         secondary
         title={
-          chat.mutedBy?.[uid] ? 'Unmute conversation' : 'Mute for eight hours'
+          muted ? 'Unmute conversation' : 'Mute conversation'
         }
         disabled={busy}
         onPress={() => {
-          void act(() =>
-            chat.mutedBy?.[uid]
-              ? unmuteConversation(chat.id, uid)
-              : muteConversation(chat.id, uid, 8 * 3600000),
-          );
+          if (muted) void act(() => unmuteConversation(chat.id, uid));
+          else Alert.alert('Mute for how long?', 'Messages stay in your inbox.', [
+            { text: 'One hour', onPress: () => { void act(() => muteConversation(chat.id, uid, 3600000)); } },
+            { text: 'Eight hours', onPress: () => { void act(() => muteConversation(chat.id, uid, 8 * 3600000)); } },
+            { text: 'Until I turn it on', onPress: () => { void act(() => muteConversation(chat.id, uid, null)); } },
+          ]);
         }}
       />
       <Label>DISAPPEARING MESSAGES</Label>
@@ -141,9 +154,10 @@ export function ThreadSettings({
           />
         </>
       )}
-      {profile?.isPlatinum && (
+      {hasPlatinum(profile) && (
         <>
           <Label>YOUR CONVERSATION PALETTE</Label>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{[{ label: 'Soft', id: 1 }, { label: 'Pill', id: 2 }, { label: 'Square', id: 3 }, { label: 'Ticket', id: 4 }].map(shape => <Button key={shape.id} secondary title={`${chat.participantBubbleStyles?.[uid] === shape.id ? '✓ ' : ''}${shape.label}`} disabled={busy} onPress={() => { void act(() => setConversationBubbleStyle(chat.id, uid, shape.id)); }} />)}</View>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 9 }}>
             {[
               { label: 'Honey', color: '#40331d' },
@@ -197,6 +211,23 @@ export function ThreadSettings({
           />
         </>
       )}
+      {hasPlatinum(profile) && <>
+        <Label>WALLPAPER</Label><Text style={type.small}>Everyone in this conversation sees its wallpaper.</Text>
+        <Button secondary title="Choose a photo wallpaper" disabled={busy} onPress={() => { void act(async () => {
+          const picked = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.85, allowsEditing: true });
+          const asset = picked.assets?.[0]; if (picked.canceled || !asset) return;
+          const controller = new AbortController(); upload.current = controller;
+          try {
+            const media = await uploadMessageAttachment(uid, chat.id, { kind: 'image', uri: asset.uri, name: asset.fileName || 'wallpaper.jpg', mimeType: asset.mimeType || 'image/jpeg' }, false, controller.signal, () => {});
+            if (!media.mediaUrl) throw Error('The wallpaper upload was not confirmed.');
+            await setConversationWallpaper(chat.id, { wallpaperType: 'image', wallpaperUrl: media.mediaUrl, wallpaperBlur: false, setBy: uid });
+            await addUploadedWallpaper(uid, media.mediaUrl);
+          } finally { upload.current = null; }
+        }); }} />
+        <Button secondary title="Twilight gradient" disabled={busy} onPress={() => { void act(() => setConversationWallpaper(chat.id, { wallpaperType: 'gradient', wallpaperUrl: 'linear-gradient(135deg, #111225, #39244a)', wallpaperBlur: false, setBy: uid })); }} />
+        {chat.wallpaperType === 'image' && <Button secondary title={chat.wallpaperBlur ? 'Sharpen wallpaper' : 'Blur wallpaper'} disabled={busy} onPress={() => { void act(() => setConversationWallpaperBlur(chat.id, !chat.wallpaperBlur)); }} />}
+        {chat.wallpaperUrl && <Button secondary title="Reset conversation wallpaper" disabled={busy} onPress={() => { void act(() => clearConversationWallpaper(chat.id)); }} />}
+      </>}
       {chat.type === 'group' && (
         <>
           <Label>YOUR CIRCLE · {chat.participants.length} PEOPLE</Label>

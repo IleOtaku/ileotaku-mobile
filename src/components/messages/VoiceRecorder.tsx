@@ -83,8 +83,10 @@ export function VoiceRecorder({
           permission: async () => {
             permissionPrompt.current = true;
             try {
-              return (await AudioModule.requestRecordingPermissionsAsync())
-                .granted;
+              const permission = await AudioModule.requestRecordingPermissionsAsync();
+              if (permission.granted && preferredInput.current === 'automatic' && Platform.OS === 'android' && Number(Platform.Version) >= 31)
+                await PermissionsAndroid.request(PermissionsAndroid.PERMISSIONS.BLUETOOTH_CONNECT).catch(() => PermissionsAndroid.RESULTS.DENIED);
+              return permission.granted;
             } finally {
               permissionPrompt.current = false;
             }
@@ -106,7 +108,7 @@ export function VoiceRecorder({
               let selected = preferredInput.current === 'device' ? phone : devices.find(device => /wired|headset|usb/i.test(`${device.name} ${device.type}`) && !/bluetooth/i.test(`${device.name} ${device.type}`));
               if (!selected && preferredInput.current === 'automatic') {
                 const bluetooth = devices.find(device => /bluetooth/i.test(`${device.name} ${device.type}`));
-                if (bluetooth && (Platform.OS !== 'android' || Number(Platform.Version) < 31 || await PermissionsAndroid.request(PermissionsAndroid.PERMISSIONS.BLUETOOTH_CONNECT) === PermissionsAndroid.RESULTS.GRANTED)) selected = bluetooth;
+                if (bluetooth && (Platform.OS !== 'android' || Number(Platform.Version) < 31 || await PermissionsAndroid.check(PermissionsAndroid.PERMISSIONS.BLUETOOTH_CONNECT))) selected = bluetooth;
               }
               selected ??= phone;
               if (selected) recorder.setInput(selected.uid);

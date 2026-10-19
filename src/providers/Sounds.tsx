@@ -9,8 +9,8 @@ import { audioActivity } from '@/lib/audioActivity';
 import { subscribeStories } from '@/lib/stories';
 export const soundSources = {
   notification: require('../../assets/sounds/notification.mp3'), incoming: require('../../assets/sounds/message.mp3'),
-  outgoing: require('../../assets/sounds/message-out.mp3'), story: require('../../assets/sounds/story.mp3'),
-  ended: require('../../assets/sounds/call-ended.mp3'), ringtone: require('../../assets/sounds/ringtone.mp3'),
+  outgoing: require('../../assets/sounds/message_out.mp3'), story: require('../../assets/sounds/story.mp3'),
+  ended: require('../../assets/sounds/call_ended.mp3'), ringtone: require('../../assets/sounds/ringtone.mp3'),
 };
 export type SoundKind = keyof typeof soundSources;
 const Context = createContext<(kind: SoundKind) => void>(() => {});

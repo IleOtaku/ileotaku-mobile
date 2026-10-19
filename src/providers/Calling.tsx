@@ -423,6 +423,7 @@ function ScopedCalling({ children }: PropsWithChildren) {
     <Context.Provider
       value={{ session, groups, start, show: () => setMinimized(false) }}
     >
+      <OutgoingCallTone ringing={session?.status === "ringing" && foreground} />
       {children}
       {ring && (
         <Incoming
@@ -775,4 +776,17 @@ function Incoming({
       </SafeAreaView>
     </Modal>
   );
+}
+
+function OutgoingCallTone({ ringing }: { ringing: boolean }) {
+  const player = useAudioPlayer(soundSources.ringtone), { preferences } = useExperience();
+  useEffect(() => {
+    // Native AudioPlayer setters configure playback rather than React state.
+    // eslint-disable-next-line react-hooks/immutability
+    player.loop = true;
+    player.volume = preferences.soundVolume;
+    if (ringing && preferences.interfaceSounds) player.play(); else player.pause();
+    return () => player.pause();
+  }, [player, ringing, preferences.interfaceSounds, preferences.soundVolume]);
+  return null;
 }
