@@ -35,3 +35,20 @@ test('Background interruption stages recorded speech; unmount never delivers a l
   const f = fixture(); await f.capture.begin(true); f.setDuration(1600); await f.capture.interrupt(); assert.equal(f.ready.length, 1);
   const stopped = deferred(), gone = fixture({ stop: () => stopped.promise }); await gone.capture.begin(); gone.setDuration(1200); const finishing = gone.capture.finish(), disposed = gone.capture.dispose(); stopped.resolve(); await Promise.all([finishing, disposed]); assert.equal(gone.ready.length, 0);
 });
+test('A privacy-muted microphone never becomes a silent outgoing voice note', async () => {
+  const f = fixture({ status: () => ({ durationMillis: 2400, isRecording: true, metering: -160 }) });
+  await f.capture.begin(true);
+  for (let i = 0; i < 12; i++) f.capture.sample();
+  await f.capture.finish();
+  assert.equal(f.ready.length, 0);
+  assert.match(f.capture.state.error, /No microphone signal/);
+  assert.ok(f.events.includes('remove'));
+  assert.ok(f.events.includes('release'));
+});
+test('Quiet speech is preserved, while a native recorder that fails to start is released', async () => {
+  const quiet = fixture({ status: () => ({ durationMillis: 2500, isRecording: true, metering: -78 }) });
+  await quiet.capture.begin(); for (let i = 0; i < 10; i++) quiet.capture.sample(); await quiet.capture.finish();
+  assert.equal(quiet.ready.length, 1);
+  const stopped = fixture({ status: () => ({ durationMillis: 0, isRecording: false }) });
+  await stopped.capture.begin(); assert.equal(stopped.capture.state.phase, 'error'); assert.match(stopped.capture.state.error, /did not start/); assert.ok(stopped.events.includes('release'));
+});

@@ -13,7 +13,7 @@ const [nodeMajor, nodeMinor] = process.versions.node.split('.').map(Number);
 if (nodeMajor !== 24 || nodeMinor < 12) errors.push(`Use Node 24 LTS, version 24.12.0 or newer within Node 24 (current: ${process.version}). The Firebase SDK requires it. The repository pins Node 24.20.0 in .nvmrc.`);
 for (const [key, value] of Object.entries(config)) if (!value || /placeholder|example|build-only/i.test(value)) errors.push(`Missing real public Firebase setting: ${key}`);
 if (config.projectId !== 'ileotaku-17a2d') errors.push('Production must share ileotaku.com’s existing Firebase project.');
-if ((env.EXPO_PUBLIC_API_ORIGIN || 'https://ileotaku.com') !== 'https://ileotaku.com') errors.push('Production API origin must be https://ileotaku.com.');
+if (!['https://ileotaku.com', 'https://www.ileotaku.com'].includes(env.EXPO_PUBLIC_API_ORIGIN || 'https://www.ileotaku.com')) errors.push('Production API origin must be https://www.ileotaku.com.');
 if ((env.EXPO_PUBLIC_CLOUDINARY_CLOUD_NAME || media.cloudName) !== media.cloudName || (env.EXPO_PUBLIC_CLOUDINARY_UPLOAD_PRESET || media.uploadPreset) !== media.uploadPreset) errors.push('Production clip uploads must use the website’s existing media service.');
 if (!/^[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}$/i.test(env.EAS_PROJECT_ID || eas.projectId || '')) errors.push('Link the Expo project first: npm run configure:expo -- YOUR_EAS_PROJECT_UUID');
 if (errors.length) { console.error(errors.join('\n')); process.exit(1); }

@@ -6,7 +6,7 @@ const projectId = process.env.EAS_PROJECT_ID || easProject.projectId;
 const config: ExpoConfig = {
   name: "ÍléOtaku",
   slug: "ileotaku-mobile",
-  version: "0.7.1",
+  version: "0.8.0",
   scheme: "ileotaku",
   orientation: "portrait",
   userInterfaceStyle: "dark",
@@ -19,6 +19,7 @@ const config: ExpoConfig = {
   },
   android: {
     package: "com.ileotaku.mobile",
+    permissions: ["android.permission.BLUETOOTH_CONNECT", "android.permission.MODIFY_AUDIO_SETTINGS"],
     ...(process.env.GOOGLE_SERVICES_JSON
       ? { googleServicesFile: process.env.GOOGLE_SERVICES_JSON }
       : {}),
@@ -45,7 +46,7 @@ const config: ExpoConfig = {
         },
       },
     ],
-    ["expo-notifications", { defaultChannel: "messages" }],
+    ["expo-notifications", { defaultChannel: "messages-v2", sounds: ["./assets/sounds/notification.mp3", "./assets/sounds/ringtone.mp3", "./assets/sounds/message.mp3", "./assets/sounds/message_out.mp3", "./assets/sounds/call_ended.mp3", "./assets/sounds/story.mp3"] }],
     "@livekit/react-native-expo-plugin",
     [
       "@config-plugins/react-native-webrtc",

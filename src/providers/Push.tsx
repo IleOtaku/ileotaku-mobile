@@ -1,3 +1,4 @@
+import { pushError } from '@/lib/pushErrors';
 import {
   createContext,
   useContext,
@@ -73,24 +74,25 @@ function ScopedPush({ children }: PropsWithChildren) {
     locked.current = true;
     setBusy(true);
     setError("");
+    let stage: 'permission' | 'token' | 'registration' = 'permission';
     try {
       if (!Device.isDevice)
         throw Error("Use your phone to enable notifications.");
       if (Platform.OS === "android") {
-        await Notifications.setNotificationChannelAsync("messages", {
+        await Notifications.setNotificationChannelAsync("messages-v2", {
           name: "Messages and activity",
           importance: AndroidImportance.HIGH,
           lockscreenVisibility:
             AndroidNotificationVisibility.PRIVATE,
-          sound: "default",
+          sound: "notification.mp3",
         });
-        await Notifications.setNotificationChannelAsync("calls", {
+        await Notifications.setNotificationChannelAsync("calls-v2", {
           name: "Incoming calls",
           importance: AndroidImportance.MAX,
           vibrationPattern: [0, 300, 800],
           lockscreenVisibility:
             AndroidNotificationVisibility.PRIVATE,
-          sound: "default",
+          sound: "ringtone.mp3",
         });
       }
       let permission = await Notifications.getPermissionsAsync();
@@ -107,18 +109,21 @@ function ScopedPush({ children }: PropsWithChildren) {
         throw Error(
           "Install the latest IleOtaku build to enable notifications.",
         );
+      stage = 'token';
       const token = (await Notifications.getExpoPushTokenAsync({ projectId }))
           .data,
         id = await installationId();
       if (!mounted.current) return;
       // Sign-out cleanup must also revoke a registration still awaiting its response.
       registered.current = id;
+      stage = 'registration';
       await api("/api/notifications/native/register", {
         installationId: id,
         epoch,
         token,
         platform: Platform.OS,
         enabled: true,
+        soundVersion: 2,
       });
       if (!mounted.current) return;
       await AsyncStorage.setItem(preference, "true");
@@ -126,12 +131,7 @@ function ScopedPush({ children }: PropsWithChildren) {
     } catch (error) {
       if (mounted.current) {
         setEnabled(false);
-        setError(
-          error instanceof Error &&
-            /phone settings|your phone|latest IleOtaku/.test(error.message)
-            ? error.message
-            : "Notifications couldn’t be enabled. Try again after installing the latest update.",
-        );
+        setError(pushError(error, stage));
       }
     } finally {
       locked.current = false;
@@ -174,15 +174,20 @@ function ScopedPush({ children }: PropsWithChildren) {
     const captured = user;
     Notifications.setNotificationHandler({
       handleNotification: async (notification) => {
+        const data = notification.request.content.data;
+        const allowed = mounted.current && (!data?.targetUid || data.targetUid === captured.uid);
+        const local = data?.kind === 'notification-test' || data?.kind === 'reading-reminder';
         const destination = appDestination(
             String(notification.request.content.data?.url || "/notifications"),
           ),
           inside = !!destination && currentPath.current === destination;
         return {
-          shouldShowBanner: !inside,
-          shouldShowList: true,
-          shouldPlaySound: !inside,
-          shouldSetBadge: true,
+          shouldShowBanner: allowed && (local || !inside),
+          shouldShowList: allowed,
+          // Firestore plays foreground remote-event sounds. Local notifications have
+          // no Firestore event, so the OS must play their configured channel sound.
+          shouldPlaySound: allowed && local,
+          shouldSetBadge: allowed,
         };
       },
     });

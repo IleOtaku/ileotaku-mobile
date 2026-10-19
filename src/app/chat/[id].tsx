@@ -7,6 +7,7 @@ import { StickerPicker } from '@/components/messages/StickerPicker';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Alert,
+  DeviceEventEmitter,
   AppState,
   FlatList,
   KeyboardAvoidingView,
@@ -56,7 +57,7 @@ import {
   uploadMessageAttachment,
   type MessageAttachment,
 } from '@/lib/messageMedia';
-import { readableError } from '@/lib/policy';
+import { readableError, safeMediaUrl } from '@/lib/policy';
 import { colors as c, fonts as f } from '@/lib/theme';
 import type { DMMessage, UserProfile } from '@/shared/webTypes';
 import { Avatar } from '@/components/Avatar';
@@ -371,6 +372,7 @@ function ConversationScreen() {
           draftId.current,
         );
       }
+      DeviceEventEmitter.emit('ileotaku:sound', 'outgoing');
       setText('');
       setReply(null);
       setEditing(null);
@@ -503,6 +505,7 @@ function ConversationScreen() {
     blocked = chat.type !== 'group' && other && blocks.ids.has(other),
     unavailable =
       profile?.isBanned || Date.parse(profile?.suspendedUntil ?? '') > now,
+    gradient = chat.wallpaperType === 'gradient' ? chat.wallpaperUrl?.match(/#[0-9a-f]{6}/gi) : null,
     filtered = searchTerm ? (searchResults.data ?? []) : data.messages;
   return (
     <SafeAreaView
@@ -515,6 +518,8 @@ function ConversationScreen() {
       }}
       edges={['top', 'bottom', 'left', 'right']}
     >
+      {chat.wallpaperType === 'image' && safeMediaUrl(chat.wallpaperUrl) && <Image pointerEvents="none" source={safeMediaUrl(chat.wallpaperUrl)} contentFit="cover" blurRadius={chat.wallpaperBlur ? 16 : 0} style={StyleSheet.absoluteFill} />}
+      {gradient && gradient.length >= 2 && <LinearGradient pointerEvents="none" colors={[gradient[0]!, gradient[1]!]} style={StyleSheet.absoluteFill} />}
       <Stack.Screen options={{ headerShown: false }} />
       <View style={s.header}>
         <MotionPressable

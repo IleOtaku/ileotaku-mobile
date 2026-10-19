@@ -15,20 +15,21 @@ const Context = createContext<Experience>({ preferences: defaultPreferences, rea
 export function ExperienceProvider({ children }: PropsWithChildren) {
   const initialReduced = useReducedMotion();
   const [systemReduced, setSystemReduced] = useState(initialReduced), [preferences, setPreferences] = useState(defaultPreferences), [ready, setReady] = useState(false), [storageError, setStorageError] = useState(false);
-  const writes = useRef(Promise.resolve());
+  const writes = useRef(Promise.resolve()), latest = useRef(defaultPreferences);
   useEffect(() => {
     let alive = true;
     void AccessibilityInfo.isReduceMotionEnabled().then(value => { if (alive) setSystemReduced(value); }).catch(() => {});
     const listener = AccessibilityInfo.addEventListener('reduceMotionChanged', setSystemReduced);
-    void AsyncStorage.getItem(STORAGE_KEY).then(raw => { if (alive && raw) setPreferences(normalizePreferences(JSON.parse(raw))); }).catch(() => { if (alive) setStorageError(true); }).finally(() => { if (alive) setReady(true); });
+    void AsyncStorage.getItem(STORAGE_KEY).then(raw => { if (alive && raw) { latest.current = normalizePreferences(JSON.parse(raw)); setPreferences(latest.current); } }).catch(() => { if (alive) setStorageError(true); }).finally(() => { if (alive) setReady(true); });
     return () => { alive = false; listener.remove(); };
   }, []);
   const update = useCallback((patch: Partial<ExperiencePreferences>) => {
     if (!ready) return;
-    const next = normalizePreferences({ ...preferences, ...patch });
+    const next = normalizePreferences({ ...latest.current, ...patch });
+    latest.current = next;
     setPreferences(next);
     writes.current = writes.current.catch(() => {}).then(() => AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(next))).then(() => setStorageError(false), () => setStorageError(true));
-  }, [preferences, ready]);
+  }, [ready]);
   const haptic = useCallback((kind: 'selection' | 'success' = 'selection') => {
     if (!preferences.haptics || Platform.OS === 'web' || AppState.currentState !== 'active') return;
     void (kind === 'success' ? Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success) : Haptics.selectionAsync()).catch(() => {});

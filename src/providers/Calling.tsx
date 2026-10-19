@@ -1,3 +1,5 @@
+import { soundSources, useSounds } from './Sounds';
+import { useExperience } from './Experience';
 import {
   createContext,
   useContext,
@@ -33,7 +35,6 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { LinearGradient } from "expo-linear-gradient";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { firebase } from "@/lib/firebase";
-import { API_ORIGIN } from "@/lib/config";
 import { assertCanMessage } from "@/lib/people";
 import { isAwaitingFirstReply } from "@/lib/messages";
 import { conversationTitle, clock } from "@/lib/messagePresentation";
@@ -111,6 +112,9 @@ function ScopedCalling({ children }: PropsWithChildren) {
     [groups, setGroups] = useState<GroupCall[]>([]),
     [now, setNow] = useState(() => Date.now()),
     [foreground, setForeground] = useState(AppState.currentState === "active");
+  const sound = useSounds();
+  const previousStatus = useRef<string | undefined>(undefined);
+  useEffect(() => { if (session?.status === 'ended' && previousStatus.current && previousStatus.current !== 'ended') sound('ended'); previousStatus.current = session?.status; }, [session?.status, sound]);
   const ticking = useRef(false);
   useEffect(() => {
     ticking.current =
@@ -419,6 +423,7 @@ function ScopedCalling({ children }: PropsWithChildren) {
     <Context.Provider
       value={{ session, groups, start, show: () => setMinimized(false) }}
     >
+      <OutgoingCallTone ringing={session?.status === "ringing" && foreground} />
       {children}
       {ring && (
         <Incoming
@@ -724,19 +729,21 @@ function Incoming({
   answer(): void;
   decline(): void;
 }) {
-  const ringtone = useAudioPlayer(`${API_ORIGIN}/sounds/ringtone.mp3`);
+  const ringtone = useAudioPlayer(soundSources.ringtone);
+  const { preferences } = useExperience();
   useEffect(() => {
     DeviceEventEmitter.emit("ileotaku:media-interruption");
     // The native SharedObject setter configures playback, rather than React state.
     // eslint-disable-next-line react-hooks/immutability
     ringtone.loop = true;
-    ringtone.play();
+    ringtone.volume = preferences.soundVolume;
+    if (preferences.interfaceSounds) ringtone.play();
     Vibration.vibrate([0, 300, 800], true);
     return () => {
       ringtone.pause();
       Vibration.cancel();
     };
-  }, [ringtone]);
+  }, [ringtone, preferences.interfaceSounds, preferences.soundVolume]);
   return (
     <Modal transparent animationType="fade" onRequestClose={decline}>
       <SafeAreaView
@@ -769,4 +776,17 @@ function Incoming({
       </SafeAreaView>
     </Modal>
   );
+}
+
+function OutgoingCallTone({ ringing }: { ringing: boolean }) {
+  const player = useAudioPlayer(soundSources.ringtone), { preferences } = useExperience();
+  useEffect(() => {
+    // Native AudioPlayer setters configure playback rather than React state.
+    // eslint-disable-next-line react-hooks/immutability
+    player.loop = true;
+    player.volume = preferences.soundVolume;
+    if (ringing && preferences.interfaceSounds) player.play(); else player.pause();
+    return () => player.pause();
+  }, [player, ringing, preferences.interfaceSounds, preferences.soundVolume]);
+  return null;
 }

@@ -27,6 +27,7 @@ import { createNotification } from "./notifications";
 import { NotificationType } from "@/shared/webTypes";
 import type { CallEngine, CallOptions, DirectCall } from "./callTypes";
 registerGlobals();
+let bluetoothAllowed = Platform.OS !== "android" || Number(Platform.Version) < 31;
 export async function callPermission(video = false) {
   if (Platform.OS === "android") {
     const permissions = [
@@ -42,6 +43,7 @@ export async function callPermission(video = false) {
       throw Error(
         "Enable microphone access in phone settings to call. Video calls also need camera access.",
       );
+    if (Number(Platform.Version) >= 31) bluetoothAllowed = await PermissionsAndroid.request(PermissionsAndroid.PERMISSIONS.BLUETOOTH_CONNECT).catch(() => PermissionsAndroid.RESULTS.DENIED) === PermissionsAndroid.RESULTS.GRANTED;
   } else if (!(await AudioModule.requestRecordingPermissionsAsync()).granted)
     throw Error("Enable microphone access in phone settings to call.");
 }
@@ -75,7 +77,7 @@ class NativeCall implements CallEngine {
     DeviceEventEmitter.emit("ileotaku:media-interruption");
     await AudioSession.configureAudio({
       android: {
-        preferredOutputList: ["bluetooth", "headset", "earpiece", "speaker"],
+        preferredOutputList: bluetoothAllowed ? ["bluetooth", "headset", "earpiece", "speaker"] : ["headset", "earpiece", "speaker"],
         audioTypeOptions: {
           manageAudioFocus: true,
           audioMode: "inCommunication",
@@ -136,6 +138,7 @@ class NativeCall implements CallEngine {
       }
     });
     const stream = await mediaDevices.getUserMedia({
+      // The native WebRTC audio source enables echo cancellation, noise suppression and automatic gain by default.
       audio: true,
       video:
         this.options.mode === "video"

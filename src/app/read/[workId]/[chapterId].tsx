@@ -1,3 +1,5 @@
+import { ApiError } from '@/lib/api';
+import { UnlockChapter } from '@/components/UnlockChapter';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, AppState, FlatList, Pressable, Text, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -12,9 +14,9 @@ import { useSession } from '@/providers/Session';
 import { useExperience } from '@/providers/Experience';
 import { Busy, Notice } from '@/components/ui';
 import { MotionPressable } from '@/components/Motion';
-import { ReaderAppearance, ReaderSheet } from '@/components/ReaderSheet';
+import { ReaderAppearance, ReaderSheet, useReaderPalette } from '@/components/ReaderSheet';
 import { fonts as f } from '@/lib/theme';
-import { readerPalettes, readingPercent, restoreParagraph } from '@/lib/experience';
+import { readingPercent, restoreParagraph } from '@/lib/experience';
 import { isPublicContent, readableError, safeMediaUrl } from '@/lib/policy';
 import type { PublishedChapter, PublishedSeries, ReadingProgressEntry } from '@/shared/webTypes';
 function ComicPage({ url, width }: { url: string; width: number }) {
@@ -22,7 +24,7 @@ function ComicPage({ url, width }: { url: string; width: number }) {
   return <Image source={safeMediaUrl(url)} contentFit="contain" style={{ width, aspectRatio: ratio }} cachePolicy="memory-disk" onLoad={event => { if (event.source.width && event.source.height) setRatio(event.source.width / event.source.height); }} accessibilityLabel="Comic page" />;
 }
 function Paragraph({ text }: { text: string }) {
-  const { preferences } = useExperience(), p = readerPalettes[preferences.readerTheme], size = preferences.fontSize;
+  const { preferences } = useExperience(), { palette: p } = useReaderPalette(), size = preferences.fontSize;
   if (text.trim() === '---') return <Text style={{ textAlign: 'center', color: p.accent, marginVertical: 30 }}>✦  ✦  ✦</Text>;
   const heading = text.startsWith('## ');
   return <Text selectable style={{ color: p.text, fontFamily: heading ? f.title : f.body, fontSize: heading ? size + 4 : size, lineHeight: size * preferences.lineHeight, marginHorizontal: 26, marginBottom: 24 }}>{(heading ? text.slice(3) : text).split(/(\*\*[^*]+\*\*|\*[^*]+\*)/g).map((part, i) => part.startsWith('**') && part.endsWith('**') ? <Text key={i} style={{ fontFamily: f.semibold }}>{part.slice(2, -2)}</Text> : part.startsWith('*') && part.endsWith('*') ? <Text key={i} style={{ fontStyle: 'italic' }}>{part.slice(1, -1)}</Text> : part)}</Text>;
@@ -30,16 +32,17 @@ function Paragraph({ text }: { text: string }) {
 export default function Reader() {
   const { workId, chapterId } = useLocalSearchParams<{ workId: string; chapterId: string }>();
   const { user, profile } = useSession();
-  const load = useLoad(async signal => { const [work, list, body] = await Promise.all([getWork(workId), chapters(workId, signal), chapterContent(workId, chapterId, signal)]); return { work, list, body }; }, `${workId}:${chapterId}:${user?.uid ?? 'guest'}`);
+  const load = useLoad(async signal => { const [work, list, body] = await Promise.all([getWork(workId), chapters(workId, signal), chapterContent(workId, chapterId, signal).catch(error => { if (error instanceof ApiError && [401, 402].includes(error.status)) return null; throw error; })]); return { work, list, body }; }, `${workId}:${chapterId}:${user?.uid ?? 'guest'}`);
   if (load.loading) return <Busy />;
   if (load.error) return <Notice title="This chapter couldn’t open." detail={load.error} action="Try again" onAction={load.reload} />;
   const data = load.data, current = data?.list.findIndex(chapter => chapter.id === chapterId) ?? -1;
   if (!data?.work || !isPublicContent(data.work, profile?.isAdult) || current < 0) return <Notice title="Chapter unavailable." detail="It may have moved or returned to draft." />;
+  if (!data.body) return <UnlockChapter work={data.work} chapter={data.list[current]!} reload={load.reload} />;
   return <ChapterReader key={`${workId}:${chapterId}:${user?.uid ?? 'guest'}`} work={data.work} chapterId={chapterId} list={data.list} current={current} body={data.body} uid={user?.uid} initialProgress={profile?.readingProgress?.[workId]} />;
 }
 function ChapterReader({ work, chapterId, list: chaptersList, current, body, uid, initialProgress }: { work: PublishedSeries; chapterId: string; list: PublishedChapter[]; current: number; body: { content: string; images: string[] }; uid?: string; initialProgress?: ReadingProgressEntry }) {
-  const { width } = useWindowDimensions(), { preferences, haptic } = useExperience();
-  const p = readerPalettes[preferences.readerTheme], prose = work.format === 'prose';
+  const { width } = useWindowDimensions(), { haptic } = useExperience();
+  const { palette: p, theme } = useReaderPalette(), prose = work.format === 'prose';
   const [rows] = useState(() => prose ? body.content.split(/\n\s*\n/).map(text => text.trim()).filter(Boolean) : body.images);
   const [initial] = useState(() => restoreParagraph(initialProgress, current, rows.length));
   const [position, setPosition] = useState(initial), [immersive, setImmersive] = useState(false), [sheet, setSheet] = useState<'appearance' | 'chapters' | null>(null), [saveError, setSaveError] = useState(''), [bookmark, setBookmark] = useState<number | null>(null), [bookmarkBusy, setBookmarkBusy] = useState(true);
@@ -71,7 +74,7 @@ function ChapterReader({ work, chapterId, list: chaptersList, current, body, uid
     finally { setBookmarkBusy(false); }
   }
   function go(id: string) { void persist(); setSheet(null); router.replace({ pathname: '/read/[workId]/[chapterId]', params: { workId: work.id, chapterId: id } }); }
-  return <SafeAreaView edges={['top', 'left', 'right', 'bottom']} style={{ flex: 1, backgroundColor: p.background }}><Stack.Screen options={{ headerShown: false }} /><StatusBar style={preferences.readerTheme === 'night' ? 'light' : 'dark'} />
+  return <SafeAreaView edges={['top', 'left', 'right', 'bottom']} style={{ flex: 1, backgroundColor: p.background }}><Stack.Screen options={{ headerShown: false }} /><StatusBar style={['night', 'midnight', 'sakura', 'matrix'].includes(theme) ? 'light' : 'dark'} />
     {!immersive && <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14, paddingVertical: 6, borderBottomWidth: 1, borderColor: p.border }}><MotionPressable accessibilityLabel="Back to book" onPress={() => { void persist(); router.back(); }} style={{ padding: 12 }}><Ionicons name="arrow-back" color={p.text} size={22} /></MotionPressable><View style={{ flex: 1, paddingHorizontal: 10 }}><Text style={{ color: p.muted, fontFamily: f.body, fontSize: 10 }} numberOfLines={1}>{work.title}</Text><Text style={{ color: p.text, fontFamily: f.title, fontSize: 13 }} numberOfLines={1}>{chapter.title}</Text></View><MotionPressable accessibilityLabel="Reading appearance" onPress={() => setSheet('appearance')} style={{ padding: 12 }}><Text style={{ color: p.accent, fontFamily: f.semibold, fontSize: 19 }}>Aa</Text></MotionPressable><MotionPressable accessibilityLabel="Enter focus reading" onPress={() => setImmersive(true)} style={{ padding: 12 }}><Ionicons name="scan-outline" color={p.accent} size={20} /></MotionPressable></View>}
     <View accessible accessibilityRole="progressbar" accessibilityLabel="Chapter position" accessibilityValue={{ min: 0, max: rows.length, now: position + (rows.length ? 1 : 0) }} style={{ height: 2, backgroundColor: p.border }}><View style={{ width: `${rows.length ? (position + 1) / rows.length * 100 : 0}%`, height: 2, backgroundColor: p.accent }} /></View>
     {saveError && <Pressable accessibilityRole="button" onPress={() => { lastSaved.current = ''; void persist(); }} style={{ padding: 10, backgroundColor: p.surface }}><Text accessibilityRole="alert" style={{ color: p.text, fontFamily: f.body, fontSize: 11 }}>{saveError} Tap to retry.</Text></Pressable>}
