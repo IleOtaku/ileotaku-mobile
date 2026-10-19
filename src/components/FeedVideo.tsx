@@ -16,12 +16,12 @@ export function FeedVideo({ url, active, muted, onDoubleTap, onSeeking }: { url:
   const dragging = useRef(false), currentActive = useRef(active);
   useEffect(() => { currentActive.current = active; }, [active]);
   const paused = intent ?? !preferences.autoplay;
-  const player = useVideoPlayer(url, instance => { instance.loop = true; instance.muted = true; instance.timeUpdateEventInterval = 0.2; });
+  const player = useVideoPlayer(url, instance => { instance.loop = true; instance.muted = muted || !active; instance.timeUpdateEventInterval = 0.2; });
   useEffect(() => { const listener = DeviceEventEmitter.addListener('ileotaku:media-interruption', () => { player.pause(); setIntent(true); }); return () => listener.remove(); }, [player]);
   const singleTap = useTapGesture({ runOnJS: true, maxDistance: 12, onActivate: () => setIntent(!paused) });
   const doubleTap = useTapGesture({ runOnJS: true, numberOfTaps: 2, maxDelay: 250, maxDistance: 12, onActivate: () => onDoubleTap?.() });
   const taps = useExclusiveGestures(doubleTap, singleTap);
-  useEffect(() => { player.muted = muted; }, [player, muted]);
+  useEffect(() => { player.muted = muted || !active; }, [player, muted, active]);
   useEffect(() => { player.playbackRate = boosting ? 2 : speed; }, [player, speed, boosting]);
   useEffect(() => { if (active && !paused && !seeking) player.play(); else player.pause(); return () => player.pause(); }, [player, active, paused, seeking]);
   useEffect(() => { if (!active) { dragging.current = false; onSeeking?.(false); void Promise.resolve().then(() => { setSeeking(false); setBoosting(false); }); } }, [active, onSeeking]);

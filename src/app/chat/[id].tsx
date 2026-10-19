@@ -7,6 +7,7 @@ import { StickerPicker } from '@/components/messages/StickerPicker';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Alert,
+  DeviceEventEmitter,
   AppState,
   FlatList,
   KeyboardAvoidingView,
@@ -371,6 +372,7 @@ function ConversationScreen() {
           draftId.current,
         );
       }
+      DeviceEventEmitter.emit('ileotaku:sound', 'outgoing');
       setText('');
       setReply(null);
       setEditing(null);

@@ -6,7 +6,7 @@ const projectId = process.env.EAS_PROJECT_ID || easProject.projectId;
 const config: ExpoConfig = {
   name: "ÍléOtaku",
   slug: "ileotaku-mobile",
-  version: "0.7.1",
+  version: "0.8.0",
   scheme: "ileotaku",
   orientation: "portrait",
   userInterfaceStyle: "dark",
@@ -45,7 +45,7 @@ const config: ExpoConfig = {
         },
       },
     ],
-    ["expo-notifications", { defaultChannel: "messages" }],
+    ["expo-notifications", { defaultChannel: "messages-v2", sounds: ["./assets/sounds/notification.mp3", "./assets/sounds/ringtone.mp3", "./assets/sounds/message.mp3", "./assets/sounds/message-out.mp3", "./assets/sounds/call-ended.mp3", "./assets/sounds/story.mp3"] }],
     "@livekit/react-native-expo-plugin",
     [
       "@config-plugins/react-native-webrtc",

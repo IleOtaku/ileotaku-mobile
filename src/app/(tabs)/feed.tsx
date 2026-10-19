@@ -1,3 +1,4 @@
+import { useFeedSound } from '@/hooks/useFeedSound';
 import { useSocial } from '@/providers/Social';
 import { useEffect, useState } from 'react';
 import { DeviceEventEmitter, Text, View } from 'react-native';
@@ -16,7 +17,8 @@ import { colors as c, fonts as f } from '@/lib/theme';
 export default function Feed() {
   const { user, profile } = useSession(), blocks = useOwnBlocks(user?.uid), insets = useSafeAreaInsets();
   const social = useSocial();
-  const [muted, setMuted] = useState(true), [mode, setMode] = useState<'forYou' | 'following'>('forYou');
+  const { muted, toggle } = useFeedSound();
+  const [mode, setMode] = useState<'forYou' | 'following'>('forYou');
   const [published, setPublished] = useState(0);
   useEffect(() => { const event = DeviceEventEmitter.addListener(CLIP_PUBLISHED, (uid: string) => { if (uid === user?.uid) { setPublished(value => value + 1); setMode('forYou'); } }); return () => event.remove(); }, [user?.uid]);
   const page = usePaged(cursor => feedPage(profile, cursor, mode), `${user?.uid ?? 'guest'}:${profile?.isAdult}:${published}:${profile?.following?.join(',') ?? ''}:${mode}:${[...blocks.ids].sort().join(',')}`);
@@ -30,7 +32,7 @@ export default function Feed() {
       <View style={{ flexDirection: 'row' }}>
         <MotionPressable accessibilityLabel="Create a moment" onPress={() => router.push('/compose')} style={actionStyle}><Ionicons name="add-circle-outline" color={c.gold} size={25} /></MotionPressable>
         <MotionPressable accessibilityLabel="Search feed" onPress={() => router.push('/feed-search')} style={actionStyle}><Ionicons name="search-outline" color={c.text} size={22} /></MotionPressable><MotionPressable accessibilityLabel={`Messages, ${social.unread} unread`} onPress={() => router.push('/messages')} style={actionStyle}><Ionicons name="chatbubbles-outline" color={c.gold} size={22} />{social.unread > 0 && <View style={{ width: 7, height: 7, backgroundColor: c.goldLight, borderRadius: 4, position: 'absolute', top: 7, right: 7 }} />}</MotionPressable>
-        <MotionPressable accessibilityLabel={muted ? 'Turn sound on' : 'Mute sound'} onPress={() => setMuted(!muted)} style={actionStyle}><Ionicons name={muted ? 'volume-mute-outline' : 'volume-high-outline'} size={22} color={c.text} /></MotionPressable>
+        <MotionPressable accessibilityLabel={muted ? 'Turn sound on' : 'Mute sound'} onPress={toggle} style={actionStyle}><Ionicons name={muted ? 'volume-mute-outline' : 'volume-high-outline'} size={22} color={c.text} /></MotionPressable>
       </View>
     </View>
 

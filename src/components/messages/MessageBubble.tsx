@@ -1,3 +1,5 @@
+import { useExperience } from '@/providers/Experience';
+import { hasPlatinum } from '@/lib/accountPreferences';
 import { memo } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Image } from 'expo-image';
@@ -40,6 +42,7 @@ export const MessageBubble = memo(function MessageBubble({
   onMedia: (message: DMMessage) => void;
   onReaction: (message: DMMessage, emoji: string) => void;
 }) {
+  const { preferences } = useExperience();
   const own = message.senderId === uid,
     deleted = message.isDeleted,
     emojis = !deleted && !message.mediaType ? emojiOnly(message.text) : [],
@@ -71,7 +74,7 @@ export const MessageBubble = memo(function MessageBubble({
       conversation.participantNames?.[message.senderId] ||
       'Reader';
   const bubble = safeChatColor(
-    conversation.participantColors?.[message.senderId],
+    conversation.participantColors?.[message.senderId] || (hasPlatinum(sender) && sender?.dmPreferences?.universalBubble !== false ? sender?.dmPreferences?.bubbleColor : undefined),
     own ? '#40331d' : '#201b17',
   );
   return (
@@ -85,7 +88,7 @@ export const MessageBubble = memo(function MessageBubble({
             flexDirection: 'row',
             alignItems: 'flex-end',
             gap: 8,
-            marginVertical: 5,
+            marginVertical: preferences.compactChats ? 2 : 5,
           },
           movement,
         ]}
@@ -335,7 +338,7 @@ export const MessageBubble = memo(function MessageBubble({
                 ) : message.text ? (
                   <Text
                     selectable
-                    style={[s.body, { marginTop: message.mediaType ? 9 : 0 }]}
+                    style={[s.body, { fontSize: preferences.chatTextSize, lineHeight: preferences.chatTextSize * 1.5, marginTop: message.mediaType ? 9 : 0 }]}
                   >
                     {message.text}
                   </Text>

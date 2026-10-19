@@ -1,3 +1,5 @@
+import { ReadingReminder } from '@/providers/Reminders';
+import { SoundsProvider } from '@/providers/Sounds';
 import { PushProvider } from '@/providers/Push';
 import { CallingProvider } from '@/providers/Calling';
 import { SocialProvider } from '@/providers/Social';
@@ -28,7 +30,7 @@ function Navigation() {
 }
 export default function RootLayout() {
   const [loaded, error] = useFonts({ Syne_500Medium, Syne_700Bold, NotoSans_400Regular, NotoSans_600SemiBold });
-  return <GestureHandlerRootView style={{ flex: 1, backgroundColor: c.bg }}><ExperienceProvider><StatusBar style="light" />{!loaded && !error ? <Busy /> : !firebaseReady ? <Notice title="Your next world is almost here." detail="IleOtaku’s native app is being prepared. Please check back soon." /> : <SessionProvider><SocialProvider><PushProvider><CallingProvider><Navigation /></CallingProvider></PushProvider></SocialProvider></SessionProvider>}</ExperienceProvider></GestureHandlerRootView>;
+  return <GestureHandlerRootView style={{ flex: 1, backgroundColor: c.bg }}><ExperienceProvider><StatusBar style="light" />{!loaded && !error ? <Busy /> : !firebaseReady ? <Notice title="Your next world is almost here." detail="IleOtaku’s native app is being prepared. Please check back soon." /> : <SessionProvider><SocialProvider><SoundsProvider><PushProvider><CallingProvider><ReadingReminder /><Navigation /></CallingProvider></PushProvider></SoundsProvider></SocialProvider></SessionProvider>}</ExperienceProvider></GestureHandlerRootView>;
 }
 
 export function ErrorBoundary({ retry }: ErrorBoundaryProps) {

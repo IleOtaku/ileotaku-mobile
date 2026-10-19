@@ -11,7 +11,7 @@ function deferred() { let resolve, reject; const promise = new Promise((yes, no)
 
 test('Corrupt or out-of-range device preferences cannot break the reader', () => {
   const normal = experience.normalizePreferences({ motion: 'lots', haptics: 'true', autoplay: false, fontSize: 100, lineHeight: NaN, readerTheme: 'unknown' });
-  assert.deepEqual(plain(normal), { motion: 'system', haptics: true, autoplay: false, fontSize: 28, lineHeight: 1.85, readerTheme: 'night' });
+  assert.deepEqual(plain(normal), { ...plain(experience.defaultPreferences), autoplay: false, fontSize: 28 });
   assert.equal(experience.normalizePreferences({ fontSize: -3, lineHeight: 9 }).fontSize, 14);
   assert.equal(experience.normalizePreferences({ lineHeight: 9 }).lineHeight, 2.2);
   assert.equal(experience.normalizePreferences(null).readerTheme, 'night');
