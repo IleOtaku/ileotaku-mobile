@@ -174,15 +174,20 @@ function ScopedPush({ children }: PropsWithChildren) {
     const captured = user;
     Notifications.setNotificationHandler({
       handleNotification: async (notification) => {
+        const data = notification.request.content.data;
+        const allowed = mounted.current && (!data?.targetUid || data.targetUid === captured.uid);
+        const local = data?.kind === 'notification-test' || data?.kind === 'reading-reminder';
         const destination = appDestination(
             String(notification.request.content.data?.url || "/notifications"),
           ),
           inside = !!destination && currentPath.current === destination;
         return {
-          shouldShowBanner: !inside,
-          shouldShowList: true,
-          shouldPlaySound: false,
-          shouldSetBadge: true,
+          shouldShowBanner: allowed && (local || !inside),
+          shouldShowList: allowed,
+          // Firestore plays foreground remote-event sounds. Local notifications have
+          // no Firestore event, so the OS must play their configured channel sound.
+          shouldPlaySound: allowed && local,
+          shouldSetBadge: allowed,
         };
       },
     });

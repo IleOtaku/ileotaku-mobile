@@ -42,7 +42,7 @@ export function PushSettings() {
         void (async () => {
           if (!(await Notifications.requestPermissionsAsync()).granted) throw Error('Allow notifications in phone settings first.');
           if (Platform.OS === 'android') await Notifications.setNotificationChannelAsync('messages-v2', { name: 'Messages and activity', importance: AndroidImportance.HIGH, sound: 'notification.mp3' });
-          await Notifications.scheduleNotificationAsync({ content: { title: 'You’re at home with IleOtaku', body: 'This phone’s notification permission and sound are working.', sound: 'notification.mp3', data: { url: '/notifications', targetUid: user.uid } }, trigger: { type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL, seconds: 1, channelId: 'messages-v2' } });
+          await Notifications.scheduleNotificationAsync({ content: { title: 'You’re at home with IleOtaku', body: 'This is your IleOtaku notification sound.', sound: 'notification.mp3', data: { kind: 'notification-test', url: '/notifications', targetUid: user.uid } }, trigger: { type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL, seconds: 1, channelId: 'messages-v2' } });
           setTestResult('A local test was scheduled. This checks phone permission and sound; background messages also need device registration.');
         })().catch(error => setTestResult(error instanceof Error ? error.message : 'The local test could not be scheduled.'));
       }} />

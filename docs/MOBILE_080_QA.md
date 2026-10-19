@@ -12,7 +12,7 @@
 ## Checks completed on 2026-10-19
 
 - TypeScript and ESLint pass.
-- All 97 mobile behavioral tests pass, with zero skips. The R8 test uses the real WebRTC AAR and R8 optimizer, reproduces the original missing bridge, and checks the narrow rule and startup.
+- All 98 mobile behavioral tests pass, with zero skips. The R8 test uses the real WebRTC AAR and R8 optimizer, reproduces the original missing bridge, and checks the narrow rule and startup. Foreground local notification tests/reminders play their OS sound, while remote events avoid duplicate sounds and stale-account alerts are suppressed.
 - Clean Android prebuild and generated microphone/camera permission validation pass. Android resource names use underscores, as required for notification sound resources.
 - Android and iOS Hermes exports pass; the final signed Android build is a separate release gate.
 - Four backend checkout tests, targeted TypeScript and ESLint pass. Backend PR #35 is deployed successfully; the live public catalog was checked after deployment.
