@@ -1,12 +1,14 @@
 # Install ÍléOtaku on Android
 
-The `preview` build produces a signed APK that runs by itself on your phone. The existing Expo project's public ID is saved in `config/eas.public.json`. The first signed preview build has been produced. Updates must use the same Expo project and its saved Android signing identity.
+The `release` and `preview` profiles produce signed APKs that run by themselves on your phone. App-store distribution is on hold. The public download page is `https://www.ileotaku.com/download-app`. After the one-time EAS BUILD webhook connection in the web repository's `docs/ANDROID_DOWNLOADS.md`, every successful direct Android build updates the website automatically. Failed, development and store builds leave the previous APK intact.
+
+The existing Expo project's public ID is saved in `config/eas.public.json`. Updates must use the same Expo project and its saved Android signing identity. The `release` profile inherits the preview environment, including its existing Firebase file; no Firebase setup needs repeating.
 
 ## First build
 
-If you already installed a signed build and the repository is connected to Expo, you can build **0.7.0 entirely on your phone**: open the Expo project's **Builds** page → **Build from GitHub** → select **main**, **Android**, **preview**. Leave the base directory empty. Download the resulting **.apk** and open it from your phone's Files app. An **.aab** is a Play Store bundle and cannot open Android's package installer.
+If you already installed a signed build and the repository is connected to Expo, build the current source from the Expo project's **Builds** page → **Build from GitHub** → select the intended branch, **Android**, **release** (or **preview**). Leave the base directory empty. Download the resulting **.apk** and open it from your phone's Files app.
 
-Version 0.7.0 adds native calling and notification modules, so install a new APK before testing them. Keep the existing Expo project and signing credentials so Android can update the installed app. See [communications configuration and device checks](COMMUNICATIONS_SPRINT.md).
+Version 0.10.0 adds the animated eye launch, corrected selected filters, collections, reading history and feedback/reporting. It includes native-module changes, so install a new APK before testing. See [device checks](MOBILE_0100_QA.md).
 
 Use a computer with **Node 24 LTS, at least 24.12.0**, and access to this private GitHub repository. Firebase requires Node 24.12.0+, even though Expo's own minimum is lower. `.nvmrc`, GitHub Actions and all EAS build profiles pin Node 24.20.0. No Android Studio is needed.
 
@@ -19,7 +21,7 @@ git clone https://github.com/IleOtaku/ileotaku-mobile.git
 cd ileotaku-mobile
 npm ci
 npx eas-cli@latest login
-npm run build:preview
+npm run build:release
 ```
 
 Sign into the Expo account with access to the existing IleOtaku project. No new `eas init` is needed. The Firebase database stays the same. An existing `EAS_PROJECT_ID` environment override takes priority over the saved ID.
@@ -46,12 +48,12 @@ This retry leaves the existing npm cache, project lockfile and app source in pla
 
 ## Install the finished APK
 
-1. Open the completed EAS build link on your Android phone.
-2. Tap **Install**, download the APK and open it.
+1. Open **https://www.ileotaku.com/download-app** on your Android phone after the release is published.
+2. Tap **Download Android app**, download the APK and open it.
 3. If Android asks, allow your browser to install this app, then tap **Install**.
 4. Open **ÍléOtaku** and sign in with your existing website account.
 
-The preview APK does not need Expo Go, a development server or a computer after installation. The `production` profile creates an AAB for Google Play; use `preview` for a direct phone install.
+The APK does not need Expo Go, a development server or a computer after installation. Later updates use this same page: install the new APK over the existing app without uninstalling it. Website publication updates the download file; Android still asks the owner to install the update. Store profiles remain dormant.
 
 ## Future builds from GitHub
 
@@ -59,7 +61,7 @@ After the first interactive build has established the project and credentials:
 
 ### Expo GitHub App
 
-If the repository is linked in Expo, open the project's **Builds** page → **Build from GitHub**. Select the intended branch, **Android**, and **preview** for an installable APK. The app lives at the repository root, so leave the base directory empty. The EAS profiles specify build images as required by the [Expo GitHub App setup](https://docs.expo.dev/build/building-from-github/).
+If the repository is linked in Expo, open the project's **Builds** page → **Build from GitHub**. Select the intended branch, **Android**, and **release** for an installable APK. The existing **preview** profile works too. Leave the base directory empty. The EAS BUILD webhook publishes the completed APK to the website regardless of where the build was started.
 
 Expo's setup guide requires a successful first build from the CLI before GitHub builds. Connecting the repository alone does not establish the Android signing credentials; complete **First build** above first.
 
@@ -67,7 +69,7 @@ Expo's setup guide requires a successful first build from the CLI before GitHub 
 
 1. Commit `config/eas.public.json`, or add the repository/environment variable `EAS_PROJECT_ID`.
 2. In GitHub → Settings → Secrets and variables → Actions, add `EXPO_TOKEN` as a secret for the Expo account with project access. Create the token in your Expo account settings; keep it in the secret store.
-3. Open Actions → **Android signed build** → Run workflow → choose `preview` and the intended branch.
+3. Open Actions → **Android signed build** → Run workflow → choose `release` and the intended branch.
 4. Open the successful run’s **Summary** and use **Download the signed APK**.
 
 The workflow checks the app, validates the shared backend, waits for EAS and displays the real artifact link. It does not submit to an app store. Missing setup fails before queuing a build.

@@ -4,16 +4,16 @@ on:
     inputs:
       profile:
         type: choice
-        description: APK for testing or AAB for Play
-        default: preview
-        options: [preview, production]
+        description: Signed APK (automatically published on ileotaku.com)
+        default: release
+        options: [release, preview]
 permissions:
   contents: read
 jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 60
-    environment: ${{ inputs.profile }}
+    environment: preview
     env:
       EAS_PROJECT_ID: ${{ vars.EAS_PROJECT_ID }}
       EXPO_NO_TELEMETRY: '1'

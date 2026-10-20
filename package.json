@@ -81,6 +81,7 @@
     "validate:release": "node scripts/validate-release.mjs",
     "configure:expo": "node scripts/configure-expo.mjs",
     "build:preview": "npm run validate:release && npx eas-cli@latest build --platform android --profile preview",
+    "build:release": "npm run validate:release && npx eas-cli@latest build --platform android --profile release",
     "build:store:android": "npm run validate:release && npx eas-cli@latest build --platform android --profile production",
     "build:store:ios": "npm run validate:release && npx eas-cli@latest build --platform ios --profile production",
     "submit:android": "npx eas-cli@latest submit --platform android --profile production",

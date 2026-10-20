@@ -29,6 +29,10 @@
         "image": "latest"
       }
     },
+    "release": {
+      "extends": "preview",
+      "env": { "ILEOTAKU_DISTRIBUTION": "direct" }
+    },
     "production": {
       "node": "24.20.0",
       "autoIncrement": true,

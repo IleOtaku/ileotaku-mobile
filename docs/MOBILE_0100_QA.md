@@ -1,4 +1,6 @@
-# Mobile 0.10.0 — eye launch, reading parity and store preparation
+# Mobile 0.10.0 — eye launch, reading parity and direct Android downloads
+
+The owner paused stores on October 20. Use the new `release` APK profile, which inherits preview's existing Firebase environment and keystore. The default Android workflow now offers only direct APK profiles. Stores are dormant. The companion web download page and authenticated EAS BUILD callback replace PWA installation; once connected, completed direct builds publish automatically. See `docs/INSTALL_ANDROID.md` and web `docs/ANDROID_DOWNLOADS.md`.
 
 Source branch: `codex/eye-parity-store-20261020`, PR https://github.com/IleOtaku/ileotaku-mobile/pull/12. Mobile 0.9.0 is merged; the owner reported it working apart from active All-filter visibility. This pass needs a new native build because it adds splash-screen and Apple-authentication modules.
 
@@ -13,7 +15,7 @@ Source branch: `codex/eye-parity-store-20261020`, PR https://github.com/IleOtaku
 
 ## Signed-build and phone acceptance
 
-No new signed APK, AAB or iOS archive is claimed. EAS is not authenticated from this session. Build this source branch from the existing Expo project, Android, profile `preview`, empty base directory, to test the normal APK. Use `store-preview` to exercise production checkout restrictions in an installable APK.
+No new signed APK, AAB or iOS archive is claimed. EAS is not authenticated from this session. Build this source branch from the existing Expo project, Android, profile `release` (or `preview`), empty base directory. Keep the established Android keystore so this can update the owner's existing app.
 
 Check all All/genre filter labels, fresh launch and Settings replay, system reduced motion, backgrounding during launch, cold start with slow network, full-size accessibility text, public/private collections across two accounts, history/time tracking, reports and feedback, and request/cancel deletion. Repeat voice-note, calls, push and gallery acceptance because this is a new native binary. Test Apple sign-in/linking/revocation on a real iPhone only after the actual provider configuration exists.
 
