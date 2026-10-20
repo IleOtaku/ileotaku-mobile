@@ -16,12 +16,14 @@ import { GoogleButton } from '@/components/GoogleButton';
 import { BrandMark } from '@/components/BrandMark';
 import { useSession } from '@/providers/Session';
 import { readableError } from '@/lib/policy';
-import { Avatar } from '@/components/Avatar';
+import { ProfileAvatar } from '@/components/ProfileAvatar';
 import { Busy, Button, Field, Label, Notice, type } from '@/components/ui';
 import { TOUR_EVENT } from '@/components/Onboarding';
-import { colors as c, fonts as f } from '@/lib/theme';
+import { useColors, fonts as f } from '@/lib/theme';
 import { api } from '@/lib/api';
 export default function Profile() {
+  const c = useColors();
+
   const { user, profile, loading, error, retry } = useSession();
   const [editing, setEditing] = useState(false), [saving, setSaving] = useState(false);
   async function activate() {
@@ -32,7 +34,7 @@ export default function Profile() {
   if (loading) return <Busy />;
   if (error) return <Notice title="Your profile couldn’t load." detail={error} action="Try again" onAction={retry} />;
   if (!user || !profile) return <Notice title="Every story starts somewhere." detail="Sign in with your existing IleOtaku account, or join the community." action="Step inside" onAction={() => router.push('/auth')} />;
-  return <SafeAreaView edges={['top', 'left', 'right']} style={{ flex: 1, backgroundColor: c.bg }}><ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 24, gap: 24, paddingBottom: 130 }}><View style={{ flexDirection: 'row', alignItems: 'center', gap: 18 }}><Avatar name={profile.displayName} uri={profile.photoURL} size={76} radius={26} /><View style={{ flex: 1, gap: 6 }}><Label>YOUR CORNER OF ILEOTAKU</Label><View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><Text style={[type.heading, { fontSize: 25, flexShrink: 1 }]}>{profile.displayName}</Text><VerificationBadge user={profile} size={21} /></View><Text style={type.small}>{profile.handle ? `@${profile.handle}` : 'Choose your username below'}</Text></View></View>
+  return <SafeAreaView edges={['top', 'left', 'right']} style={{ flex: 1, backgroundColor: c.bg }}><ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 24, gap: 24, paddingBottom: 130 }}><View style={{ flexDirection: 'row', alignItems: 'center', gap: 18 }}><ProfileAvatar uid={user?.uid} name={profile.displayName} uri={profile.photoURL} size={76} radius={26} /><View style={{ flex: 1, gap: 6 }}><Label>YOUR CORNER OF ILEOTAKU</Label><View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><Text style={[type.heading, { fontSize: 25, flexShrink: 1 }]}>{profile.displayName}</Text><VerificationBadge user={profile} size={21} /></View><Text style={type.small}>{profile.handle ? `@${profile.handle}` : 'Choose your username below'}</Text></View></View>
     <View style={{ flexDirection: 'row', backgroundColor: c.surface, padding: 22, borderRadius: 20, borderWidth: 1, borderColor: c.border, gap: 30 }}><View><Text style={type.heading}>{profile.readingList?.length ?? 0}</Text><Text style={type.small}>Worlds saved</Text></View><View><Text style={type.heading}>{profile.following?.length ?? 0}</Text><Text style={type.small}>Following</Text></View><View><Text style={type.heading}>{profile.followers?.length ?? 0}</Text><Text style={type.small}>Followers</Text></View></View>
     {editing || !profile.handle ? <ProfileEditor onDone={() => setEditing(false)} /> : <><Text style={type.body}>{profile.bio || 'A little about you goes here. Your next chapter is yours to write.'}</Text><Button secondary title="Edit your profile" onPress={() => setEditing(true)} /></>}
     <View style={{ gap: 10, backgroundColor: c.surface, padding: 20, borderRadius: 22 }}><Label>{hasPlatinum(profile) ? 'YOUR PLATINUM WORLD' : 'MAKE ROOM FOR MORE'}</Label>{hasPlatinum(profile) && profile.platinumTagline ? <Text style={type.body}>{profile.platinumTagline}</Text> : null}<Text style={type.small}>{(profile.coins || 0).toLocaleString()} coins · One account on phone and web</Text><Button secondary title={hasPlatinum(profile) ? 'Manage membership & coins' : 'Explore Platinum & pricing'} onPress={() => router.push('/pricing')} /></View>

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo , useState } from 'react';
 import { Alert, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import { openBrowserAsync } from 'expo-web-browser';
@@ -8,7 +8,7 @@ import {
   type AnimationReport,
 } from '@/lib/animation';
 import { readableError, safeMediaUrl } from '@/lib/policy';
-import { colors as c } from '@/lib/theme';
+import { type Colors, useColors } from '@/lib/theme';
 import type {
   AnimationEpisode,
   AnimationSeries,
@@ -35,6 +35,9 @@ export function AnimationModeration({
   data: AnimationModerationData | null;
   reload: () => Promise<unknown>;
 }) {
+  const c = useColors();
+  const card = useMemo(() => createCard(c), [c]);
+
   const [section, setSection] = useState<'Pending' | 'Published' | 'Reports'>(
       'Pending',
     ),
@@ -299,11 +302,11 @@ export function AnimationModeration({
     </View>
   );
 }
-const card = {
+const createCard = (c: Colors) => ({
   backgroundColor: c.surface,
   padding: 20,
   borderRadius: 22,
   gap: 12,
   borderWidth: 1,
   borderColor: c.border,
-};
+});

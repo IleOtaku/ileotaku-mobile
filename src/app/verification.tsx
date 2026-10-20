@@ -8,9 +8,11 @@ import { useLoad } from '@/hooks/useLoad';
 import { api } from '@/lib/api';
 import { readableError } from '@/lib/policy';
 import { Button, Field, Label, Notice, type } from '@/components/ui';
-import { colors as c } from '@/lib/theme';
+import { useColors } from '@/lib/theme';
 interface Eligibility { eligible: boolean; checks: { id: string; label: string; detail?: string; met: boolean }[]; retryAt?: string }
 export default function Verification() {
+  const c = useColors();
+
   const { user, profile } = useSession();
   const [reason, setReason] = useState(''), [links, setLinks] = useState(''), [busy, setBusy] = useState(false);
   const load = useLoad(() => api<Eligibility>('/api/verification/application'), user?.uid ?? 'guest');

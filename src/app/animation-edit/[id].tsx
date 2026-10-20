@@ -6,7 +6,7 @@ import { useLoad } from '@/hooks/useLoad';
 import { creatorCanPublish } from '@/lib/creatorStudio';
 import { animationEpisodes, myAnimations } from '@/lib/animation';
 import { safeMediaUrl } from '@/lib/policy';
-import { colors as c } from '@/lib/theme';
+import { useColors } from '@/lib/theme';
 import { EpisodeUpload } from '@/components/animation/AnimationForms';
 import { AnimationStatusPill } from '@/components/animation/AnimationCard';
 import { AnimationPlayer } from '@/components/animation/AnimationPlayer';
@@ -15,6 +15,8 @@ import { Reveal } from '@/components/Motion';
 import { Busy, Button, Label, Notice, type } from '@/components/ui';
 
 export default function AnimationEdit() {
+  const c = useColors();
+
   const { id } = useLocalSearchParams<{ id: string }>(),
     { user, profile } = useSession(),
     allowed = creatorCanPublish(profile);

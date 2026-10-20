@@ -16,7 +16,7 @@ import { uploadMessageAttachment } from '@/lib/messageMedia';
 import { publishMoment, type MomentDraft } from '@/lib/feedActions';
 import { CLIP_PUBLISHED } from '@/lib/studioEvents';
 import { readableError } from '@/lib/policy';
-import { colors as c } from '@/lib/theme';
+import { useColors } from '@/lib/theme';
 import { BrandMark } from '@/components/BrandMark';
 import { MotionPressable } from '@/components/Motion';
 import { Busy, Button, Field, Label, Notice, type } from '@/components/ui';
@@ -31,6 +31,8 @@ export default function Compose() {
   return <ComposeScreen key={user?.uid ?? 'guest'} />;
 }
 function ComposeScreen() {
+  const c = useColors();
+
   const { user, profile } = useSession(),
     [draft, setDraft] = useState<MomentDraft>({
       id: randomUUID(),

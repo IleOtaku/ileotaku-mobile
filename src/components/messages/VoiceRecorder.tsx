@@ -29,7 +29,7 @@ import { File, Paths } from "expo-file-system";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { claimAudio } from "@/lib/audioActivity";
 import { VoiceCapture, emptyVoice } from "@/lib/voiceCapture";
-import { colors as c, fonts as f } from "@/lib/theme";
+import { useColors, fonts as f } from "@/lib/theme";
 import { clock } from "@/lib/messagePresentation";
 import type { MessageAttachment } from "@/lib/messageMedia";
 import { useExperience } from "@/providers/Experience";
@@ -49,6 +49,8 @@ export function VoiceRecorder({
   hidden?: boolean;
   ref?: Ref<VoiceRecorderHandle>;
 }) {
+  const c = useColors();
+
   const recorder = useAudioRecorder({
     ...RecordingPresets.HIGH_QUALITY,
     numberOfChannels: 1,

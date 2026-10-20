@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useMemo , useCallback, useState } from 'react';
 import { Alert, ScrollView, Text, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router, useFocusEffect } from 'expo-router';
@@ -7,7 +7,7 @@ import { useSession } from '@/providers/Session';
 import { hasPlatinum } from '@/lib/accountPreferences';
 import { leavePendingCheckout, membershipCatalog, pendingPayment, purchaseByCard, purchaseByCoins, verifyPendingPayment, type Purchase } from '@/lib/membership';
 import { readableError } from '@/lib/policy';
-import { colors as c } from '@/lib/theme';
+import { type Colors, useColors } from '@/lib/theme';
 import { Button, Busy, Label, Notice, type } from '@/components/ui';
 import { Reveal } from '@/components/Motion';
 const money = (value: number) => `₦${value.toLocaleString()}`;
@@ -16,6 +16,9 @@ export default function Pricing() {
   return <MembershipScreen key={user?.uid || 'guest'} />;
 }
 function MembershipScreen() {
+  const c = useColors();
+  const card = useMemo(() => createCard(c), [c]);
+
   const { user, profile } = useSession(), { data, loading, error, reload } = useLoad(membershipCatalog, 'membership');
   const [busy, setBusy] = useState(false), [pending, setPending] = useState<string | null>(null), [message, setMessage] = useState('');
   const uid = user?.uid, platinum = hasPlatinum(profile);
@@ -42,4 +45,4 @@ function MembershipScreen() {
     <Text style={type.small}>Charges are in NGN. The server confirms the amount, recipient and payment status before granting anything.</Text>
   </ScrollView>;
 }
-const card = { padding: 22, gap: 14, borderRadius: 24, backgroundColor: c.surface, borderWidth: 1, borderColor: c.border };
+const createCard = (c: Colors) => ({ padding: 22, gap: 14, borderRadius: 24, backgroundColor: c.surface, borderWidth: 1, borderColor: c.border });

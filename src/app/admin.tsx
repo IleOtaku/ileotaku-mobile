@@ -41,7 +41,7 @@ import {
   updateBugReportStatus,
 } from '@/lib/admin';
 import { readableError, safeMediaUrl } from '@/lib/policy';
-import { colors as c } from '@/lib/theme';
+import { useColors } from '@/lib/theme';
 import type {
   AnnouncementTarget,
   CreatorWork,
@@ -70,6 +70,8 @@ type Tab =
   | 'Finance'
   | 'Broadcast';
 export default function Admin() {
+  const c = useColors();
+
   const { profile, user, loading } = useSession(),
     access = adminAccess(profile),
     tabs: Tab[] = [
@@ -788,6 +790,8 @@ export default function Admin() {
   );
 }
 function Card({ children }: PropsWithChildren) {
+  const c = useColors();
+
   return (
     <View
       style={{

@@ -9,7 +9,7 @@ import {
 import { router } from 'expo-router';
 import { animationCatalog } from '@/lib/animation';
 import { creatorCanPublish } from '@/lib/creatorStudio';
-import { colors as c } from '@/lib/theme';
+import { useColors } from '@/lib/theme';
 import { useLoad } from '@/hooks/useLoad';
 import { useSession } from '@/providers/Session';
 import { AnimationCard } from '@/components/animation/AnimationCard';
@@ -23,6 +23,8 @@ const filters = [
   'Official streams',
 ] as const;
 export default function Animations() {
+  const c = useColors();
+
   const { user, profile } = useSession(),
     { width } = useWindowDimensions();
   const [search, setSearch] = useState(''),

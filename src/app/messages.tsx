@@ -1,7 +1,7 @@
+import { useMemo , useState } from 'react';
 import { StoriesBar } from '@/components/stories/StoriesBar';
 import { BackAffordance } from '@/components/BackAffordance';
 import { useClock } from '@/hooks/useClock';
-import { useState } from 'react';
 import {
   Alert,
   FlatList,
@@ -26,15 +26,18 @@ import {
 } from '@/lib/messages';
 import { conversationTitle } from '@/lib/messagePresentation';
 import { readableError } from '@/lib/policy';
-import { colors as c, fonts as f } from '@/lib/theme';
+import { type Colors, useColors, fonts as f } from '@/lib/theme';
 import { BrandMark } from '@/components/BrandMark';
-import { Avatar } from '@/components/Avatar';
+import { ProfileAvatar } from '@/components/ProfileAvatar';
 import { NativeSheet } from '@/components/NativeSheet';
 import { NewConversation } from '@/components/messages/NewConversation';
 import { MotionPressable } from '@/components/Motion';
 import { Busy, Button, Notice, type } from '@/components/ui';
 import type { Conversation } from '@/shared/webTypes';
 export default function Messages() {
+  const c = useColors();
+  const s = useMemo(() => createS(c), [c]);
+
   const now = useClock();
   const { user, loading } = useSession(),
     social = useSocial(),
@@ -102,7 +105,7 @@ export default function Messages() {
             <Ionicons name="arrow-back" size={24} color={c.text} />
           </MotionPressable>
           <BrandMark size={31} />
-          <Text style={[type.label, { flex: 1 }]}>YOUR PEOPLE</Text>
+          <Text style={[{ ...type.label, color: c.gold }, { flex: 1 }]}>YOUR PEOPLE</Text>
           <MotionPressable accessibilityLabel="Your call history" onPress={() => router.push('/calls')} style={s.icon}><Ionicons name="call-outline" color={c.gold} size={24} /></MotionPressable>
           <MotionPressable
             accessibilityLabel="New message or circle"
@@ -230,7 +233,7 @@ export default function Messages() {
               style={s.row}
             >
               <View>
-                <Avatar
+                <ProfileAvatar uid={chat.type === 'group' ? undefined : other}
                   name={title}
                   uri={
                     chat.type === 'group'
@@ -368,7 +371,7 @@ function shortDate(value: string) {
     ? date.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
     : date.toLocaleDateString([], { month: 'short', day: 'numeric' });
 }
-const s = StyleSheet.create({
+const createS = (c: Colors) => StyleSheet.create({
   header: { flexDirection: 'row', gap: 12, alignItems: 'center' },
   icon: {
     width: 44,
@@ -385,7 +388,7 @@ const s = StyleSheet.create({
     paddingHorizontal: 14,
     gap: 10,
     borderWidth: 1,
-    borderColor: '#d4a84330',
+    borderColor: c.gold + '30',
   },
   row: {
     paddingVertical: 17,

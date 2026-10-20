@@ -13,8 +13,10 @@ import { useOwnBlocks } from '@/hooks/useOwnBlocks';
 import { usePaged } from '@/hooks/usePaged';
 import { FeedPager } from '@/components/FeedPager';
 import { MotionPressable } from '@/components/Motion';
-import { colors as c, fonts as f } from '@/lib/theme';
+import { useColors, fonts as f } from '@/lib/theme';
 export default function Feed() {
+  const c = useColors();
+
   const { user, profile } = useSession(), blocks = useOwnBlocks(user?.uid), insets = useSafeAreaInsets();
   const social = useSocial();
   const { muted, toggle } = useFeedSound();

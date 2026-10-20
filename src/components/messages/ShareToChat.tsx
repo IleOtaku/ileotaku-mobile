@@ -6,7 +6,7 @@ import { useSocial } from '@/providers/Social';
 import { sendDM, startConversation, type SendDMOptions } from '@/lib/messages';
 import { conversationTitle } from '@/lib/messagePresentation';
 import { readableError } from '@/lib/policy';
-import { colors as c } from '@/lib/theme';
+import { useColors } from '@/lib/theme';
 import type {
   CreatorPost,
   DMMessage,
@@ -28,6 +28,8 @@ export function ShareToChat({
   message?: DMMessage;
   close: () => void;
 }) {
+  const c = useColors();
+
   const { user } = useSession(),
     social = useSocial(),
     [busy, setBusy] = useState(''),

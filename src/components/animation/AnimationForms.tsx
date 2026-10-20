@@ -15,7 +15,7 @@ import {
   type AnimationUpload,
 } from '@/lib/animationMedia';
 import { readableError } from '@/lib/policy';
-import { colors as c } from '@/lib/theme';
+import { useColors } from '@/lib/theme';
 import type { AnimationSeries, RightsBasis } from '@/shared/animationTypes';
 import { NativeSheet } from '../NativeSheet';
 import { MotionPressable } from '../Motion';
@@ -37,6 +37,8 @@ function RightsConfirmation({
   change: (value: boolean) => void;
   disabled?: boolean;
 }) {
+  const c = useColors();
+
   return (
     <View
       style={{
@@ -67,6 +69,8 @@ export function NewAnimation({
   uid: string;
   close: () => void;
 }) {
+  const c = useColors();
+
   const [draft, setDraft] = useState<AnimationDraft>({
     title: '',
     synopsis: '',
@@ -223,6 +227,8 @@ export function EpisodeUpload({
   close: () => void;
   done: () => void;
 }) {
+  const c = useColors();
+
   const [title, setTitle] = useState(''),
     [number, setNumber] = useState(String(nextNumber)),
     [source, setSource] = useState<AnimationSource | null>(null),

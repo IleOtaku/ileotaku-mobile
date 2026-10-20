@@ -11,13 +11,15 @@ import {
   reportAnimation,
 } from '@/lib/animation';
 import { readableError, safeMediaUrl } from '@/lib/policy';
-import { colors as c } from '@/lib/theme';
+import { useColors } from '@/lib/theme';
 import { MotionPressable, Reveal } from '@/components/Motion';
 import { NativeSheet } from '@/components/NativeSheet';
 import { AnimationPlayer } from '@/components/animation/AnimationPlayer';
 import { Busy, Button, Field, Label, Notice, type } from '@/components/ui';
 
 export default function AnimationDetail() {
+  const c = useColors();
+
   const { id } = useLocalSearchParams<{ id: string }>(),
     { user } = useSession();
   const scope = `${user?.uid ?? 'guest'}:${id}`;
@@ -154,7 +156,7 @@ export default function AnimationDetail() {
               borderWidth: 1,
               borderColor: item.id === episode?.id ? c.gold : c.border,
               backgroundColor:
-                item.id === episode?.id ? '#d4a8430e' : c.surface,
+                item.id === episode?.id ? c.gold + '0e' : c.surface,
               flexDirection: 'row',
               gap: 13,
               alignItems: 'center',

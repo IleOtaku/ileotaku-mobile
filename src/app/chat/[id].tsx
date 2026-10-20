@@ -1,10 +1,10 @@
+import { useMemo , useCallback, useEffect, useRef, useState } from 'react';
 import { subscribePresence } from '@/lib/presence';
 import { useCalling } from '@/providers/Calling';
 import { useClock } from '@/hooks/useClock';
 import { Image } from 'expo-image';
 import { useLoad } from '@/hooks/useLoad';
 import { StickerPicker } from '@/components/messages/StickerPicker';
-import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Alert,
   DeviceEventEmitter,
@@ -31,6 +31,7 @@ import * as Clipboard from 'expo-clipboard';
 import { randomUUID } from 'expo-crypto';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { LinearGradient } from 'expo-linear-gradient';
+import { ChatWallpaper } from '@/components/messages/ChatWallpaper';
 import { useSession } from '@/providers/Session';
 import { useExperience } from '@/providers/Experience';
 import { useConversation } from '@/hooks/useConversation';
@@ -57,10 +58,10 @@ import {
   uploadMessageAttachment,
   type MessageAttachment,
 } from '@/lib/messageMedia';
-import { readableError, safeMediaUrl } from '@/lib/policy';
-import { colors as c, fonts as f } from '@/lib/theme';
+import { readableError } from '@/lib/policy';
+import { type Colors, useColors, fonts as f } from '@/lib/theme';
 import type { DMMessage, UserProfile } from '@/shared/webTypes';
-import { Avatar } from '@/components/Avatar';
+import { ProfileAvatar } from '@/components/ProfileAvatar';
 import { VerificationBadge } from '@/components/VerificationBadge';
 import { NativeSheet } from '@/components/NativeSheet';
 import { MotionPressable } from '@/components/Motion';
@@ -103,6 +104,9 @@ export default function Chat() {
   return <ConversationScreen key={`${user?.uid}:${id}`} />;
 }
 function ConversationScreen() {
+  const c = useColors();
+  const s = useMemo(() => createS(c), [c]);
+
   const params = useLocalSearchParams<{ id: string }>(),
     id = typeof params.id === 'string' ? params.id : '',
     { user, profile } = useSession(),
@@ -124,7 +128,7 @@ function ConversationScreen() {
     [attachMenu, setAttachMenu] = useState(false),
     [capturing, setCapturing] = useState(false),
     [attachment, setAttachment] = useState<MessageAttachment | null>(null),
-    [once, setOnce] = useState(false),
+    [viewChoice, setViewChoice] = useState<DMMessage['viewSettings']>(),
     [progress, setProgress] = useState(0),
     [busy, setBusy] = useState(false),
     [sendError, setSendError] = useState(''),
@@ -348,12 +352,12 @@ function ConversationScreen() {
             uid,
             id,
             attachment,
-            once,
+            !!viewChoice,
             upload.current.signal,
             setProgress,
           );
         }
-        const sendOptions: SendDMOptions = { ...uploaded.current };
+        const sendOptions: SendDMOptions = { ...uploaded.current, ...(viewChoice ? { viewSettings: viewChoice } : {}) };
         delete sendOptions.replyTo;
         if (reply)
           Object.assign(sendOptions, {
@@ -378,7 +382,7 @@ function ConversationScreen() {
       setEditing(null);
       setAttachment(null);
       setSticker(null);
-      setOnce(false);
+      setViewChoice(undefined);
       uploaded.current = null;
       draftId.current = randomUUID();
       setProgress(0);
@@ -447,7 +451,7 @@ function ConversationScreen() {
           });
       }
       uploaded.current = null;
-      setOnce(false);
+      setViewChoice(undefined);
     } catch (e) {
       setSendError(readableError(e));
     }
@@ -505,7 +509,6 @@ function ConversationScreen() {
     blocked = chat.type !== 'group' && other && blocks.ids.has(other),
     unavailable =
       profile?.isBanned || Date.parse(profile?.suspendedUntil ?? '') > now,
-    gradient = chat.wallpaperType === 'gradient' ? chat.wallpaperUrl?.match(/#[0-9a-f]{6}/gi) : null,
     filtered = searchTerm ? (searchResults.data ?? []) : data.messages;
   return (
     <SafeAreaView
@@ -518,8 +521,7 @@ function ConversationScreen() {
       }}
       edges={['top', 'bottom', 'left', 'right']}
     >
-      {chat.wallpaperType === 'image' && safeMediaUrl(chat.wallpaperUrl) && <Image pointerEvents="none" source={safeMediaUrl(chat.wallpaperUrl)} contentFit="cover" blurRadius={chat.wallpaperBlur ? 16 : 0} style={StyleSheet.absoluteFill} />}
-      {gradient && gradient.length >= 2 && <LinearGradient pointerEvents="none" colors={[gradient[0]!, gradient[1]!]} style={StyleSheet.absoluteFill} />}
+      <ChatWallpaper conversation={chat} active={active && !settings && !viewer && !attachment} />
       <Stack.Screen options={{ headerShown: false }} />
       <View style={s.header}>
         <MotionPressable
@@ -539,7 +541,7 @@ function ConversationScreen() {
             flex: 1,
           }}
         >
-          <Avatar
+          <ProfileAvatar uid={chat.type === 'group' ? undefined : other}
             name={title}
             uri={
               chat.type === 'group'
@@ -801,7 +803,7 @@ function ConversationScreen() {
                 <Ionicons name="happy-outline" size={23} color={c.muted} />
               </MotionPressable>
               {!!text.trim() && <MotionPressable accessibilityLabel="Send message" disabled={busy || capturing} onPress={() => { void send(); }} style={[s.send, { opacity: busy ? .5 : 1 }]}><Ionicons name="arrow-up" color={c.bg} size={23} /></MotionPressable>}
-              <VoiceRecorder ref={voice} hidden={!!text.trim()} disabled={busy} capturing={setCapturing} ready={value => { setAttachment(value); uploaded.current = null; setOnce(false); setSendError(''); }} />
+              <VoiceRecorder ref={voice} hidden={!!text.trim()} disabled={busy} capturing={setCapturing} ready={value => { setAttachment(value); uploaded.current = null; setViewChoice(undefined); setSendError(''); }} />
             </LinearGradient>
           </View>
         )}
@@ -1026,7 +1028,7 @@ function ConversationScreen() {
               : () => {
                   setAttachment(null);
                   uploaded.current = null;
-                  setOnce(false);
+                  setViewChoice(undefined);
                 }
           }
         >
@@ -1034,9 +1036,9 @@ function ConversationScreen() {
             attachment={attachment}
             caption={text}
             setCaption={setText}
-            privateOnce={once}
-            setPrivateOnce={(value) => {
-              setOnce(value);
+            viewSettings={viewChoice}
+            setViewSettings={(value) => {
+              setViewChoice(value);
               uploaded.current = null;
             }}
             platinum={profile?.isPlatinum === true}
@@ -1090,7 +1092,7 @@ function ConversationScreen() {
     </SafeAreaView>
   );
 }
-const s = StyleSheet.create({
+const createS = (c: Colors) => StyleSheet.create({
   header: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1120,7 +1122,7 @@ const s = StyleSheet.create({
     alignItems: 'center',
     gap: 2,
     borderWidth: 1,
-    borderColor: '#d4a84335',
+    borderColor: c.gold + '35',
     borderRadius: 28,
     padding: 5,
   },
@@ -1161,7 +1163,7 @@ const s = StyleSheet.create({
     top: '28%',
     borderRadius: 170,
     borderWidth: 1,
-    borderColor: '#d4a8430c',
+    borderColor: c.gold + '0c',
   },
   latest: {
     position: 'absolute',

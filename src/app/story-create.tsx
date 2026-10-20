@@ -8,10 +8,12 @@ import { useSession } from "@/providers/Session";
 import { createNativeStory, STORY_DURATIONS } from "@/lib/stories";
 import { readableError } from "@/lib/policy";
 import type { MessageAttachment } from "@/lib/messageMedia";
-import { colors as c } from "@/lib/theme";
+import { useColors } from "@/lib/theme";
 import { Button, Field, Label, Notice, type } from "@/components/ui";
 import { FeedVideo } from "@/components/FeedVideo";
 export default function CreateStory() {
+  const c = useColors();
+
   const { user, profile } = useSession(),
     [text, setText] = useState(""),
     [color, setColor] = useState("#40331d"),

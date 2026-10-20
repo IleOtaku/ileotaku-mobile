@@ -8,9 +8,11 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { MotionPressable } from './Motion';
 import { Label, type } from './ui';
 import { clock, MIN_CLIP_SECONDS, normalizeEdits, type ClipEdits, type ClipSource } from '@/lib/studio';
-import { colors as c, fonts as f } from '@/lib/theme';
+import { useColors, fonts as f } from '@/lib/theme';
 
 export function ClipPreview({ source, edits, onEdit, onMetadata, disabled }: { source: ClipSource; edits: ClipEdits; onEdit: (edits: ClipEdits) => void; onMetadata: (duration: number, width?: number, height?: number) => void; disabled: boolean }) {
+  const c = useColors();
+
   const [playing, setPlaying] = useState(false), [duration, setDuration] = useState(source.duration ?? 0), [time, setTime] = useState(0), [error, setError] = useState('');
   const [thumbnails, setThumbnails] = useState<VideoThumbnail[]>([]), [frameWidth, setFrameWidth] = useState(300), [ready, setReady] = useState(false);
   const player = useVideoPlayer(source.uri, handle => { handle.muted = edits.muted; handle.timeUpdateEventInterval = 0.1; });
@@ -69,5 +71,7 @@ export function ClipPreview({ source, edits, onEdit, onMetadata, disabled }: { s
 }
 
 function Timeline({ label, value, min, max, disabled, onChange }: { label: string; value: number; min: number; max: number; disabled: boolean; onChange: (value: number) => void }) {
+  const c = useColors();
+
   return <View style={{ gap: 2 }}><View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><Text style={[type.small, { color: c.text }]}>{label}</Text><Text style={type.small}>{clock(value)}</Text></View><Slider accessibilityLabel={label} minimumValue={min} maximumValue={Math.max(min + 0.001, max)} value={value} step={0.05} disabled={disabled} minimumTrackTintColor={c.gold} maximumTrackTintColor={c.border} thumbTintColor={c.goldLight} onSlidingComplete={onChange} style={{ height: 40, marginHorizontal: -2 }} /></View>;
 }

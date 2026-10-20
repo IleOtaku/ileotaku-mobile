@@ -60,11 +60,11 @@ export async function conversationAssets(
         (message.mediaUrls?.length
           ? message.mediaUrls
           : [message.mediaUrl]
-        ).forEach((url, index) => {
+        ).forEach((url) => {
           if (safeMediaUrl(url))
             items.push({
               ...message,
-              id: `${message.id}:${index}`,
+              id: message.id,
               mediaUrl: url,
               mediaUrls: [url!],
             });

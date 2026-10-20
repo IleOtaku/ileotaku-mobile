@@ -15,7 +15,7 @@ import { searchCatalog, type CatalogFilter } from '@/lib/catalogSearch';
 import { BrandMark } from '@/components/BrandMark';
 import { useLoad } from '@/hooks/useLoad';
 import type { PublishedSeries } from '@/shared/webTypes';
-import { colors as c, fonts as f } from '@/lib/theme';
+import { useColors, fonts as f } from '@/lib/theme';
 import { Busy, Button, IconButton, Label, Notice, type, WorkCard } from '@/components/ui';
 import { MotionPressable, Reveal } from '@/components/Motion';
 import { Spotlight } from '@/components/discovery/Spotlight';
@@ -23,6 +23,8 @@ import { ContinueReading } from '@/components/discovery/ContinueReading';
 const filters = ['All worlds', 'Stories', 'Comics', 'Originals'] as const;
 const emptyCatalog: PublishedSeries[] = [];
 export default function Explore() {
+  const c = useColors();
+
   const { user, profile } = useSession(), { width } = useWindowDimensions(), focused = useIsFocused();
   const [worldsOpen, setWorldsOpen] = useState(getWorldsOpen), [tourOpen, setTourOpen] = useState(getTourOpen);
   useEffect(() => {

@@ -8,11 +8,13 @@ import { useSession } from '@/providers/Session';
 import { useLoad } from '@/hooks/useLoad';
 import { searchFeed } from '@/lib/feedActions';
 import { safeMediaUrl } from '@/lib/policy';
-import { colors as c, fonts as f } from '@/lib/theme';
+import { useColors, fonts as f } from '@/lib/theme';
 import { MotionPressable } from '@/components/Motion';
 import { VerificationBadge } from '@/components/VerificationBadge';
 import { Busy, Field, Notice, type } from '@/components/ui';
 export default function FeedSearch() {
+  const c = useColors();
+
   const params = useLocalSearchParams<{ q?: string }>(),
     { profile } = useSession(),
     [text, setText] = useState(params.q || ''),

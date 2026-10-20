@@ -21,12 +21,14 @@ import {
   effectiveCreatorChapterPrice,
 } from '@/shared/chapterPricing';
 import { readableError } from '@/lib/policy';
-import { colors as c } from '@/lib/theme';
+import { useColors } from '@/lib/theme';
 import type { ChapterDraft, UserProfile } from '@/shared/webTypes';
 import { NativeSheet } from '@/components/NativeSheet';
 import { MotionPressable } from '@/components/Motion';
 import { Busy, Button, Field, Label, Notice, type } from '@/components/ui';
 export default function WritingRoom() {
+  const c = useColors();
+
   const { id } = useLocalSearchParams<{ id: string }>(),
     { user, profile } = useSession(),
     [draft, setDraft] = useState<ChapterDraft | null>(null),
@@ -84,7 +86,7 @@ export default function WritingRoom() {
       <Label>{readOnly ? 'STAFF PREVIEW' : 'YOUR WORK IN PROGRESS'}</Label>
       <Text style={type.title}>{work.title}</Text>
       <Text style={type.body}>{work.description}</Text>
-      <Text style={[type.label, { color: published ? c.green : c.gold }]}>
+      <Text style={[{ ...type.label, color: c.gold }, { color: published ? c.green : c.gold }]}>
         {published
           ? 'READY FOR NEW CHAPTERS'
           : 'IN REVIEW · DRAFTS STAY PRIVATE'}
@@ -178,6 +180,8 @@ function ChapterEditor({
   readOnly: boolean;
   close: () => void;
 }) {
+  const c = useColors();
+
   const [title, setTitle] = useState(initial.title),
     [body, setBody] = useState(initial.content || ''),
     [number, setNumber] = useState(String(initial.chapterNumber)),

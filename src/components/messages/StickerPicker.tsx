@@ -4,7 +4,7 @@ import { Image } from 'expo-image';
 import { availableStickers } from '@/lib/stickers';
 import { useLoad } from '@/hooks/useLoad';
 import { safeMediaUrl } from '@/lib/policy';
-import { colors as c } from '@/lib/theme';
+import { useColors } from '@/lib/theme';
 import { Button, Busy, Notice, type } from '../ui';
 import { MotionPressable } from '../Motion';
 export function StickerPicker({
@@ -14,6 +14,8 @@ export function StickerPicker({
   uid: string;
   pick: (url: string) => void;
 }) {
+  const c = useColors();
+
   const load = useLoad(() => availableStickers(uid), uid),
     [packIndex, setPackIndex] = useState(0),
     packs = load.data ?? [],

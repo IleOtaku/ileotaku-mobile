@@ -10,7 +10,7 @@ import { shouldOfferTour } from '@/lib/policy';
 import { useExperience } from '@/providers/Experience';
 import { Reveal } from './Motion';
 import { Button, Label, type } from './ui';
-import { colors as c, fonts as f } from '@/lib/theme';
+import { useColors, fonts as f } from '@/lib/theme';
 export const TOUR_EVENT = 'ileotaku:mobile-tour';
 let tourIsOpen = false;
 export const getTourOpen = () => tourIsOpen;
@@ -21,6 +21,8 @@ const steps = [
   { icon: 'play-circle-outline' as const, label: 'FIND YOUR PEOPLE', title: 'One swipe.\nA fresh perspective.', body: 'Drag the seek bar, skip ten seconds or change playback speed. Open Your people for conversations, circles, voice notes and animated emoji. Videos pause when you leave.' },
 ];
 export function Onboarding() {
+  const c = useColors();
+
   const { reducedMotion } = useExperience();
   const { user, profile, loading } = useSession();
   const [open, setOpen] = useState(false), [index, setIndex] = useState(0);

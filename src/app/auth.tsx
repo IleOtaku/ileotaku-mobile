@@ -10,8 +10,10 @@ import { BrandMark } from '@/components/BrandMark';
 import { GoogleButton } from '@/components/GoogleButton';
 import { readableError } from '@/lib/policy';
 import { Button, Field, Label, type } from '@/components/ui';
-import { colors as c, fonts as f } from '@/lib/theme';
+import { useColors, fonts as f } from '@/lib/theme';
 export default function Auth() {
+  const c = useColors();
+
   const [mode, setMode] = useState<'in' | 'up'>('in'), [name, setName] = useState(''), [identifier, setIdentifier] = useState(''), [password, setPassword] = useState(''), [handle, setHandle] = useState(''), [birthYear, setBirthYear] = useState(''), [agreed, setAgreed] = useState(false), [busy, setBusy] = useState(false), [error, setError] = useState(''), [message, setMessage] = useState('');
   const operation = useRef(false);
   const [googleBusy, setGoogleBusy] = useState(false);

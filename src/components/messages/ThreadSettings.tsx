@@ -1,24 +1,17 @@
+import { ConversationAppearance } from './ConversationAppearance';
+import { ThreadIdentity } from './ThreadIdentity';
 import { useClock } from '@/hooks/useClock';
-import { useEffect, useRef, useState } from 'react';
-import * as ImagePicker from 'expo-image-picker';
-import { uploadMessageAttachment } from '@/lib/messageMedia';
-import { hasPlatinum } from '@/lib/accountPreferences';
+import { useState } from 'react';
 import { Alert, Switch, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import * as Clipboard from 'expo-clipboard';
 import { useSession } from '@/providers/Session';
 import {
   clearConversationForUser,
-  clearConversationWallpaper,
-  setConversationWallpaperBlur,
-  addUploadedWallpaper,
-  setConversationBubbleStyle,
   leaveGroup,
   makeGroupAdmin,
   muteConversation,
   removeMemberFromGroup,
-  setConversationBubbleColor,
-  setConversationWallpaper,
   setDisappearingMessages,
   setNickname,
   setUserDmPreference,
@@ -28,7 +21,7 @@ import {
 import { blockCreator } from '@/lib/social';
 import { conversationTitle } from '@/lib/messagePresentation';
 import { readableError } from '@/lib/policy';
-import { colors as c } from '@/lib/theme';
+import { useColors } from '@/lib/theme';
 import type { Conversation } from '@/shared/webTypes';
 import { NativeSheet } from '../NativeSheet';
 import { Avatar } from '../Avatar';
@@ -40,13 +33,13 @@ export function ThreadSettings({
   conversation: Conversation;
   close: () => void;
 }) {
+  const c = useColors();
+
   const { user, profile } = useSession(),
     [busy, setBusy] = useState(false),
     [nickname, setNicknameText] = useState(''),
     [name, setName] = useState(chat.name ?? '');
   const now = useClock();
-  const upload = useRef<AbortController | null>(null);
-  useEffect(() => () => upload.current?.abort(), []);
   if (!user) return null;
   const uid = user.uid,
     other = chat.participants.find((id) => id !== uid),
@@ -65,6 +58,7 @@ export function ThreadSettings({
   }
   return (
     <NativeSheet title={conversationTitle(chat, uid)} close={close}>
+      <ThreadIdentity conversation={chat} uid={uid} close={close} />
       <Button secondary title="Shared media, voice notes, files & kept messages" onPress={() => { close(); router.push(`/chat-media/${chat.id}`); }} />
       <Label>MAKE THIS SPACE YOURS</Label>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
@@ -154,80 +148,7 @@ export function ThreadSettings({
           />
         </>
       )}
-      {hasPlatinum(profile) && (
-        <>
-          <Label>YOUR CONVERSATION PALETTE</Label>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{[{ label: 'Soft', id: 1 }, { label: 'Pill', id: 2 }, { label: 'Square', id: 3 }, { label: 'Ticket', id: 4 }].map(shape => <Button key={shape.id} secondary title={`${chat.participantBubbleStyles?.[uid] === shape.id ? '✓ ' : ''}${shape.label}`} disabled={busy} onPress={() => { void act(() => setConversationBubbleStyle(chat.id, uid, shape.id)); }} />)}</View>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 9 }}>
-            {[
-              { label: 'Honey', color: '#40331d' },
-              { label: 'Indigo', color: '#292448' },
-              { label: 'Forest', color: '#1d3b32' },
-              { label: 'Rose', color: '#442a35' },
-            ].map((option) => (
-              <Button
-                key={option.color}
-                secondary
-                title={option.label}
-                disabled={busy}
-                style={{ backgroundColor: option.color }}
-                onPress={() => {
-                  void act(() =>
-                    setConversationBubbleColor(chat.id, uid, option.color),
-                  );
-                }}
-              />
-            ))}
-          </View>
-          <Button
-            secondary
-            title="Midnight wallpaper"
-            disabled={busy}
-            onPress={() => {
-              void act(() =>
-                setConversationWallpaper(chat.id, {
-                  wallpaperType: 'color',
-                  wallpaperUrl: '#111225',
-                  wallpaperBlur: false,
-                  setBy: uid,
-                }),
-              );
-            }}
-          />
-          <Button
-            secondary
-            title="Warm wallpaper"
-            disabled={busy}
-            onPress={() => {
-              void act(() =>
-                setConversationWallpaper(chat.id, {
-                  wallpaperType: 'color',
-                  wallpaperUrl: '#1c140c',
-                  wallpaperBlur: false,
-                  setBy: uid,
-                }),
-              );
-            }}
-          />
-        </>
-      )}
-      {hasPlatinum(profile) && <>
-        <Label>WALLPAPER</Label><Text style={type.small}>Everyone in this conversation sees its wallpaper.</Text>
-        <Button secondary title="Choose a photo wallpaper" disabled={busy} onPress={() => { void act(async () => {
-          const picked = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.85, allowsEditing: true });
-          const asset = picked.assets?.[0]; if (picked.canceled || !asset) return;
-          const controller = new AbortController(); upload.current = controller;
-          try {
-            const media = await uploadMessageAttachment(uid, chat.id, { kind: 'image', uri: asset.uri, name: asset.fileName || 'wallpaper.jpg', mimeType: asset.mimeType || 'image/jpeg' }, false, controller.signal, () => {});
-            if (!media.mediaUrl) throw Error('The wallpaper upload was not confirmed.');
-            await setConversationWallpaper(chat.id, { wallpaperType: 'image', wallpaperUrl: media.mediaUrl, wallpaperBlur: false, setBy: uid });
-            await addUploadedWallpaper(uid, media.mediaUrl);
-          } finally { upload.current = null; }
-        }); }} />
-        <Button secondary title="Twilight gradient" disabled={busy} onPress={() => { void act(() => setConversationWallpaper(chat.id, { wallpaperType: 'gradient', wallpaperUrl: 'linear-gradient(135deg, #111225, #39244a)', wallpaperBlur: false, setBy: uid })); }} />
-        {chat.wallpaperType === 'image' && <Button secondary title={chat.wallpaperBlur ? 'Sharpen wallpaper' : 'Blur wallpaper'} disabled={busy} onPress={() => { void act(() => setConversationWallpaperBlur(chat.id, !chat.wallpaperBlur)); }} />}
-        {chat.wallpaperUrl && <Button secondary title="Reset conversation wallpaper" disabled={busy} onPress={() => { void act(() => clearConversationWallpaper(chat.id)); }} />}
-      </>}
+      <ConversationAppearance conversation={chat} />
       {chat.type === 'group' && (
         <>
           <Label>YOUR CIRCLE · {chat.participants.length} PEOPLE</Label>

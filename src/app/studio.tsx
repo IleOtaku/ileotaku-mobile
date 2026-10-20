@@ -15,7 +15,7 @@ import { newClipDraft, publishClip } from '@/lib/publishClip';
 import { CLIP_PUBLISHED } from '@/lib/studioEvents';
 import { clock, editingApps, normalizeEdits, type ClipAspect, type ClipDraft } from '@/lib/studio';
 import { readableError } from '@/lib/policy';
-import { colors as c, fonts as f } from '@/lib/theme';
+import { useColors, fonts as f } from '@/lib/theme';
 import { Busy, Button, Field, IconButton, Label, Notice, type } from '@/components/ui';
 import { MotionPressable, Reveal } from '@/components/Motion';
 import { ClipPreview } from '@/components/ClipPreview';
@@ -29,6 +29,8 @@ export default function Studio() {
 }
 
 function AccountStudio({ uid }: { uid: string }) {
+  const c = useColors();
+
   const drafts = useLoad(() => readDrafts(uid), uid), [selected, setSelected] = useState<ClipDraft | null>(null), [creating, setCreating] = useState(false);
   async function create() {
     setCreating(true);
@@ -51,6 +53,8 @@ type Prepared = Awaited<ReturnType<typeof renderClip>> & { signature: string };
 type Phase = '' | 'importing' | 'uploading' | 'finishing' | 'publishing' | 'sharing';
 
 function ClipEditor({ uid, initial, onClose }: { uid: string; initial: ClipDraft; onClose: () => void }) {
+  const c = useColors();
+
   const editor = useClipDraft(uid, initial), { draft, change } = editor;
   const [phase, setPhase] = useState<Phase>(''), [progress, setProgress] = useState(0), [error, setError] = useState(''), [prepared, setPrepared] = useState<Prepared | null>(null);
   const task = useRef<AbortController | null>(null), active = useRef(true), busy = useRef(false);
@@ -131,5 +135,7 @@ function ClipEditor({ uid, initial, onClose }: { uid: string; initial: ClipDraft
 }
 
 function Choice({ label, selected, disabled, onPress }: { label: string; selected: boolean; disabled: boolean; onPress: () => void }) {
-  return <MotionPressable accessibilityState={{ selected, disabled }} disabled={disabled} onPress={onPress} style={{ minHeight: 44, paddingHorizontal: 16, paddingVertical: 11, borderRadius: 14, borderWidth: 1, borderColor: selected ? c.gold : c.border, backgroundColor: selected ? '#d4a84318' : c.surface, opacity: disabled ? 0.45 : 1 }}><Text style={{ color: selected ? c.goldLight : c.muted, fontFamily: selected ? f.semibold : f.body, fontSize: 12 }}>{label}</Text></MotionPressable>;
+  const c = useColors();
+
+  return <MotionPressable accessibilityState={{ selected, disabled }} disabled={disabled} onPress={onPress} style={{ minHeight: 44, paddingHorizontal: 16, paddingVertical: 11, borderRadius: 14, borderWidth: 1, borderColor: selected ? c.gold : c.border, backgroundColor: selected ? c.gold + '18' : c.surface, opacity: disabled ? 0.45 : 1 }}><Text style={{ color: selected ? c.goldLight : c.muted, fontFamily: selected ? f.semibold : f.body, fontSize: 12 }}>{label}</Text></MotionPressable>;
 }

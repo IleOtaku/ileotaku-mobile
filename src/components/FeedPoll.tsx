@@ -6,11 +6,13 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { useSession } from '@/providers/Session';
 import { votePoll } from '@/lib/feedActions';
 import { readableError } from '@/lib/policy';
-import { colors as c, fonts as f } from '@/lib/theme';
+import { useColors, fonts as f } from '@/lib/theme';
 import type { CreatorPost } from '@/shared/webTypes';
 import { MotionPressable } from './Motion';
 import { type } from './ui';
 export function FeedPoll({ post }: { post: CreatorPost }) {
+  const c = useColors();
+
   const now = useClock();
   const { user } = useSession(),
     [busy, setBusy] = useState(false),
@@ -77,7 +79,7 @@ export function FeedPoll({ post }: { post: CreatorPost }) {
                     bottom: 0,
                     width: `${percent}%`,
                     backgroundColor:
-                      chosen === index ? '#d4a84340' : '#ffffff14',
+                      chosen === index ? c.gold + '40' : '#ffffff14',
                   }}
                 />
               )}

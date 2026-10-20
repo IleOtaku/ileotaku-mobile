@@ -22,7 +22,7 @@ import { deleteStory, viewStory } from "@/lib/stories";
 import { sendDM, startConversation } from "@/lib/messages";
 import { getUserProfile } from "@/lib/people";
 import { readableError, safeMediaUrl } from "@/lib/policy";
-import { colors as c, fonts as f } from "@/lib/theme";
+import { useColors, fonts as f } from "@/lib/theme";
 import type { Story } from "@/shared/webTypes";
 import { Avatar } from "@/components/Avatar";
 import { VerificationBadge } from "@/components/VerificationBadge";
@@ -62,6 +62,8 @@ function Sequence({
   nextAuthor?: string;
   previousAuthor?: string;
 }) {
+  const c = useColors();
+
   const { user } = useSession(),
     foreground = useAppActive(),
     { width, height } = useWindowDimensions();

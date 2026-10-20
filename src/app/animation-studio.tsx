@@ -6,13 +6,15 @@ import { useSession } from '@/providers/Session';
 import { useLoad } from '@/hooks/useLoad';
 import { creatorCanPublish } from '@/lib/creatorStudio';
 import { myAnimations } from '@/lib/animation';
-import { colors as c } from '@/lib/theme';
+import { useColors } from '@/lib/theme';
 import { NewAnimation } from '@/components/animation/AnimationForms';
 import { AnimationStatusPill } from '@/components/animation/AnimationCard';
 import { MotionPressable, Reveal } from '@/components/Motion';
 import { Busy, Button, Label, Notice, type } from '@/components/ui';
 
 export default function AnimationStudio() {
+  const c = useColors();
+
   const { user, profile } = useSession(),
     allowed = creatorCanPublish(profile);
   const load = useLoad(

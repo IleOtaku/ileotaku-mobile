@@ -16,12 +16,14 @@ import {
   type MessageAttachment,
 } from '@/lib/messageMedia';
 import { readableError } from '@/lib/policy';
-import { colors as c } from '@/lib/theme';
+import { useColors } from '@/lib/theme';
 import { BrandMark } from '@/components/BrandMark';
 import { NativeSheet } from '@/components/NativeSheet';
 import { Reveal } from '@/components/Motion';
 import { Busy, Button, Field, Label, Notice, type } from '@/components/ui';
 export default function CreatorStudio() {
+  const c = useColors();
+
   const { user, profile } = useSession(),
     load = useLoad(
       () =>
@@ -90,7 +92,7 @@ export default function CreatorStudio() {
                 <Text style={type.heading}>{work.title}</Text>
                 <Text
                   style={[
-                    type.label,
+                    { ...type.label, color: c.gold },
                     { color: work.status === 'published' ? c.green : c.gold },
                   ]}
                 >
@@ -158,6 +160,8 @@ function NewWork({
   close: () => void;
   done: () => void;
 }) {
+  const c = useColors();
+
   const [title, setTitle] = useState(''),
     [description, setDescription] = useState(''),
     [genres, setGenres] = useState(''),

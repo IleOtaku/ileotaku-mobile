@@ -1355,7 +1355,7 @@ export async function clearConversationForUser(
 
 export interface WallpaperInput {
   wallpaperUrl: string;
-  wallpaperType: 'color' | 'gradient' | 'image';
+  wallpaperType: 'color' | 'gradient' | 'image' | 'video';
   wallpaperBlur: boolean;
   setBy: string;
 }
@@ -1665,7 +1665,7 @@ export function isMessageViewable(
     deleteAfterMinutes,
     viewedBy,
   } = settings;
-  const viewerRecord = viewedBy?.find((v) => v.uid === viewerUid);
+  const viewerRecord = viewedBy?.filter(v => v.uid === viewerUid).sort((a, b) => a.viewedAt.localeCompare(b.viewedAt)).at(-1);
 
   switch (mode) {
     case 'view_once':
@@ -1694,8 +1694,8 @@ export function isMessageViewable(
       // anything after that same viewer's most recent open, same day, is not.
       if (!viewerRecord) return true;
       return (
-        new Date(viewerRecord.viewedAt).toDateString() !==
-        new Date().toDateString()
+        viewerRecord.viewedAt.slice(0, 10) !==
+        new Date().toISOString().slice(0, 10)
       );
 
     default:
