@@ -1,3 +1,4 @@
+import { useReadingSession } from '@/hooks/useReadingSession';
 import { ApiError } from '@/lib/api';
 import { UnlockChapter } from '@/components/UnlockChapter';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -48,6 +49,7 @@ function ChapterReader({ work, chapterId, list: chaptersList, current, body, uid
   const [position, setPosition] = useState(initial), [immersive, setImmersive] = useState(false), [sheet, setSheet] = useState<'appearance' | 'chapters' | null>(null), [saveError, setSaveError] = useState(''), [bookmark, setBookmark] = useState<number | null>(null), [bookmarkBusy, setBookmarkBusy] = useState(true);
   const ref = useRef<FlatList<string>>(null), paragraph = useRef(initial), finished = useRef(false), moved = useRef(false), restoring = useRef(initial > 0), attempts = useRef(0), target = useRef(initial), retry = useRef<ReturnType<typeof setTimeout> | null>(null), lastSaved = useRef('');
   const chapter = chaptersList[current]!, next = chaptersList[current + 1];
+  useReadingSession(uid, work.id, work.title, work.coverImage, chapterId, chapter.title || `Chapter ${current + 1}`);
   const bookmarkKey = `ileotaku:bookmark:${uid ?? 'guest'}:${encodeURIComponent(work.id)}:${encodeURIComponent(chapterId)}`;
   useEffect(() => { let alive = true; void AsyncStorage.getItem(bookmarkKey).then(raw => { const index = Number(raw); if (alive && raw !== null && Number.isInteger(index) && index >= 0 && index < rows.length) setBookmark(index); }).catch(() => {}).finally(() => { if (alive) setBookmarkBusy(false); }); return () => { alive = false; if (retry.current) clearTimeout(retry.current); }; }, [bookmarkKey, rows.length]);
   const persist = useCallback(async () => {

@@ -83,6 +83,7 @@ test('Discover stops its orbits while Worlds or onboarding covers it and detache
   let focused = true;
   const listeners = {};
   const { default: Discover } = load('src/app/(tabs)/index.tsx', {
+    '@/components/FilterChip': { FilterChip: 'Filter' },
     react: React,
     'react/jsx-runtime': require('react/jsx-runtime'),
     'react-native': {

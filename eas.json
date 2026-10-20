@@ -1,28 +1,64 @@
 {
-  "cli": { "version": ">= 18.0.0", "appVersionSource": "remote" },
+  "cli": {
+    "version": ">= 18.0.0",
+    "appVersionSource": "remote"
+  },
   "build": {
     "development": {
       "node": "24.20.0",
       "developmentClient": true,
       "distribution": "internal",
       "environment": "development",
-      "android": { "image": "latest" },
-      "ios": { "image": "latest" }
+      "android": {
+        "image": "latest"
+      },
+      "ios": {
+        "image": "latest"
+      }
     },
     "preview": {
       "autoIncrement": true,
       "node": "24.20.0",
       "distribution": "internal",
       "environment": "preview",
-      "android": { "buildType": "apk", "image": "latest" },
-      "ios": { "image": "latest" }
+      "android": {
+        "buildType": "apk",
+        "image": "latest"
+      },
+      "ios": {
+        "image": "latest"
+      }
     },
     "production": {
       "node": "24.20.0",
       "autoIncrement": true,
       "environment": "production",
-      "android": { "buildType": "app-bundle", "image": "latest" },
-      "ios": { "image": "latest" }
+      "android": {
+        "buildType": "app-bundle",
+        "image": "latest"
+      },
+      "ios": {
+        "image": "latest"
+      },
+      "distribution": "store",
+      "env": {
+        "ILEOTAKU_DISTRIBUTION": "store"
+      }
+    },
+    "store-preview": {
+      "extends": "preview",
+      "env": {
+        "ILEOTAKU_DISTRIBUTION": "store"
+      }
+    }
+  },
+  "submit": {
+    "production": {
+      "android": {
+        "track": "internal",
+        "releaseStatus": "draft"
+      },
+      "ios": {}
     }
   }
 }

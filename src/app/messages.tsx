@@ -1,3 +1,4 @@
+import { FilterChip } from '@/components/FilterChip';
 import { useMemo , useState } from 'react';
 import { StoriesBar } from '@/components/stories/StoriesBar';
 import { BackAffordance } from '@/components/BackAffordance';
@@ -160,31 +161,7 @@ export default function Messages() {
         }}
         style={{ flexGrow: 0 }}
       >
-        {['All', 'Unread', 'Circles', 'Archive'].map((label) => (
-          <MotionPressable
-            key={label}
-            accessibilityState={{ selected: filter === label }}
-            onPress={() => setFilter(label)}
-            style={{
-              paddingHorizontal: 18,
-              paddingVertical: 10,
-              borderRadius: 22,
-              backgroundColor: filter === label ? c.gold : c.surface,
-              borderWidth: 1,
-              borderColor: filter === label ? c.gold : c.border,
-            }}
-          >
-            <Text
-              style={{
-                fontFamily: f.semibold,
-                color: filter === label ? c.bg : c.muted,
-                fontSize: 12,
-              }}
-            >
-              {label}
-            </Text>
-          </MotionPressable>
-        ))}
+        {['All', 'Unread', 'Circles', 'Archive'].map(label => <FilterChip key={label} label={label} selected={filter === label} onPress={() => setFilter(label)} />)}
       </ScrollView>
       <FlatList
         data={conversations}

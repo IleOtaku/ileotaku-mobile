@@ -32,6 +32,10 @@ export function appDestination(raw: string): string | null {
     return `/work/${encodeURIComponent(id)}`;
   if (parts[0] === 'read' && id && parts[2])
     return `/read/${encodeURIComponent(id)}/${encodeURIComponent(parts[2])}`;
+  if (parts[0] === 'collection' && id) return `/collection/${encodeURIComponent(id)}`;
+  if (parts[0] === 'delete-account') return '/delete-account';
+  if (parts[0] === 'collections') return '/collections';
+  if (parts[0] === 'help' || parts[0] === 'contact') return '/support';
   if (parts[0] === 'admin') return '/admin';
   if (parts[0] === 'verification') return '/verification';
   if (parts[0] === 'notifications') return '/notifications';
