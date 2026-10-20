@@ -1,3 +1,4 @@
+import { viewChoiceLabel } from '@/lib/viewControls';
 import { bubbleGeometry } from '@/lib/dmAppearance';
 import { useMemo , memo } from 'react';
 import { useExperience } from '@/providers/Experience';
@@ -17,7 +18,7 @@ import { emojiOnly, safeChatColor } from '@/lib/messagePresentation';
 import { safeMediaUrl } from '@/lib/policy';
 import { type Colors, useColors, fonts as f } from '@/lib/theme';
 import type { Conversation, DMMessage, UserProfile } from '@/shared/webTypes';
-import { Avatar } from '../Avatar';
+import { ProfileAvatar } from '../ProfileAvatar';
 import { VerificationBadge } from '../VerificationBadge';
 import { MotionPressable } from '../Motion';
 import { AnimatedEmoji } from './AnimatedEmoji';
@@ -100,7 +101,7 @@ export const MessageBubble = memo(function MessageBubble({
         ]}
       >
         {group && !own && (
-          <Avatar
+          <ProfileAvatar uid={message.senderId}
             name={name}
             uri={
               sender?.photoURL ||
@@ -195,9 +196,7 @@ export const MessageBubble = memo(function MessageBubble({
                     <Ionicons name="eye-outline" size={25} color={c.gold} />
                     <View>
                       <Text style={[s.body, { fontSize: 13 }]}>
-                        {message.viewSettings?.mode === 'view_once'
-                          ? 'View once'
-                          : 'Protected media'}
+                        {viewChoiceLabel(message.viewSettings)}
                       </Text>
                       <Text style={s.annotation}>Tap to open privately</Text>
                     </View>

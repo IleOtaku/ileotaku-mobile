@@ -6,7 +6,7 @@ const projectId = process.env.EAS_PROJECT_ID || easProject.projectId;
 const config: ExpoConfig = {
   name: "ÍléOtaku",
   slug: "ileotaku-mobile",
-  version: "0.8.0",
+  version: "0.9.0",
   scheme: "ileotaku",
   orientation: "portrait",
   userInterfaceStyle: "dark",
@@ -78,7 +78,7 @@ const config: ExpoConfig = {
     "expo-font",
     "expo-document-picker",
     "expo-sharing",
-    ["expo-media-library", { photosPermission: false, savePhotosPermission: "Save media you choose from your conversations.", granularPermissions: ["photo", "video"] }],
+    ["expo-media-library", { photosPermission: false, savePhotosPermission: "Save media you choose from your conversations.", granularPermissions: [] }],
     [
       "expo-image-picker",
       {

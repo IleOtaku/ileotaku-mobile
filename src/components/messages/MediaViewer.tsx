@@ -28,7 +28,7 @@ export function MediaViewer({
 }) {
   const c = useColors();
 
-  usePreventScreenCapture('ileotaku-protected-viewer');
+
   const [saving, setSaving] = useState(false);
   const [urls, setUrls] = useState<string[]>([]),
     [index, setIndex] = useState(0),
@@ -129,6 +129,7 @@ export function MediaViewer({
   const uri = urls[index];
   return (
     <Modal animationType="fade" onRequestClose={close}>
+      {message.viewSettings && <ProtectedScreen />}
       <SafeAreaView style={{ flex: 1, backgroundColor: '#080705' }}>
         <View
           style={{
@@ -205,7 +206,7 @@ export function MediaViewer({
             />
           </View>
         )}
-        {!loading && !!uri && exportableMessage(message, uid) && <View style={{ padding: 16, gap: 10 }}><Button secondary title={['image', 'video', 'gif'].includes(message.mediaType || '') ? 'Save to photos' : 'Save or share file'} loading={saving} onPress={() => { if (saving) return; setSaving(true); void exportSharedMessage(message, uid, uri, true).then(() => { if (['image', 'video', 'gif'].includes(message.mediaType || '')) Alert.alert('Saved to photos'); }).catch(error => Alert.alert('Media could not save', readableError(error))).finally(() => setSaving(false)); }} /></View>}
+        {!loading && !!uri && exportableMessage(message, uid) && <View style={{ padding: 16, gap: 10 }}><Button secondary title={['image', 'video', 'gif'].includes(message.mediaType || '') ? 'Save to photos' : 'Save or share file'} loading={saving} onPress={() => { if (saving) return; setSaving(true); void exportSharedMessage(message, uid, uri, true).then(result => { if (result === 'gallery') Alert.alert('Saved to photos'); }).catch(error => Alert.alert('Media could not save', readableError(error))).finally(() => setSaving(false)); }} /></View>}
         {message.viewSettings && (
           <Text
             style={[
@@ -220,3 +221,5 @@ export function MediaViewer({
     </Modal>
   );
 }
+
+function ProtectedScreen() { usePreventScreenCapture('ileotaku-protected-viewer'); return null; }

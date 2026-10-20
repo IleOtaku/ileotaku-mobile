@@ -47,8 +47,8 @@ export async function uploadMessageAttachment(
         : 25 * 1024 ** 2;
   if (!file.exists || size <= 0 || size > maximum)
     throw Error(`Choose a file under ${maximum / 1024 ** 2} MB.`);
-  if (privateOnce && !['image', 'video'].includes(attachment.kind))
-    throw Error('View once is available for photos and videos.');
+  if (privateOnce && !['image', 'video', 'voice'].includes(attachment.kind))
+    throw Error('View controls are available for photos, videos and voice notes.');
   const grant = privateOnce
     ? await api<Grant>('/api/dms/private-media/upload', {
         conversationId,
@@ -118,6 +118,8 @@ export async function uploadMessageAttachment(
       return {
         mediaType: attachment.kind,
         mediaUrl: '',
+        mediaDuration: attachment.duration || 0,
+        mediaWaveform: attachment.waveform || [],
         privateMedia: [
           {
             publicId: grant.publicId,

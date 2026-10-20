@@ -1,3 +1,5 @@
+import type { ViewChoice } from '@/lib/viewControls';
+import { ViewControls } from './ViewControls';
 import { Text, View } from 'react-native';
 import { Image } from 'expo-image';
 import Ionicons from '@expo/vector-icons/Ionicons';
@@ -10,8 +12,8 @@ export function AttachmentPreview({
   attachment,
   caption,
   setCaption,
-  privateOnce,
-  setPrivateOnce,
+  viewSettings,
+  setViewSettings,
   platinum,
   busy,
   progress,
@@ -20,8 +22,8 @@ export function AttachmentPreview({
   attachment: MessageAttachment;
   caption: string;
   setCaption: (text: string) => void;
-  privateOnce: boolean;
-  setPrivateOnce: (value: boolean) => void;
+  viewSettings: ViewChoice;
+  setViewSettings: (value: ViewChoice) => void;
   platinum: boolean;
   busy: boolean;
   progress: number;
@@ -71,19 +73,12 @@ export function AttachmentPreview({
         multiline
         editable={!busy}
       />
-      {platinum && ['image', 'video'].includes(attachment.kind) && (
-        <Button
-          secondary
-          title={privateOnce ? '◉ View once · enabled' : 'Send as view once'}
-          disabled={busy}
-          onPress={() => setPrivateOnce(!privateOnce)}
-        />
-      )}
+      {platinum && ['image', 'video', 'voice'].includes(attachment.kind) && <ViewControls value={viewSettings} choose={setViewSettings} disabled={busy} />}
       <Text style={type.small}>
         {busy
           ? `Preparing your moment · ${progress}%`
-          : privateOnce
-            ? 'Sent through protected storage. Each recipient gets one view.'
+          : viewSettings
+            ? 'Sent through protected storage with your chosen view controls.'
             : 'You choose when to send. Add a caption, or let it speak.'}
       </Text>
       <Button

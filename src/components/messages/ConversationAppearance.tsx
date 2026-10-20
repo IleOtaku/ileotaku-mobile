@@ -20,6 +20,7 @@ export function ConversationAppearance({ conversation: chat }: { conversation: C
   const uid = user.uid;
   async function act(operation: () => Promise<unknown>) {
     if (lock.current) return;
+    if (!hasPlatinum(profile) || firebase().auth.currentUser?.uid !== uid) { Alert.alert('Sign in with your Platinum account to change appearance.'); return; }
     lock.current = true; setBusy(true);
     try { await operation(); } catch (error) { if (!upload.current?.signal.aborted) Alert.alert('Appearance could not update', readableError(error)); }
     finally { lock.current = false; setBusy(false); upload.current = null; }

@@ -28,7 +28,7 @@ import { conversationTitle } from '@/lib/messagePresentation';
 import { readableError } from '@/lib/policy';
 import { type Colors, useColors, fonts as f } from '@/lib/theme';
 import { BrandMark } from '@/components/BrandMark';
-import { Avatar } from '@/components/Avatar';
+import { ProfileAvatar } from '@/components/ProfileAvatar';
 import { NativeSheet } from '@/components/NativeSheet';
 import { NewConversation } from '@/components/messages/NewConversation';
 import { MotionPressable } from '@/components/Motion';
@@ -233,7 +233,7 @@ export default function Messages() {
               style={s.row}
             >
               <View>
-                <Avatar
+                <ProfileAvatar uid={chat.type === 'group' ? undefined : other}
                   name={title}
                   uri={
                     chat.type === 'group'

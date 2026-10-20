@@ -33,15 +33,20 @@ export async function exportSharedMessage(message: DMMessage, uid: string, selec
   try {
     await File.downloadFileAsync(url, file);
     await current();
-    if (gallery && ['image', 'video', 'gif'].includes(fresh.mediaType || '') && Platform.OS !== 'web') {
-      if (Platform.OS === 'ios' || Number(Platform.Version) < 29) {
+    // This SDK uses its permission-free MediaStore factory from Android 11 onward.
+    if (gallery && ['image', 'video', 'gif'].includes(fresh.mediaType || '') && (Platform.OS === 'ios' || (Platform.OS === 'android' && Number(Platform.Version) >= 30))) {
+      if (Platform.OS === 'ios') {
         const permission = await requestPermissionsAsync(true, [fresh.mediaType === 'video' ? 'video' : 'photo']);
         if (!permission.granted) throw Error('Allow saving photos in your phone settings.');
       }
+      await current();
       await Asset.create(file.uri);
+      return 'gallery';
     } else {
       if (!(await Sharing.isAvailableAsync())) throw Error('File saving is unavailable on this device.');
+      await current();
       await Sharing.shareAsync(file.uri, { dialogTitle: 'Save or share your file' });
+      return 'share';
     }
   } finally { if (file.exists) file.delete(); }
 }
