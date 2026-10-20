@@ -84,7 +84,8 @@
     "build:store:android": "npm run validate:release && npx eas-cli@latest build --platform android --profile production",
     "build:store:ios": "npm run validate:release && npx eas-cli@latest build --platform ios --profile production",
     "submit:android": "npx eas-cli@latest submit --platform android --profile production",
-    "submit:ios": "npx eas-cli@latest submit --platform ios --profile production"
+    "submit:ios": "npx eas-cli@latest submit --platform ios --profile production",
+    "eas-build-pre-install": "npm run validate:release"
   },
   "private": true
 }

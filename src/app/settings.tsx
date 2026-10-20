@@ -1,10 +1,8 @@
-import { useState } from 'react';
-import { Modal } from 'react-native';
 import { LaunchScreen } from '@/components/LaunchScreen';
 import { router } from 'expo-router';
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import Constants from 'expo-constants';
-import { Alert, ScrollView, Switch, Text, View } from 'react-native';
+import { Alert, Modal, ScrollView, Switch, Text, View } from 'react-native';
 import Slider from '@react-native-community/slider';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useExperience } from '@/providers/Experience';

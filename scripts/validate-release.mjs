@@ -16,5 +16,12 @@ if (config.projectId !== 'ileotaku-17a2d') errors.push('Production must share il
 if (!['https://ileotaku.com', 'https://www.ileotaku.com'].includes(env.EXPO_PUBLIC_API_ORIGIN || 'https://www.ileotaku.com')) errors.push('Production API origin must be https://www.ileotaku.com.');
 if ((env.EXPO_PUBLIC_CLOUDINARY_CLOUD_NAME || media.cloudName) !== media.cloudName || (env.EXPO_PUBLIC_CLOUDINARY_UPLOAD_PRESET || media.uploadPreset) !== media.uploadPreset) errors.push('Production clip uploads must use the website’s existing media service.');
 if (!/^[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}$/i.test(env.EAS_PROJECT_ID || eas.projectId || '')) errors.push('Link the Expo project first: npm run configure:expo -- YOUR_EAS_PROJECT_UUID');
+if (env.EAS_BUILD_PLATFORM === 'android' && env.EAS_BUILD_PROFILE === 'production') {
+  try {
+    if (!env.GOOGLE_SERVICES_JSON || !fs.existsSync(env.GOOGLE_SERVICES_JSON)) throw Error('missing');
+    const nativeFirebase = JSON.parse(fs.readFileSync(env.GOOGLE_SERVICES_JSON, 'utf8'));
+    if (nativeFirebase.project_info?.project_id !== config.projectId || String(nativeFirebase.project_info?.project_number) !== String(config.messagingSenderId) || !nativeFirebase.client?.some(client => client.client_info?.android_client_info?.package_name === 'com.ileotaku.mobile')) throw Error('mismatch');
+  } catch { errors.push('Set the matching GOOGLE_SERVICES_JSON file in the production EAS environment before building the Play app. It must belong to ileotaku-17a2d and com.ileotaku.mobile.'); }
+}
 if (errors.length) { console.error(errors.join('\n')); process.exit(1); }
 console.log('Release configuration matches IleOtaku’s existing backend.');

@@ -8,6 +8,10 @@ Source/configuration is prepared. There is no signed store binary or store listi
 2. Enrol at https://developer.apple.com/programs/enroll/. The published fee is US$99 per membership year, subject to regional pricing. Individual membership displays the individual's legal seller name; an eligible organization needs legal-entity verification and a D-U-N-S number. Use the account that should legally own ÍléOtaku.
 3. Keep `com.ileotaku.mobile` on both stores and the existing Expo project and Android upload keystore. Create the Play app and App Store Connect app record only in the verified owner accounts. Add collaborators through account roles rather than sharing passwords or private keys.
 
+## Deploy the companion first
+
+Web PR #37 is merged on `main` at `58599738a4cf60a0b254a4fcbab68c181286b943`. Its Vercel preview is ready, but the canonical domain still serves 404 for the new deletion page/API. Deploy web **main to Production** using the existing server environment, then verify `/delete-account` returns 200 and an unauthenticated `/api/account/deletion` returns 401 JSON. Do not use a preview host as the mobile API origin. The Vercel plugin is not connected in this session, so production deployment has not been performed here.
+
 ## Builds and upload
 
 | Goal | EAS profile | Output / behavior |
@@ -16,7 +20,7 @@ Source/configuration is prepared. There is no signed store binary or store listi
 | Test store behavior | `store-preview` | APK with external/digital checkout disabled |
 | Play/App Store release | `production` | Android AAB / signed iOS archive; checkout disabled |
 
-For a phone build from Expo's GitHub integration, select this PR's branch, Android, the appropriate profile and an empty base directory. Keep the existing `GOOGLE_SERVICES_JSON` in preview. Add the matching Firebase Android file to the **production** EAS environment before a store build. After enabling Play App Signing, register its app-signing SHA-1 in Firebase/Google OAuth; the upload-key fingerprint alone does not identify Play-installed builds. Reuse the package and existing project; do not create a second Firebase backend.
+For a phone build from Expo's GitHub integration, select this PR's branch, Android, the appropriate profile and an empty base directory. Keep the existing `GOOGLE_SERVICES_JSON` in preview. Add the matching Firebase Android file to the **production** EAS environment before a store build. An EAS pre-install check rejects a missing file or a file for a different project/package so the Play binary cannot silently lose push configuration. After enabling Play App Signing, register its app-signing SHA-1 in Firebase/Google OAuth; the upload-key fingerprint alone does not identify Play-installed builds. Reuse the package and existing project; do not create a second Firebase backend.
 
 After `npx eas-cli@latest login`, the prepared commands are:
 
@@ -39,7 +43,7 @@ StoreKit / Google Play Billing, receipt verification, restore purchases and rene
 
 Email/password remains available. On iOS store builds, Google sign-in is hidden until Apple sign-in is enabled. Android Google sign-in is retained. The native Apple button uses Apple's official control and nonce-bound Firebase authentication.
 
-After Apple membership is active, enable the Sign in with Apple capability for `com.ileotaku.mobile`, enable Apple in the existing Firebase project's Authentication providers, and configure its Apple team/key credentials there. Set `EXPO_PUBLIC_APPLE_SIGN_IN_ENABLED=1` in EAS only after testing on a real iPhone. For deletion-token revocation, configure the web server's `APPLE_CLIENT_ID` (native bundle ID), `APPLE_TEAM_ID`, `APPLE_KEY_ID`, and `APPLE_PRIVATE_KEY` as secrets. These never belong in EXPO_PUBLIC variables or the repository. Web Apple sign-in uses its Services ID; if that is enabled, keep its client identity separate from the native bundle ID when revoking tokens. Test account linking explicitly; matching email addresses must not silently merge identities.
+After Apple membership is active, enable the Sign in with Apple capability for `com.ileotaku.mobile`, enable Apple in the existing Firebase project's Authentication providers, and configure its Apple team/key credentials there. Set `EXPO_PUBLIC_APPLE_SIGN_IN_ENABLED=1` in EAS only after testing on a real iPhone. For deletion-token revocation, configure the web server's `APPLE_CLIENT_ID` (native bundle ID), `APPLE_TEAM_ID`, `APPLE_KEY_ID`, and `APPLE_PRIVATE_KEY` as secrets. These never belong in EXPO_PUBLIC variables or the repository. If web Apple sign-in uses a Services ID, configure that separately as the server secret `APPLE_WEB_CLIENT_ID` so token revocation uses the correct client. Test account linking explicitly; matching email addresses must not silently merge identities.
 
 ## Mandatory review/operations gates
 

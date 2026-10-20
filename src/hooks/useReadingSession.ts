@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { AppState } from 'react-native';
 import { useIsFocused } from 'expo-router';
-import { arrayUnion, collection, doc, runTransaction, setDoc, updateDoc } from 'firebase/firestore';
+import { collection, doc, runTransaction, setDoc, updateDoc } from 'firebase/firestore';
 import { firebase } from '@/lib/firebase';
 
 /** Same history/current-activity contracts as web, counting foreground reading time only. */
@@ -24,7 +24,7 @@ export function useReadingSession(uid: string | undefined, workId: string, title
         if (!owns()) return;
         if (reading) {
           await setDoc(activity, { seriesId: workId, seriesTitle: title, chapterId, chapterTitle: chapterLabel, coverImage: coverURL, isReading: true, startedAt: started, lastUpdatedAt: timestamp, nativeSessionId: history.id });
-          if (owns()) await updateDoc(doc(db, 'users', uid!), { streakDays: arrayUnion(timestamp.slice(0, 10)), lastActiveAt: timestamp });
+          if (owns()) await updateDoc(doc(db, 'users', uid!), { lastActiveAt: timestamp });
         } else await runTransaction(db, async tx => { const row = await tx.get(activity); if (owns() && row.exists() && row.data().nativeSessionId === history.id) tx.update(activity, { isReading: false, lastUpdatedAt: timestamp }); });
       });
       // Telemetry is best-effort; a failed history write cannot strand the reader.

@@ -1,0 +1,22 @@
+# Mobile 0.10.0 — eye launch, reading parity and store preparation
+
+Source branch: `codex/eye-parity-store-20261020`, PR https://github.com/IleOtaku/ileotaku-mobile/pull/12. Mobile 0.9.0 is merged; the owner reported it working apart from active All-filter visibility. This pass needs a new native build because it adds splash-screen and Apple-authentication modules.
+
+## Verified
+
+- TypeScript and lint pass. The complete suite has **109 passing tests, zero failures and one existing skipped R8 test** (external `WEBRTC_AAR`/`R8_JAR` inputs unavailable).
+- Launch tests cover layout-before-native-hide, finite exit, reduced motion, stalled resources and background exit. The shared selected chip retains its label and intrinsic sizing for every accent. The eye SVG's open frame was rendered and inspected; this is a design preview, not physical-phone acceptance or a store screenshot.
+- Collection tests apply reorder operations to fresh state and preserve concurrent additions. Store distributions reject card and coin checkout before network/browser calls. Reading measurements pause in the background, do not overwrite a newer device's activity on exit, and never write protected reward fields.
+- A live test on two disposable accounts verified collection create/edit/order, private access denial, public visibility, follow/unfollow, history write/read/clear and reading activity. Both Auth accounts and every Firestore fixture were removed. The test exposed a forbidden client streak write; it was removed without weakening reward rules.
+- Clean Android prebuild and native camera/microphone permission validation pass. iOS native prebuild passes. Android/iOS Hermes exports pass; both final production-profile exports also pass. Production manifest resolves to version `0.10.0`, `distribution: store`, and package/bundle ID `com.ileotaku.mobile`.
+- The companion web deletion flow is merged in https://github.com/IleOtaku/Ileotaku/pull/37. Eight server behavioral tests, strict targeted server TypeScript and its whole-app Vercel preview build pass. No Firestore rule/index migration is required for the new native reading paths. The canonical live domain still returned 404 for `/delete-account` and `/api/account/deletion` after merge; a production deployment of web main `58599738a4cf60a0b254a4fcbab68c181286b943` is required before accepting this flow on a phone. A successful preview is not a production deployment.
+
+## Signed-build and phone acceptance
+
+No new signed APK, AAB or iOS archive is claimed. EAS is not authenticated from this session. Build this source branch from the existing Expo project, Android, profile `preview`, empty base directory, to test the normal APK. Use `store-preview` to exercise production checkout restrictions in an installable APK.
+
+Check all All/genre filter labels, fresh launch and Settings replay, system reduced motion, backgrounding during launch, cold start with slow network, full-size accessibility text, public/private collections across two accounts, history/time tracking, reports and feedback, and request/cancel deletion. Repeat voice-note, calls, push and gallery acceptance because this is a new native binary. Test Apple sign-in/linking/revocation on a real iPhone only after the actual provider configuration exists.
+
+## Store release gates
+
+Neither developer account exists yet. `docs/STORE_RELEASE.md` contains account/build/upload steps, `store/` contains copy and a data inventory, and `docs/WEB_MOBILE_PARITY.md` records the remaining web gaps. Apple/Google billing is not implemented; store builds are consumption-only and require a business-model review before paid release. Account deletion is a real request processed manually within 30 days; adopt and test the staff erasure/confirmation process before store submission. Screenshots, review access, required Play testing and store approval are still pending.

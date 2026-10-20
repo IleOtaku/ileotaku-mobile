@@ -87,3 +87,43 @@ test('Store distributions reject card and coin checkout before opening a browser
     await assert.rejects(library.purchaseByCoins('alpha', { item: 'verification' }), /store version/); assert.equal(calls, 0);
   }
 });
+test('Reading sessions count foreground time, preserve another session, and never write protected reward fields', async () => {
+  let clock = 1000, onState, onTimer, activity = {}, cleared = 0;
+  const writes = [], auth = { currentUser: { uid: 'alpha' } };
+  class Clock extends Date { constructor(value = clock) { super(value); } static now() { return clock; } }
+  const sdk = {
+    collection: (_, ...parts) => ({ path: parts.join('/') }),
+    doc: (parent, ...parts) => parts.length ? { path: parts.join('/') } : { path: parent.path + '/session', id: 'session' },
+    setDoc: async (ref, value) => { writes.push({ ref, value }); if (ref.path.endsWith('/current')) activity = value; },
+    updateDoc: async (ref, value) => writes.push({ ref, value }),
+    runTransaction: async (_, fn) => fn({ get: async () => ({ exists: () => true, data: () => activity }), update: (_, value) => { activity = { ...activity, ...value }; cleared++; } }),
+  };
+  const { useReadingSession } = load('src/hooks/useReadingSession.ts', {
+    react: React, 'react-native': { AppState: { currentState: 'active', addEventListener: (_, fn) => { onState = fn; return { remove() {} }; } } },
+    'expo-router': { useIsFocused: () => true }, 'firebase/firestore': sdk, '@/lib/firebase': { firebase: () => ({ auth, db: {} }) },
+  }, { Date: Clock, setInterval: fn => { onTimer = fn; return 1; }, clearInterval() {} });
+  function Probe() { useReadingSession('alpha', 'world', 'A world', '', 'chapter', 'A chapter'); return null; }
+  const drain = async () => { for (let i = 0; i < 15; i++) await Promise.resolve(); };
+  let root; await act(async () => { root = create(React.createElement(Probe)); await drain(); });
+  clock += 60000; await act(async () => { onTimer(); await drain(); });
+  clock += 0; await act(async () => { onState('background'); await drain(); });
+  clock += 300000; await act(async () => { onState('active'); await drain(); });
+  clock += 15000; await act(async () => { onTimer(); await drain(); });
+  assert.equal(writes.filter(write => write.ref.path.includes('/history/')).at(-1).value.readingTimeMinutes, 1.25);
+  assert.ok(writes.every(write => !['streakDays', 'coins', 'isPlatinum'].some(key => Object.hasOwn(write.value, key))));
+  activity = { ...activity, nativeSessionId: 'another-device' }; const before = cleared;
+  await act(async () => { root.unmount(); await drain(); }); assert.equal(cleared, before);
+});
+test('Production Android validation rejects missing or mismatched Firebase files before an EAS build', () => {
+  const fs = require('node:fs'), os = require('node:os'), path = require('node:path'), { spawnSync } = require('node:child_process');
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'ileotaku-store-qa-')), file = path.join(folder, 'google-services.json'), settings = require('../config/firebase.public.json');
+  const env = { ...process.env, EAS_BUILD_PLATFORM: 'android', EAS_BUILD_PROFILE: 'production', GOOGLE_SERVICES_JSON: file };
+  const run = () => spawnSync(process.execPath, ['scripts/validate-release.mjs'], { env, encoding: 'utf8' });
+  try {
+    assert.equal(run().status, 1);
+    const config = { project_info: { project_id: settings.projectId, project_number: settings.messagingSenderId }, client: [{ client_info: { android_client_info: { package_name: 'wrong.package' } } }] };
+    fs.writeFileSync(file, JSON.stringify(config)); assert.equal(run().status, 1);
+    config.client[0].client_info.android_client_info.package_name = 'com.ileotaku.mobile';
+    fs.writeFileSync(file, JSON.stringify(config)); const good = run(); assert.equal(good.status, 0, good.stderr);
+  } finally { fs.rmSync(folder, { recursive: true, force: true }); }
+});
