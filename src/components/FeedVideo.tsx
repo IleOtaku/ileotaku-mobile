@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useMemo , useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, DeviceEventEmitter, Pressable, StyleSheet, Text, View } from 'react-native';
 import Slider from '@react-native-community/slider';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -7,9 +7,12 @@ import { GestureDetector, useExclusiveGestures, useTapGesture } from 'react-nati
 import { useExperience } from '@/providers/Experience';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { clock } from '@/lib/messagePresentation';
-import { colors as c, fonts as f } from '@/lib/theme';
+import { type Colors, useColors, fonts as f } from '@/lib/theme';
 import { MotionPressable } from './Motion';
 export function FeedVideo({ url, active, muted, onDoubleTap, onSeeking }: { url: string; active: boolean; muted: boolean; onDoubleTap?: () => void; onSeeking?: (value: boolean) => void }) {
+  const c = useColors();
+  const styles = useMemo(() => createStyles(c), [c]);
+
   const { preferences, haptic } = useExperience(), insets = useSafeAreaInsets();
   const [intent, setIntent] = useState<boolean | null>(null), [time, setTime] = useState(0), [duration, setDuration] = useState(0), [error, setError] = useState(''), [loading, setLoading] = useState(true);
   const [seeking, setSeeking] = useState(false), [speed, setSpeed] = useState(1), [fit, setFit] = useState<'contain' | 'cover'>('contain'), [tools, setTools] = useState(false), [boosting, setBoosting] = useState(false);
@@ -43,4 +46,4 @@ export function FeedVideo({ url, active, muted, onDoubleTap, onSeeking }: { url:
     <Pressable accessibilityRole="button" accessibilityLabel="Playback tools. Hold for double speed" onPress={() => setTools(!tools)} onLongPress={() => { setBoosting(true); haptic(); }} onPressOut={() => setBoosting(false)} style={[styles.tool, { position: 'absolute', bottom: Math.max(insets.bottom, 8) + 24, left: 18, width: 54, backgroundColor: boosting ? c.gold : '#15110ed9' }]}><Text style={[styles.mini, { color: boosting ? c.bg : c.goldLight }]}>{boosting ? '2×' : `${speed}×`}</Text></Pressable>
   </View>;
 }
-const styles = StyleSheet.create({ center: { position: 'absolute', top: '43%', alignSelf: 'center', borderRadius: 32, backgroundColor: '#0009', padding: 20, alignItems: 'center' }, tools: { flexDirection: 'row', alignSelf: 'flex-start', backgroundColor: '#15110eea', borderRadius: 22, borderWidth: 1, borderColor: '#ffffff18', padding: 3 }, tool: { minWidth: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 3 }, mini: { fontFamily: f.semibold, color: c.text, fontSize: 12 }, time: { fontFamily: f.semibold, color: c.text, fontSize: 11, fontVariant: ['tabular-nums'] } });
+const createStyles = (c: Colors) => StyleSheet.create({ center: { position: 'absolute', top: '43%', alignSelf: 'center', borderRadius: 32, backgroundColor: '#0009', padding: 20, alignItems: 'center' }, tools: { flexDirection: 'row', alignSelf: 'flex-start', backgroundColor: '#15110eea', borderRadius: 22, borderWidth: 1, borderColor: '#ffffff18', padding: 3 }, tool: { minWidth: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 3 }, mini: { fontFamily: f.semibold, color: c.text, fontSize: 12 }, time: { fontFamily: f.semibold, color: c.text, fontSize: 11, fontVariant: ['tabular-nums'] } });

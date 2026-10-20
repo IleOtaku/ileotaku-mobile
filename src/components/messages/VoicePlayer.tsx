@@ -11,7 +11,7 @@ import { useFocusEffect } from "expo-router";
 import Slider from "@react-native-community/slider";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { clock } from "@/lib/messagePresentation";
-import { colors as c, fonts as f } from "@/lib/theme";
+import { useColors, fonts as f } from "@/lib/theme";
 import { MotionPressable } from "../Motion";
 export function VoicePlayer({
   uri,
@@ -24,7 +24,9 @@ export function VoicePlayer({
   waveform?: number[];
   active?: boolean;
 }) {
-  const player = useAudioPlayer(voicePlaybackUrl(uri)),
+  const c = useColors();
+
+  const player = useAudioPlayer(voicePlaybackUrl(uri), { updateInterval: 100 }),
     status = useAudioPlayerStatus(player),
     [speed, setSpeed] = useState(1);
   useEffect(() => {
@@ -58,13 +60,16 @@ export function VoicePlayer({
   }, [player, uri]);
   return (
     <View style={{ width: 225, gap: 4 }}>
+      {!!status.error && <Text accessibilityRole="alert" style={{ color: c.danger, fontSize: 11 }}>Couldn’t load this recording. Tap to retry.</Text>}
       <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
         <MotionPressable
           accessibilityLabel={
             status.playing ? "Pause voice note" : "Play voice note"
           }
+          disabled={!active || (!status.isLoaded && !status.error)}
           onPress={async () => {
-            if (audioActivity()) return;
+            if (status.error) { player.replace(voicePlaybackUrl(uri)); return; }
+            if (audioActivity()) { Alert.alert('Audio is busy', 'Finish your recording or call before playing a voice note.'); return; }
             try {
             DeviceEventEmitter.emit("ileotaku:voice-focus", uri);
             await setAudioModeAsync({
@@ -76,7 +81,7 @@ export function VoicePlayer({
             else {
               if (
                 status.didJustFinish ||
-                status.currentTime >= status.duration - 0.1
+                (status.duration > 0 && status.currentTime >= status.duration - 0.1)
               )
                 await player.seekTo(0);
               player.play();
@@ -95,7 +100,7 @@ export function VoicePlayer({
           }}
         >
           <Ionicons
-            name={status.playing ? "pause" : "play"}
+            name={status.error ? 'refresh' : !status.isLoaded ? 'hourglass-outline' : status.playing ? 'pause' : 'play'}
             color={c.goldLight}
             size={23}
           />

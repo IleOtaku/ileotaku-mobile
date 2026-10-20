@@ -12,12 +12,14 @@ import {
 } from '@/lib/notifications';
 import { appDestination } from '@/lib/appLinks';
 import { readableError, safeMediaUrl } from '@/lib/policy';
-import { colors as c } from '@/lib/theme';
+import { useColors } from '@/lib/theme';
 import type { AppNotification } from '@/shared/webTypes';
 import { Avatar } from '@/components/Avatar';
 import { MotionPressable } from '@/components/Motion';
 import { Button, Label, Notice, type } from '@/components/ui';
 export default function Notifications() {
+  const c = useColors();
+
   const { user } = useSession(),
     social = useSocial(),
     [busy, setBusy] = useState(false),
@@ -114,7 +116,7 @@ export default function Notifications() {
               flexDirection: 'row',
               gap: 13,
               borderWidth: 1,
-              borderColor: item.isRead ? c.border : '#d4a84360',
+              borderColor: item.isRead ? c.border : c.gold + '60',
               backgroundColor: item.isRead ? c.surface : '#2a2115',
               borderRadius: 22,
               padding: 17,

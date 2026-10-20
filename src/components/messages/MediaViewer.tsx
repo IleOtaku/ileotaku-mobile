@@ -1,6 +1,7 @@
+import { exportableMessage, exportSharedMessage } from '@/lib/messageExport';
+import { Alert , AppState, Modal, Text, View } from 'react-native';
 import { VoicePlayer } from './VoicePlayer';
 import { useEffect, useState } from 'react';
-import { AppState, Modal, Text, View } from 'react-native';
 import { Image } from 'expo-image';
 import { usePreventScreenCapture } from 'expo-screen-capture';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -12,7 +13,7 @@ import {
   recordMessageView,
 } from '@/lib/messages';
 import { readableError, safeMediaUrl } from '@/lib/policy';
-import { colors as c } from '@/lib/theme';
+import { useColors } from '@/lib/theme';
 import type { DMMessage } from '@/shared/webTypes';
 import { FeedVideo } from '../FeedVideo';
 import { Busy, Button, type } from '../ui';
@@ -25,7 +26,10 @@ export function MediaViewer({
   uid: string;
   close: () => void;
 }) {
+  const c = useColors();
+
   usePreventScreenCapture('ileotaku-protected-viewer');
+  const [saving, setSaving] = useState(false);
   const [urls, setUrls] = useState<string[]>([]),
     [index, setIndex] = useState(0),
     [error, setError] = useState(''),
@@ -201,6 +205,7 @@ export function MediaViewer({
             />
           </View>
         )}
+        {!loading && !!uri && exportableMessage(message, uid) && <View style={{ padding: 16, gap: 10 }}><Button secondary title={['image', 'video', 'gif'].includes(message.mediaType || '') ? 'Save to photos' : 'Save or share file'} loading={saving} onPress={() => { if (saving) return; setSaving(true); void exportSharedMessage(message, uid, uri, true).then(() => { if (['image', 'video', 'gif'].includes(message.mediaType || '')) Alert.alert('Saved to photos'); }).catch(error => Alert.alert('Media could not save', readableError(error))).finally(() => setSaving(false)); }} /></View>}
         {message.viewSettings && (
           <Text
             style={[

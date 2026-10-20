@@ -7,7 +7,7 @@ import { useSession } from '@/providers/Session';
 import { libraryWorks, saveToLibrary } from '@/lib/data';
 import { filterLibrary, readingStatus } from '@/lib/experience';
 import { useLoad } from '@/hooks/useLoad';
-import { colors as c, fonts as f } from '@/lib/theme';
+import { useColors, fonts as f } from '@/lib/theme';
 import { Busy, IconButton, Label, Notice, type, WorkCard } from '@/components/ui';
 import { MotionPressable, Reveal } from '@/components/Motion';
 import { ContinueReading } from '@/components/discovery/ContinueReading';
@@ -15,6 +15,8 @@ import { readableError } from '@/lib/policy';
 import type { PublishedSeries } from '@/shared/webTypes';
 const statuses = ['All', 'Reading', 'Unread', 'Finished'] as const;
 export default function Library() {
+  const c = useColors();
+
   const { user, profile } = useSession();
   const [status, setStatus] = useState<string>('All'), [search, setSearch] = useState(''), [sort, setSort] = useState<'recent' | 'title'>('recent');
   const ids = profile?.readingList ?? [];

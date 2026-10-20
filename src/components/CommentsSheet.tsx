@@ -7,13 +7,15 @@ import { router } from 'expo-router';
 import { useSession } from '@/providers/Session';
 import { useExperience } from '@/providers/Experience';
 import { addComment, blockedAuthors, likeComment, removeComment, subscribeComments } from '@/lib/social';
-import { colors as c, fonts as f } from '@/lib/theme';
+import { useColors, fonts as f } from '@/lib/theme';
 import { readableError } from '@/lib/policy';
 import { Busy, Button, type } from './ui';
 import { Avatar } from './Avatar';
 import { MotionPressable } from './Motion';
 import type { CreatorPost, FeedComment } from '@/shared/webTypes';
 export function CommentsSheet({ post, close }: { post: CreatorPost; close: () => void }) {
+  const c = useColors();
+
   const { user, profile } = useSession(), uid = user?.uid, { reducedMotion, haptic } = useExperience();
   const [comments, setComments] = useState<FeedComment[]>([]), [loading, setLoading] = useState(true), [error, setError] = useState(''), [text, setText] = useState(''), [reply, setReply] = useState<FeedComment | null>(null), [sending, setSending] = useState(false), [busyId, setBusyId] = useState('');
   const input = useRef<ComponentRef<typeof TextInput>>(null), submitting = useRef(false);

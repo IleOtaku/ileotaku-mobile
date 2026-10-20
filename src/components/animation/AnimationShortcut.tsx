@@ -2,7 +2,7 @@ import { Text, View } from 'react-native';
 import { router } from 'expo-router';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { LinearGradient } from 'expo-linear-gradient';
-import { colors as c } from '@/lib/theme';
+import { useColors } from '@/lib/theme';
 import { MotionPressable } from '../Motion';
 import { type } from '../ui';
 
@@ -11,6 +11,8 @@ export function AnimationShortcut({
 }: {
   beforeNavigate?: () => void;
 }) {
+  const c = useColors();
+
   return (
     <MotionPressable
       accessibilityLabel="Open the animation screening room"

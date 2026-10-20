@@ -1,3 +1,4 @@
+import { ThemeProvider } from '@/providers/Theme';
 import { ReadingReminder } from '@/providers/Reminders';
 import { SoundsProvider } from '@/providers/Sounds';
 import { PushProvider } from '@/providers/Push';
@@ -14,7 +15,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { ExperienceProvider, useExperience } from '@/providers/Experience';
 import { View } from 'react-native';
 import { SessionProvider, useSession } from '@/providers/Session';
-import { colors as c } from '@/lib/theme';
+import { useColors } from '@/lib/theme';
 import { Busy, Notice } from '@/components/ui';
 import { firebaseReady } from '@/lib/config';
 import { signOut } from 'firebase/auth';
@@ -23,17 +24,23 @@ import { BackAffordance } from '@/components/BackAffordance';
 import { Onboarding } from '@/components/Onboarding';
 
 function Navigation() {
+  const c = useColors();
+
   const { profile } = useSession();
   const { reducedMotion } = useExperience();
   if (profile?.isBanned) return <Notice title="Account unavailable" detail="Contact IleOtaku support to appeal this account restriction." action="Sign out" onAction={() => { void signOut(firebase().auth); }} />;
   return <><Stack screenOptions={{ animation: reducedMotion ? 'none' : 'slide_from_right', header: () => <BackAffordance />, contentStyle: { backgroundColor: c.bg }, headerShadowVisible: false, animationDuration: 260 }}><Stack.Screen name="(tabs)" options={{ headerShown: false }} /><Stack.Screen name="auth" options={{ title: '', presentation: 'modal' }} /><Stack.Screen name="work/[id]" options={{ title: 'Discover' }} /><Stack.Screen name="read/[workId]/[chapterId]" options={{ title: 'Reading' }} /><Stack.Screen name="settings" options={{ title: 'Make yourself at home' }} /><Stack.Screen name="creator/[uid]" options={{ title: 'Creator' }} /><Stack.Screen name="saved" options={{ title: 'Saved moments' }} /><Stack.Screen name="studio" options={{ title: 'Clip Studio' }} /><Stack.Screen name="invite/[code]" options={{ title: 'Join a circle' }} /><Stack.Screen name="calls" options={{ title: "Your calls" }} /><Stack.Screen name="chat-media/[id]" options={{ title: "Shared moments" }} /><Stack.Screen name="story-create" options={{ title: "Your story" }} /><Stack.Screen name="stories/[uid]" options={{ headerShown: false }} /><Stack.Screen name="messages" options={{ headerShown: false }} /><Stack.Screen name="chat/[id]" options={{ headerShown: false }} /><Stack.Screen name="admin" options={{ headerShown: false }} /><Stack.Screen name="creator-studio" options={{ title: 'Your writing room' }} /><Stack.Screen name="animations" options={{ title: 'The screening room' }} /><Stack.Screen name="animation/[id]" options={{ title: 'Now showing' }} /><Stack.Screen name="animation-studio" options={{ title: 'Animation Studio', animation: reducedMotion ? 'none' : 'fade_from_bottom' }} /><Stack.Screen name="animation-edit/[id]" options={{ title: 'Your animation' }} /><Stack.Screen name="writing/[id]" options={{ title: 'Your work' }} /><Stack.Screen name="compose" options={{ title: 'Make a moment', animation: reducedMotion ? 'none' : 'fade_from_bottom' }} /><Stack.Screen name="feed-search" options={{ title: 'Find your spark' }} /><Stack.Screen name="moment/[id]" options={{ title: 'A shared moment' }} /><Stack.Screen name="notifications" options={{ title: 'Your activity' }} /><Stack.Screen name="verification" options={{ title: 'Creator verification' }} /></Stack><Onboarding /></>;
 }
 export default function RootLayout() {
+  const c = useColors();
+
   const [loaded, error] = useFonts({ Syne_500Medium, Syne_700Bold, NotoSans_400Regular, NotoSans_600SemiBold });
-  return <GestureHandlerRootView style={{ flex: 1, backgroundColor: c.bg }}><ExperienceProvider><StatusBar style="light" />{!loaded && !error ? <Busy /> : !firebaseReady ? <Notice title="Your next world is almost here." detail="IleOtaku’s native app is being prepared. Please check back soon." /> : <SessionProvider><SocialProvider><SoundsProvider><PushProvider><CallingProvider><ReadingReminder /><Navigation /></CallingProvider></PushProvider></SoundsProvider></SocialProvider></SessionProvider>}</ExperienceProvider></GestureHandlerRootView>;
+  return <GestureHandlerRootView style={{ flex: 1, backgroundColor: c.bg }}><ExperienceProvider><StatusBar style="light" />{!loaded && !error ? <Busy /> : !firebaseReady ? <Notice title="Your next world is almost here." detail="IleOtaku’s native app is being prepared. Please check back soon." /> : <SessionProvider><ThemeProvider><SocialProvider><SoundsProvider><PushProvider><CallingProvider><ReadingReminder /><Navigation /></CallingProvider></PushProvider></SoundsProvider></SocialProvider></ThemeProvider></SessionProvider>}</ExperienceProvider></GestureHandlerRootView>;
 }
 
 export function ErrorBoundary({ retry }: ErrorBoundaryProps) {
+  const c = useColors();
+
   return <View style={{ flex: 1, backgroundColor: c.bg }}><Notice title="Let’s try that again." detail="This screen couldn’t load. Your account and library are safe." action="Reload screen" onAction={() => { void retry(); }} /></View>;
 }
 

@@ -64,7 +64,7 @@ import { useSession } from "./Session";
 import { Avatar } from "@/components/Avatar";
 import { AmbientOrbits } from "@/components/AmbientOrbits";
 import { CallVideo } from "@/components/calls/CallVideo";
-import { colors as c, fonts as f } from "@/lib/theme";
+import { useColors, fonts as f } from "@/lib/theme";
 import { Button, type } from "@/components/ui";
 interface Session extends CallUpdate {
   id: string;
@@ -103,6 +103,8 @@ export function CallingProvider({ children }: PropsWithChildren) {
   return <ScopedCalling key={user?.uid || "guest"}>{children}</ScopedCalling>;
 }
 function ScopedCalling({ children }: PropsWithChildren) {
+  const c = useColors();
+
   const { user, profile } = useSession(),
     uid = user?.uid,
     blocks = useOwnBlocks(uid);
@@ -489,7 +491,7 @@ function ScopedCalling({ children }: PropsWithChildren) {
                   alignItems: "center",
                 }}
               >
-                <Text style={type.label}>
+                <Text style={{ ...type.label, color: c.gold }}>
                   ILEOTAKU ·{" "}
                   {session.group
                     ? "CIRCLE CALL"
@@ -700,6 +702,8 @@ function Control({
   icon: React.ComponentProps<typeof Ionicons>["name"];
   onPress(): void;
 }) {
+  const c = useColors();
+
   return (
     <Pressable
       accessibilityRole="button"
@@ -729,6 +733,8 @@ function Incoming({
   answer(): void;
   decline(): void;
 }) {
+  const c = useColors();
+
   const ringtone = useAudioPlayer(soundSources.ringtone);
   const { preferences } = useExperience();
   useEffect(() => {
@@ -756,7 +762,7 @@ function Incoming({
           alignItems: "center",
         }}
       >
-        <Text style={type.label}>
+        <Text style={{ ...type.label, color: c.gold }}>
           {group
             ? "YOUR CIRCLE IS CALLING"
             : video

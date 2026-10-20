@@ -1,7 +1,7 @@
 import { Text, View } from 'react-native';
 import { Image } from 'expo-image';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { colors as c } from '@/lib/theme';
+import { useColors } from '@/lib/theme';
 import type { MessageAttachment } from '@/lib/messageMedia';
 import { FeedVideo } from '../FeedVideo';
 import { VoicePlayer } from './VoicePlayer';
@@ -27,6 +27,8 @@ export function AttachmentPreview({
   progress: number;
   send: () => void;
 }) {
+  const c = useColors();
+
   return (
     <View style={{ gap: 18 }}>
       {attachment.kind === 'image' ? (

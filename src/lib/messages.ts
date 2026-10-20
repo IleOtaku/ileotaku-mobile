@@ -1355,7 +1355,7 @@ export async function clearConversationForUser(
 
 export interface WallpaperInput {
   wallpaperUrl: string;
-  wallpaperType: 'color' | 'gradient' | 'image';
+  wallpaperType: 'color' | 'gradient' | 'image' | 'video';
   wallpaperBlur: boolean;
   setBy: string;
 }

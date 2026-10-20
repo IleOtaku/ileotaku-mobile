@@ -4,9 +4,11 @@ import * as Notifications from "expo-notifications";
 import { AndroidImportance } from "expo-notifications";
 import { usePush } from "@/providers/Push";
 import { useSession } from "@/providers/Session";
-import { colors as c } from "@/lib/theme";
+import { useColors } from "@/lib/theme";
 import { Button, Label, type } from "./ui";
 export function PushSettings() {
+  const c = useColors();
+
   const push = usePush(),
     { user } = useSession();
   const [testResult, setTestResult] = useState("");

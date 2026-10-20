@@ -4,8 +4,10 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { useStories } from "@/hooks/useStories";
 import { useSession } from "@/providers/Session";
 import { Avatar } from "../Avatar";
-import { colors as c, fonts as f } from "@/lib/theme";
+import { useColors, fonts as f } from "@/lib/theme";
 export function StoriesBar() {
+  const c = useColors();
+
   const { user, profile } = useSession(),
     { stories } = useStories();
   if (!user) return null;

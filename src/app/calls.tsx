@@ -20,7 +20,7 @@ import { useLoad } from "@/hooks/useLoad";
 import { Avatar } from "@/components/Avatar";
 import { Button, Busy, Notice, type } from "@/components/ui";
 import { clock } from "@/lib/messagePresentation";
-import { colors as c } from "@/lib/theme";
+import { useColors } from "@/lib/theme";
 export default function Calls() {
   const { user } = useSession();
   return user ? (
@@ -34,6 +34,8 @@ export default function Calls() {
   );
 }
 function History({ uid }: { uid: string }) {
+  const c = useColors();
+
   const [incoming, setIncoming] = useState<DirectCall[]>([]),
     [outgoing, setOutgoing] = useState<DirectCall[]>([]),
     [loading, setLoading] = useState(true),

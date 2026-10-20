@@ -78,6 +78,7 @@ const config: ExpoConfig = {
     "expo-font",
     "expo-document-picker",
     "expo-sharing",
+    ["expo-media-library", { photosPermission: false, savePhotosPermission: "Save media you choose from your conversations.", granularPermissions: ["photo", "video"] }],
     [
       "expo-image-picker",
       {

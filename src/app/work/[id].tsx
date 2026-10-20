@@ -11,9 +11,11 @@ import { useLoad } from '@/hooks/useLoad';
 import { useSession } from '@/providers/Session';
 import { MotionPressable, Reveal } from '@/components/Motion';
 import { Busy, Button, Label, Notice, type } from '@/components/ui';
-import { colors as c, fonts as f } from '@/lib/theme';
+import { useColors, fonts as f } from '@/lib/theme';
 import { isPublicContent, readableError, safeMediaUrl } from '@/lib/policy';
 export default function WorkDetail() {
+  const c = useColors();
+
   const { id } = useLocalSearchParams<{ id: string }>();
   const { user, profile } = useSession();
   const [saving, setSaving] = useState(false), [sharing, setSharing] = useState(false);

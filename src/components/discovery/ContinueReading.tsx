@@ -6,11 +6,13 @@ import { useSession } from '@/providers/Session';
 import { useLoad } from '@/hooks/useLoad';
 import { libraryWorks } from '@/lib/data';
 import { recentReads } from '@/lib/experience';
-import { colors as c, fonts as f } from '@/lib/theme';
+import { useColors, fonts as f } from '@/lib/theme';
 import { safeMediaUrl } from '@/lib/policy';
 import { MotionPressable } from '@/components/Motion';
 import { type } from '@/components/ui';
 export function ContinueReading() {
+  const c = useColors();
+
   const { user, profile } = useSession();
   const ids = recentReads(profile?.readingProgress).slice(0, 6).map(([id]) => id);
   const load = useLoad(() => user && ids.length ? libraryWorks(ids, profile?.isAdult) : Promise.resolve([]), `${user?.uid ?? 'guest'}:${ids.join(',')}:${profile?.isAdult}`);

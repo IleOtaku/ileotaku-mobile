@@ -11,7 +11,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useExperience } from '@/providers/Experience';
-import { colors as c, fonts as f } from '@/lib/theme';
+import { useColors, fonts as f } from '@/lib/theme';
 import { MotionPressable } from './Motion';
 export function NativeSheet({
   title,
@@ -19,6 +19,8 @@ export function NativeSheet({
   children,
   scroll = true,
 }: PropsWithChildren<{ title: string; close: () => void; scroll?: boolean }>) {
+  const c = useColors();
+
   const { reducedMotion } = useExperience(),
     insets = useSafeAreaInsets();
   return (

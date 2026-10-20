@@ -7,7 +7,7 @@ import { useSession } from "@/providers/Session";
 import { conversationAssets, type AssetKind } from "@/lib/conversationAssets";
 import { useLoad } from "@/hooks/useLoad";
 import { readableError, safeMediaUrl } from "@/lib/policy";
-import { colors as c } from "@/lib/theme";
+import { useColors } from "@/lib/theme";
 import type { DMMessage } from "@/shared/webTypes";
 import { VoicePlayer } from "@/components/messages/VoicePlayer";
 import { MediaViewer } from "@/components/messages/MediaViewer";
@@ -26,6 +26,8 @@ export default function Assets() {
   );
 }
 function Browser({ id, uid }: { id: string; uid: string }) {
+  const c = useColors();
+
   const [kind, setKind] = useState<AssetKind>("Media"),
     [extra, setExtra] = useState<DMMessage[]>([]),
     [cursor, setCursor] = useState<QueryDocumentSnapshot>(),
@@ -99,7 +101,7 @@ function Browser({ id, uid }: { id: string; uid: string }) {
       ) : (
         <FlatList
           data={items}
-          keyExtractor={(item) => item.id}
+          keyExtractor={(item) => `${item.id}:${item.mediaUrl || ""}`}
           contentContainerStyle={{ padding: 20, gap: 14, paddingBottom: 50 }}
           renderItem={({ item }) => (
             <Pressable

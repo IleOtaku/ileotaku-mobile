@@ -11,7 +11,7 @@ import {
 } from '@/lib/messages';
 import { searchUsers } from '@/lib/people';
 import { readableError } from '@/lib/policy';
-import { colors as c } from '@/lib/theme';
+import { useColors } from '@/lib/theme';
 import type { UserProfile } from '@/shared/webTypes';
 import { NativeSheet } from '../NativeSheet';
 import { Avatar } from '../Avatar';
@@ -27,6 +27,8 @@ export function NewConversation({
   onPick?: (uid: string) => Promise<void>;
   groupOnly?: boolean;
 }) {
+  const c = useColors();
+
   const { user } = useSession(),
     [term, setTerm] = useState(''),
     [people, setPeople] = useState<UserProfile[]>([]),

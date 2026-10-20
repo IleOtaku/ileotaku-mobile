@@ -6,11 +6,13 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import Animated, { Extrapolation, interpolate, useAnimatedScrollHandler, useAnimatedStyle, useSharedValue, type SharedValue } from 'react-native-reanimated';
 import { MotionPressable } from '@/components/Motion';
-import { colors as c, fonts as f } from '@/lib/theme';
+import { useColors, fonts as f } from '@/lib/theme';
 import { safeMediaUrl } from '@/lib/policy';
 import { useExperience } from '@/providers/Experience';
 import type { PublishedSeries } from '@/shared/webTypes';
 function Cover({ work, index, width, offset }: { work: PublishedSeries; index: number; width: number; offset: SharedValue<number> }) {
+  const c = useColors();
+
   const { reducedMotion } = useExperience();
   const animated = useAnimatedStyle(() => {
     const distance = offset.get() / (width + 14) - index;
@@ -25,6 +27,8 @@ function Cover({ work, index, width, offset }: { work: PublishedSeries; index: n
   </MotionPressable></Animated.View>;
 }
 export function Spotlight({ works, width }: { works: PublishedSeries[]; width: number }) {
+  const c = useColors();
+
   const [active, setActive] = useState(0);
   const list = useRef<FlatList<PublishedSeries>>(null);
   const offset = useSharedValue(0), { haptic, reducedMotion } = useExperience();

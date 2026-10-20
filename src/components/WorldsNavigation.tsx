@@ -1,3 +1,4 @@
+import { useMemo } from 'react';
 import { SocialShortcuts } from './SocialShortcuts';
 import { AnimationShortcut } from './animation/AnimationShortcut';
 import { AmbientOrbits } from './AmbientOrbits';
@@ -10,21 +11,25 @@ import { LinearGradient } from 'expo-linear-gradient';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useExperience } from '@/providers/Experience';
 import { setWorldsOpen } from '@/lib/worlds';
-import { colors as c, fonts as f } from '@/lib/theme';
+import { type Colors, useColors, fonts as f } from '@/lib/theme';
 import { MotionPressable, Reveal } from './Motion';
 import { Label, type } from './ui';
 
 type NavigationProps = Parameters<NonNullable<ComponentProps<typeof Tabs>['tabBar']>>[0];
-const worlds = [
-  { route: 'index', label: 'Discover', detail: 'Find your next obsession.', icon: 'planet-outline', number: '01', accent: '#f0c96a', background: '#302315' },
+const createWorlds = (c: Colors) => [
+  { route: 'index', label: 'Discover', detail: 'Find your next obsession.', icon: 'planet-outline', number: '01', accent: c.goldLight, background: '#302315' },
   { route: 'feed', label: 'Watch', detail: 'A fresh perspective. One swipe away.', icon: 'play-outline', number: '02', accent: '#eaa28a', background: '#321d1a' },
   { route: 'library', label: 'Library', detail: 'The worlds you keep.', icon: 'book-outline', number: '03', accent: '#a7c9b1', background: '#182a23' },
   { route: 'profile', label: 'You', detail: 'Your corner of the universe.', icon: 'finger-print-outline', number: '04', accent: '#bdb1e8', background: '#251f35' },
 ] as const;
-type World = typeof worlds[number];
+type World = ReturnType<typeof createWorlds>[number];
 
 /** The navigator owns history and screen state; its only visible control is this launcher. */
 export function WorldsNavigation({ state, descriptors, emitter, navigateToTab }: NavigationProps) {
+  const c = useColors();
+  const worlds = useMemo(() => createWorlds(c), [c]);
+  const styles = useMemo(() => createStyles(c), [c]);
+
   const [open, setOpen] = useState(false), [keyboard, setKeyboard] = useState(false);
   const { reducedMotion } = useExperience(), insets = useSafeAreaInsets(), { height } = useWindowDimensions();
   const current = state.routes[state.index]?.name;
@@ -78,6 +83,9 @@ export function WorldsNavigation({ state, descriptors, emitter, navigateToTab }:
 }
 
 function WorldCard({ world, selected, compact, onPress }: { world: World; selected: boolean; compact: boolean; onPress: () => void }) {
+  const c = useColors();
+  const styles = useMemo(() => createStyles(c), [c]);
+
   return <MotionPressable accessibilityLabel={`Go to ${world.label}`} accessibilityState={{ selected }} aria-pressed={selected} onPress={onPress} style={[styles.world, { minHeight: compact ? 144 : 162, ...(compact ? { padding: 16, gap: 16 } : {}), borderColor: selected ? world.accent : '#ffffff15' }]}>
     <LinearGradient pointerEvents="none" colors={[world.background, '#12110f']} style={StyleSheet.absoluteFill} />
     <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}><Ionicons name={world.icon} size={28} color={world.accent} />{selected ? <Ionicons name="checkmark-circle" size={18} color={world.accent} /> : <Text style={{ color: '#ffffff45', fontFamily: f.semibold, fontSize: 10 }}>{world.number}</Text>}</View>
@@ -85,10 +93,10 @@ function WorldCard({ world, selected, compact, onPress }: { world: World; select
   </MotionPressable>;
 }
 
-const styles = StyleSheet.create({
+const createStyles = (c: Colors) => StyleSheet.create({
   launcherPosition: { position: 'absolute', zIndex: 20 },
   launcher: { width: 66, minHeight: 66, paddingVertical: 9, borderRadius: 24, alignItems: 'center', justifyContent: 'center', overflow: 'hidden', gap: 1, borderWidth: 1, borderColor: '#f8dc9390', shadowColor: '#000', shadowOpacity: 0.45, shadowRadius: 16, shadowOffset: { width: 0, height: 6 }, elevation: 8 },
-  launcherRing: { position: 'absolute', width: 82, height: 82, borderRadius: 41, borderWidth: 1, borderColor: '#d4a84333', left: 20, top: -27, transform: [{ rotate: '24deg' }] },
+  launcherRing: { position: 'absolute', width: 82, height: 82, borderRadius: 41, borderWidth: 1, borderColor: c.gold + '33', left: 20, top: -27, transform: [{ rotate: '24deg' }] },
   launcherLabel: { fontFamily: f.semibold, fontSize: 9, color: c.goldLight, letterSpacing: 0.4 },
   canvas: { flex: 1, backgroundColor: c.bg },
   menuHeader: { paddingHorizontal: 24, paddingTop: 10, paddingBottom: 8, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
@@ -97,8 +105,8 @@ const styles = StyleSheet.create({
   menuContent: { paddingHorizontal: 24, paddingTop: 18, paddingBottom: 20, gap: 22, maxWidth: 620, width: '100%', alignSelf: 'center' },
   headline: { color: c.text, fontFamily: f.title, fontSize: 56, lineHeight: 59, letterSpacing: -2 },
   world: { overflow: 'hidden', borderRadius: 24, borderWidth: 1, padding: 18, gap: 24, justifyContent: 'space-between', flex: 1 },
-  studio: { padding: 18, borderRadius: 24, borderWidth: 1, borderColor: '#d4a84355', flexDirection: 'row', alignItems: 'center', gap: 14, backgroundColor: '#d4a8430a', minHeight: 88 },
-  studioIcon: { width: 44, height: 44, borderRadius: 16, borderWidth: 1, borderColor: '#d4a84366', backgroundColor: '#d4a84314', alignItems: 'center', justifyContent: 'center' },
+  studio: { padding: 18, borderRadius: 24, borderWidth: 1, borderColor: c.gold + '55', flexDirection: 'row', alignItems: 'center', gap: 14, backgroundColor: c.gold + '0a', minHeight: 88 },
+  studioIcon: { width: 44, height: 44, borderRadius: 16, borderWidth: 1, borderColor: c.gold + '66', backgroundColor: c.gold + '14', alignItems: 'center', justifyContent: 'center' },
   studioTitle: { fontFamily: f.title, fontSize: 17, color: c.goldLight },
 });
 

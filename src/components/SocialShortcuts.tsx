@@ -2,13 +2,15 @@ import { Text, View } from 'react-native';
 import { router } from 'expo-router';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useSocial } from '@/providers/Social';
-import { colors as c, fonts as f } from '@/lib/theme';
+import { useColors, fonts as f } from '@/lib/theme';
 import { MotionPressable } from './Motion';
 export function SocialShortcuts({
   beforeNavigate,
 }: {
   beforeNavigate?: () => void;
 }) {
+  const c = useColors();
+
   const { unread, alerts } = useSocial();
   return (
     <View style={{ flexDirection: 'row', gap: 12 }}>
@@ -41,7 +43,7 @@ export function SocialShortcuts({
             borderRadius: 22,
             backgroundColor: c.surface,
             borderWidth: 1,
-            borderColor: item.count ? '#d4a84360' : c.border,
+            borderColor: item.count ? c.gold + '60' : c.border,
             gap: 10,
           }}
         >

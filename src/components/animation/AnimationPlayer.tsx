@@ -5,7 +5,7 @@ import { useVideoPlayer, VideoView } from 'expo-video';
 import { useAppActive } from '@/hooks/useAppActive';
 import { api } from '@/lib/api';
 import { assertAnimationAccount, createWatchTracker } from '@/lib/animation';
-import { colors as c } from '@/lib/theme';
+import { useColors } from '@/lib/theme';
 import { Button, type } from '../ui';
 
 type Receipt = { uid: string; seriesId: string; episodeId: string };
@@ -18,6 +18,8 @@ export function AnimationPlayer({
   receipt?: Receipt;
   visible?: boolean;
 }) {
+  const c = useColors();
+
   const focused = useIsFocused(),
     foreground = useAppActive(),
     active = focused && foreground && visible;

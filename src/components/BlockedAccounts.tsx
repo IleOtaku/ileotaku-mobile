@@ -5,10 +5,12 @@ import { useOwnBlocks } from '@/hooks/useOwnBlocks';
 import { useLoad } from '@/hooks/useLoad';
 import { blockedProfiles, unblockCreator } from '@/lib/social';
 import { readableError } from '@/lib/policy';
-import { colors as c, fonts as f } from '@/lib/theme';
+import { useColors, fonts as f } from '@/lib/theme';
 import { Avatar } from './Avatar';
 import { Button, Busy, Label, type } from './ui';
 export function BlockedAccounts() {
+  const c = useColors();
+
   const { user } = useSession(), blocks = useOwnBlocks(user?.uid);
   const [expanded, setExpanded] = useState(false), [take, setTake] = useState(20), [busy, setBusy] = useState('');
   const ids = [...blocks.ids].sort().slice(0, take);

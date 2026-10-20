@@ -4,12 +4,14 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { safeMediaUrl } from '@/lib/policy';
-import { colors as c, fonts as f } from '@/lib/theme';
+import { useColors, fonts as f } from '@/lib/theme';
 import type { AnimationSeries, AnimationStatus } from '@/shared/animationTypes';
 import { MotionPressable } from '../Motion';
 import { type } from '../ui';
 
 export function AnimationStatusPill({ status }: { status: AnimationStatus }) {
+  const c = useColors();
+
   const color =
     status === 'approved'
       ? c.green
@@ -46,6 +48,8 @@ export function AnimationCard({
   series: AnimationSeries;
   width: number;
 }) {
+  const c = useColors();
+
   const poster = safeMediaUrl(series.posterUrl);
   return (
     <MotionPressable
@@ -85,7 +89,7 @@ export function AnimationCard({
                 width: width * 0.8,
                 height: width * 0.8,
                 borderWidth: 1,
-                borderColor: '#d4a84330',
+                borderColor: c.gold + '30',
                 borderRadius: width,
               }}
             />
@@ -93,7 +97,7 @@ export function AnimationCard({
               style={{ position: 'absolute' }}
               name="film-outline"
               size={48}
-              color="#d4a84380"
+              color={c.gold + '80'}
             />
           </LinearGradient>
         )}

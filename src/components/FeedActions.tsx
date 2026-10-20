@@ -11,7 +11,7 @@ import {
   reportFeedPost,
 } from '@/lib/feedActions';
 import { readableError } from '@/lib/policy';
-import { colors as c } from '@/lib/theme';
+import { useColors } from '@/lib/theme';
 import type { CreatorPost, ReportReason } from '@/shared/webTypes';
 import { NativeSheet } from './NativeSheet';
 import { ShareToChat } from './messages/ShareToChat';
@@ -25,6 +25,8 @@ export function FeedActions({
   close: () => void;
   shareFirst?: boolean;
 }) {
+  const c = useColors();
+
   const { user, profile } = useSession(),
     [panel, setPanel] = useState<'menu' | 'share' | 'report' | 'edit'>(
       shareFirst ? 'share' : 'menu',
