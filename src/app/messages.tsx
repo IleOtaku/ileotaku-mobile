@@ -1,3 +1,6 @@
+import { useOutbox } from '@/providers/Outbox';
+import { inboxWithPending } from '@/lib/outboxCore';
+import { FilterBar } from '@/components/FilterBar';
 import { FilterChip } from '@/components/FilterChip';
 import { useMemo , useState } from 'react';
 import { StoriesBar } from '@/components/stories/StoriesBar';
@@ -6,7 +9,6 @@ import { useClock } from '@/hooks/useClock';
 import {
   Alert,
   FlatList,
-  ScrollView,
   StyleSheet,
   Text,
   TextInput,
@@ -39,7 +41,7 @@ export default function Messages() {
   const c = useColors();
   const s = useMemo(() => createS(c), [c]);
 
-  const now = useClock();
+  const now = useClock(), outbox = useOutbox();
   const { user, loading } = useSession(),
     social = useSocial(),
     [search, setSearch] = useState(''),
@@ -60,7 +62,7 @@ export default function Messages() {
       </View>
     );
   const uid = user.uid,
-    conversations = social.conversations.filter((chat) => {
+    conversations = inboxWithPending(social.conversations, outbox.items).filter((chat) => {
       const archived = chat.archivedBy?.[uid];
       return (
         (filter === 'Archive' ? archived : !archived) &&
@@ -85,6 +87,8 @@ export default function Messages() {
       edges={['top', 'left', 'right']}
     >
       <Stack.Screen options={{ headerShown: false }} />
+      <FlatList
+        ListHeaderComponent={<>
       <LinearGradient
         colors={['#34271c', c.bg]}
         style={{
@@ -151,23 +155,13 @@ export default function Messages() {
           />
         </View>
       </LinearGradient>
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        contentContainerStyle={{
-          paddingHorizontal: 22,
-          gap: 8,
-          paddingBottom: 16,
-        }}
-        style={{ flexGrow: 0 }}
-      >
+      <FilterBar contentContainerStyle={{ paddingHorizontal: 22, paddingBottom: 16 }}>
         {['All', 'Unread', 'Circles', 'Archive'].map(label => <FilterChip key={label} label={label} selected={filter === label} onPress={() => setFilter(label)} />)}
-      </ScrollView>
-      <FlatList
+      </FilterBar>
+        </>}
         data={conversations}
         keyExtractor={(chat) => chat.id}
         contentContainerStyle={{
-          paddingHorizontal: 18,
           paddingBottom: 30,
           flexGrow: 1,
         }}
@@ -249,11 +243,11 @@ export default function Messages() {
                   {chat.lastSenderId === uid && (
                     <Ionicons
                       name={
-                        chat.lastMessageSeenBy?.length
+                        chat.pending ? 'time-outline' : chat.lastMessageSeenBy?.length
                           ? 'checkmark-done'
                           : 'checkmark'
                       }
-                      color={chat.lastMessageSeenBy?.length ? '#80c4f5' : c.dim}
+                      color={!chat.pending && chat.lastMessageSeenBy?.length ? '#80c4f5' : c.dim}
                       size={15}
                     />
                   )}
@@ -369,7 +363,7 @@ const createS = (c: Colors) => StyleSheet.create({
   },
   row: {
     paddingVertical: 17,
-    paddingHorizontal: 4,
+    marginHorizontal: 22,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 14,

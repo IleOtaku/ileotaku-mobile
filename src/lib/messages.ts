@@ -390,7 +390,7 @@ export async function sendDM(
       }
     }
   } catch (error) {
-    await logError(error, { operation: 'sendDM', conversationId, senderId });
+    void logError(error, { operation: 'sendDM', conversationId, senderId }).catch(() => {});
     throw error;
   }
 }

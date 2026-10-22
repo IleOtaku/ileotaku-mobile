@@ -1,5 +1,6 @@
 import { viewChoiceLabel } from '@/lib/viewControls';
-import { bubbleGeometry } from '@/lib/dmAppearance';
+import { bubbleGeometry, bubbleGradient } from '@/lib/dmAppearance';
+import { LinearGradient } from 'expo-linear-gradient';
 import { useMemo , memo } from 'react';
 import { useExperience } from '@/providers/Experience';
 import { hasPlatinum } from '@/lib/accountPreferences';
@@ -80,8 +81,10 @@ export const MessageBubble = memo(function MessageBubble({
       'Reader';
   const shape = conversation.participantBubbleStyles?.[message.senderId] || (hasPlatinum(sender) ? sender?.dmPreferences?.bubbleStyle : 1);
   const geometry = bubbleGeometry(shape, own);
+  const chosenColor = conversation.participantColors?.[message.senderId] || (hasPlatinum(sender) && sender?.dmPreferences?.universalBubble !== false ? sender?.dmPreferences?.bubbleColor : undefined);
+  const gradient = bubbleGradient(chosenColor);
   const bubble = safeChatColor(
-    conversation.participantColors?.[message.senderId] || (hasPlatinum(sender) && sender?.dmPreferences?.universalBubble !== false ? sender?.dmPreferences?.bubbleColor : undefined),
+    chosenColor,
     own ? c.bubble : '#201b17',
   );
   return (
@@ -120,12 +123,14 @@ export const MessageBubble = memo(function MessageBubble({
               s.bubble,
               {
                 backgroundColor: emojis.length ? 'transparent' : bubble,
+                overflow: 'hidden',
                 ...geometry,
                 borderColor: own ? c.gold + '2a' : '#ffffff0d',
                 borderWidth: emojis.length ? 0 : geometry.borderWidth || 1,
               },
             ]}
           >
+            {!!gradient && !emojis.length && <LinearGradient pointerEvents="none" colors={gradient} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />}
             {group && !own && (
               <View
                 style={{

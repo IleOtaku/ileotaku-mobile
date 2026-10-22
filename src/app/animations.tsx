@@ -1,8 +1,8 @@
+import { FilterBar } from '@/components/FilterBar';
 import { FilterChip } from '@/components/FilterChip';
 import { useMemo, useState } from 'react';
 import {
   FlatList,
-  ScrollView,
   Text,
   View,
   useWindowDimensions,
@@ -91,13 +91,9 @@ export default function Animations() {
             onChangeText={setSearch}
             placeholder="Title, creator or story…"
           />
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={{ gap: 8 }}
-          >
+          <FilterBar>
             {filters.map(value => <FilterChip key={value} label={value} selected={filter === value} onPress={() => setFilter(value)} />)}
-          </ScrollView>
+          </FilterBar>
         </View>
       }
       renderItem={({ item }) => (

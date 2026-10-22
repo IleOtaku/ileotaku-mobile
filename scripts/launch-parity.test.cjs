@@ -12,32 +12,33 @@ function launchFixture(reducedMotion = false) {
     createAnimatedComponent: value => value,
     useSharedValue(initial) { const cell = React.useRef(null); if (!cell.current) cell.current = { value: initial, get() { return this.value; }, set(value) { this.value = value; } }; return cell.current; },
     useAnimatedStyle: fn => fn(), useAnimatedProps: fn => fn(), cancelAnimation() {},
-    withTiming(value) { signals.push(value); return value; }, withDelay: (_, value) => value, withSequence: (...values) => values.at(-1), Easing: { out: value => value, cubic: 'cubic' },
+    withTiming(value) { signals.push(value); return value; }, withRepeat: value => value, withDelay: (_, value) => value, withSequence: (...values) => values.at(-1), Easing: { inOut: value => value, ease: 'ease' },
   };
   const { LaunchScreen } = load('src/components/LaunchScreen.tsx', {
     react: React, 'react/jsx-runtime': require('react/jsx-runtime'),
     'react-native': { View: 'View', Text: 'Text', StyleSheet: { create: value => value }, useWindowDimensions: () => ({ width: 390 }), AppState: { addEventListener: (_, fn) => { stateListener = fn; return { remove() {} }; } } },
     'react-native-reanimated': { __esModule: true, ...animation, default: { View: 'AnimatedView', createAnimatedComponent: value => value } },
+    './BrandMark': { BrandMark: 'BrandMark' },
     'react-native-svg': { __esModule: true, ...Object.fromEntries(['default', 'Circle', 'ClipPath', 'Defs', 'Ellipse', 'G', 'Path', 'RadialGradient', 'Stop'].map(value => [value, value === 'default' ? 'Svg' : value])) },
     'expo-splash-screen': { hideAsync: async () => { hidden++; } }, '@/providers/Experience': { useExperience: () => ({ reducedMotion, ready: true }) },
   }, { setTimeout(fn, delay) { const id = ++nextId; timers.set(id, { fn, delay }); return id; }, clearTimeout: id => timers.delete(id) });
   return { LaunchScreen, signals, get finished() { return finished; }, get hidden() { return hidden; }, finish: () => { finished++; }, background: () => stateListener('background'), async fire(delay) { await act(async () => { for (const [id, timer] of [...timers]) if (timer.delay === delay) { timers.delete(id); timer.fn(); } }); } };
 }
-test('Eye launch hides the native frame after painting, finishes once, and never waits for network', async () => {
+test('Favicon launch hides the native frame after painting, finishes once, and never waits for network', async () => {
   const f = launchFixture(); let root;
   await act(async () => { root = create(React.createElement(f.LaunchScreen, { ready: true, onFinish: f.finish })); });
   assert.equal(f.hidden, 0);
   await act(async () => root.root.findAllByType('AnimatedView')[0].props.onLayout());
   assert.equal(f.hidden, 1); assert.equal(f.finished, 0);
-  await f.fire(1560); await f.fire(250); assert.equal(f.finished, 1);
+  await f.fire(170); assert.equal(f.finished, 1);
   await act(async () => f.background()); await f.fire(8500); assert.equal(f.finished, 1);
   await act(async () => root.unmount());
 });
-test('Reduced-motion launch skips the blink and a stuck resource cannot trap the app', async () => {
+test('Reduced-motion launch skips the pulse and a stuck resource cannot trap the app', async () => {
   const still = launchFixture(true); let root;
   await act(async () => { root = create(React.createElement(still.LaunchScreen, { ready: true, onFinish: still.finish })); });
   await act(async () => root.root.findAllByType('AnimatedView')[0].props.onLayout());
-  assert.equal(still.signals.length, 0); await still.fire(160); await still.fire(0); assert.equal(still.finished, 1);
+  assert.equal(still.signals.length, 0); await still.fire(0); assert.equal(still.finished, 1);
   await act(async () => root.unmount());
   const stalled = launchFixture();
   await act(async () => { root = create(React.createElement(stalled.LaunchScreen, { ready: false, onFinish: stalled.finish })); });

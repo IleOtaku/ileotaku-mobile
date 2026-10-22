@@ -1,8 +1,7 @@
-import { LaunchScreen } from '@/components/LaunchScreen';
 import { router } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import Constants from 'expo-constants';
-import { Alert, Modal, ScrollView, Switch, Text, View } from 'react-native';
+import { Alert, ScrollView, Switch, Text, View } from 'react-native';
 import Slider from '@react-native-community/slider';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useExperience } from '@/providers/Experience';
@@ -19,7 +18,6 @@ import { ReaderAppearance } from '@/components/ReaderSheet';
 import { Reveal } from '@/components/Motion';
 export default function Settings() {
   const c = useColors();
-  const [previewLaunch, setPreviewLaunch] = useState(false);
   const card = useMemo(() => createCard(c), [c]);
 
   const { preferences, reducedMotion, ready, storageError, update, haptic } = useExperience(), sound = useSounds();
@@ -40,7 +38,6 @@ export default function Settings() {
     <View style={card}><Label>YOUR READING ROOM</Label><ReaderAppearance /></View>
     <AppAccentSettings /><PushSettings /><AccountSettings /><BlockedAccounts /><Button secondary title="Help, feedback & legal" onPress={() => router.push('/support')} />
     <View style={card}><Text style={type.small}>{reducedMotion ? 'Gentler motion is active.' : 'Motion follows your system setting.'}</Text><Button secondary title="Reset this device’s appearance & sound preferences" onPress={() => Alert.alert('Reset preferences?', 'Your account, conversations and library stay as they are.', [{ text: 'Cancel', style: 'cancel' }, { text: 'Reset', onPress: () => update(defaultPreferences) }])} /></View>
-    <Button secondary title="Replay the eye opening" onPress={() => setPreviewLaunch(true)} /><Modal visible={previewLaunch} animationType="none" onRequestClose={() => setPreviewLaunch(false)}>{previewLaunch && <LaunchScreen ready onFinish={() => setPreviewLaunch(false)} />}</Modal>
     <View style={{ alignItems: 'center', gap: 6, paddingVertical: 10 }}><Label>ILEOTAKU · {Constants.expoConfig?.version || 'NATIVE'}</Label><Text style={type.small}>Made for your phone. Connected to your world.</Text></View>
     {storageError && <Text accessibilityRole="alert" style={[type.small, { color: c.danger }]}>Your latest device preferences couldn’t be saved. Changes still apply for this session.</Text>}
   </ScrollView>;

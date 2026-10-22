@@ -8,7 +8,7 @@ The existing Expo project's public ID is saved in `config/eas.public.json`. Upda
 
 If you already installed a signed build and the repository is connected to Expo, build the current source from the Expo project's **Builds** page → **Build from GitHub** → select the intended branch, **Android**, **release** (or **preview**). Leave the base directory empty. Download the resulting **.apk** and open it from your phone's Files app.
 
-Version 0.10.0 adds the animated eye launch, corrected selected filters, collections, reading history and feedback/reporting. It includes native-module changes, so install a new APK before testing. See [device checks](MOBILE_0100_QA.md).
+Version 0.11.0 uses the real favicon at launch, fixes clipped filter rows, sends DMs through an immediate persistent outbox, and adds native book downloads and shared web membership/profile features. Install a new APK to receive the splash asset and app changes. See [device checks](MOBILE_0110_QA.md).
 
 Use a computer with **Node 24 LTS, at least 24.12.0**, and access to this private GitHub repository. Firebase requires Node 24.12.0+, even though Expo's own minimum is lower. `.nvmrc`, GitHub Actions and all EAS build profiles pin Node 24.20.0. No Android Studio is needed.
 

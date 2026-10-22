@@ -4,7 +4,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { deleteField, doc, updateDoc } from 'firebase/firestore';
 import { firebase } from '@/lib/firebase';
 import { useSession } from '@/providers/Session';
-import { bubbleStyles } from '@/lib/dmAppearance';
+import { bubbleStyles, bubbleColors } from '@/lib/dmAppearance';
 import { hasPlatinum } from '@/lib/accountPreferences';
 import { readableError, safeMediaUrl } from '@/lib/policy';
 import { uploadMessageAttachment } from '@/lib/messageMedia';
@@ -44,7 +44,7 @@ export function ConversationAppearance({ conversation: chat }: { conversation: C
   return <View style={{ gap: 16 }}>
     <Label>YOUR BUBBLES</Label><View style={{ flexDirection: 'row', gap: 8 }}><Button secondary={!global} title="Everywhere" disabled={busy} onPress={() => setGlobal(true)} /><Button secondary={global} title="This chat" disabled={busy} onPress={() => setGlobal(false)} /></View>
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{bubbleStyles.map(item => <Button key={item.id} secondary title={`${(global ? profile?.dmPreferences?.bubbleStyle : chat.participantBubbleStyles?.[uid] || profile?.dmPreferences?.bubbleStyle || 1) === item.id ? '✓ ' : ''}${item.label}`} disabled={busy} onPress={() => { void act(async () => { if (global) { await setUserDmPreference(uid, 'bubbleStyle', item.id); await setUserDmPreference(uid, 'universalBubble', true); await defaults(); } else await setConversationBubbleStyle(chat.id, uid, item.id); }); }} />)}</View>
-    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{[{ label: 'Honey', color: '#40331d' }, { label: 'Royal', color: '#34264e' }, { label: 'Ocean', color: '#23384c' }, { label: 'Forest', color: '#203d33' }, { label: 'Rose', color: '#482c3b' }].map(item => <Button key={item.color} secondary title={item.label} disabled={busy} style={{ backgroundColor: item.color }} onPress={() => { void act(async () => { if (global) { await setUserDmPreference(uid, 'bubbleColor', item.color); await setUserDmPreference(uid, 'universalBubble', true); await defaults(); } else await setConversationBubbleColor(chat.id, uid, item.color); }); }} />)}</View>
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{bubbleColors.map(item => <Button key={item.value} secondary title={item.label} disabled={busy} style={{ backgroundColor: item.value.startsWith('#') ? item.value : '#34264e' }} onPress={() => { void act(async () => { if (global) { await setUserDmPreference(uid, 'bubbleColor', item.value); await setUserDmPreference(uid, 'universalBubble', true); await defaults(); } else await setConversationBubbleColor(chat.id, uid, item.value); }); }} />)}</View>
     <Button secondary title="Use my defaults in this chat" disabled={busy} onPress={() => { void act(defaults); }} />
     <Label>WALLPAPER</Label><Text style={type.small}>Everyone sees this conversation’s wallpaper. Moving wallpapers stay silent and respect reduced motion.</Text>
     <Button secondary title="Choose a photo or animated GIF" disabled={busy} onPress={() => { void act(() => pickWallpaper(false)); }} />

@@ -1,25 +1,24 @@
-# Web/mobile parity — 0.10.0
+# Web/mobile parity — 0.11.0
 
-Audited against web main `45657958ac07b9bf6e4a3377a6388a91f0520890` and mobile 0.9.0. This is an inventory of source behavior, not a claim that every flow has passed on physical hardware.
+Source audit against web main `8ee9ccf490d1453db2a26a2a42593709d0a97913` and the installed mobile 0.10.0 source `c570896568b39048fa2ca1ff65f9eae24b53fd7a`. This records implemented behavior and explicit remaining differences; physical-device acceptance is separate.
 
-| Area | Native implementation | Remaining difference |
+| Area | Native implementation | Remaining web differences |
 | --- | --- | --- |
-| Discovery and reading | Full searchable catalogue, prose/comic readers, reader palettes, progress, chapter access | Web's separate public-domain Classics catalogue, offline chapter library, fan art, work discussion/rating and publishing schedule UI |
-| Reading library | Saved books, status/sort/search, continue reading | — |
-| Collections | **Added:** create, edit, public/private, add/remove/reorder saved titles, share and follow public lists | Drag gestures and public collections on creator profiles; native uses accessible move buttons |
-| History | **Added:** shared web history, search, date ranges, remove visits, erase history, Platinum time summaries | Web achievements and monthly/community challenge dashboards |
-| Reading activity | **Added:** foreground-only session measurements and shared current-reading heartbeat; pauses on blur/background | A native following-activity feed and fuller reading analytics |
-| DMs | Direct/groups, voice/photo/video/file, profiles, stories/photo chooser, read state, search, group moderation, invites, media gallery, forwarding, protected modes, wallpapers and bubble styles | Native camera tray, bare-domain URL preview cards, more advanced emoji/sticker creation tools |
-| Feed and stories | Feed search, polls, comments, sounds, seeking, clip editing/drafts, story posting/viewing | Web soundtrack catalogue, upscaling/watermarked export, boosts and advertising tools; Spotify Jam needs a native playback integration |
-| Creators and admin | Native prose/comic and animation studios, reviews, account roles and moderation | Full payouts/accounting, certificates, ownership transfers and all advanced web admin tools |
-| Safety and support | Blocking, feed/DM/group reporting; **added:** profile/title reports, age-restricted title labels, native feedback to the shared admin inbox, legal/help links | Store submissions still require an active moderation and support operation |
-| Account deletion | **Added:** verified in-app and browser request/cancellation, staff queue, Apple-grant revocation path | Deliberately manual erasure with a 30-day deadline; the owner must adopt the documented operation before submission |
-| Payments | Existing Paystack and coin checkout retained in direct APK builds; production/store-preview block both at UI and function boundaries | StoreKit/Play Billing and server receipt/renewal validation are not implemented; consumption-only store distribution needs business-model review, especially for Apple's premium non-reading features |
-| Languages | Original content language metadata and book selection | Full UI translation remains a web-only capability |
-| Store distribution | Production AAB/iOS profiles, internal draft submission, launch assets, listing copy and data inventory | Neither developer account exists yet; account verification, credentials, signed binaries, review screenshots, policy declarations and store approval remain external gates |
+| Launch and filters | Actual favicon with subtle pulse; no minimum intro wait; non-shrinking filter rows and scrolling inbox header | Physical-phone layout acceptance pending |
+| Membership | Same live Firebase profile/UID; web-compatible Platinum flags and hourly expiry; offline cache protected against stale/account-switched responses | No separate mobile membership or migration needed; paid chapters retain web server validation |
+| Reading | Searchable published catalogue, prose/comic readers, HD toggle, shared premium themes, bookmarks, progress, chapter access, schedules and content notes | Separate Classics catalogue, fan art, paged reader gestures |
+| Offline library | Chapter/whole-book downloads, complete local comic images/prose, account isolation, progress/retry/stop, offline reader and removal | Foreground downloads; no OS background transfer service |
+| Reading library | Saved books, status/sort/search, continue reading and offline-library entry | — |
+| Collections | Create/edit, public/private, add/remove/reorder, share/follow public lists | Drag gestures and public collections displayed on creator profiles |
+| History and goals | Shared history/search/date ranges/removal, Platinum time/streak/title summaries, achievements, personal/community challenges and leaderboards, daily reward claim | Following-activity discovery surface; offline reading-goal settlement is not queued |
+| Book community | Shared ratings/reviews, helpful votes, discussion/replies/likes, spoiler controls, own edits/deletes | Chapter-scoped discussions and live series chat; native community screen refreshes on demand |
+| DMs | Direct/groups, immediate persistent text/media outbox, pending inbox previews, receipts, search, moderation/invites, gallery/forwarding, protected media, wallpapers, ten bubble shapes and gradient palettes | Camera tray and bare-domain URL preview cards |
+| Stickers | Shared free/owned/saved packs, store acquisition, Platinum submission/review status | Advanced sticker editing and admin pack-review controls stay on web |
+| Profiles | Live web membership, badges/tagline, photos/covers/styles, reading preferences, visitor privacy/reveal, referrals and direct creator tips | Expanded follower/following browsing and public shelf showcase |
+| Feed and stories | Feed search, polls/comments/sounds/seeking, clip editing/drafts, story posting/viewing and membership gates | Full soundtrack catalogue, upscale/watermarked export, boosts/advertising; Spotify Jam requires native playback integration |
+| Creators and admin | Native prose/comic and animation studios, reviews, roles/moderation, sticker submissions | Full payouts/accounting, certificates, ownership transfers and advanced admin tools |
+| Safety and support | Blocking, feed/DM/group/profile/title reports, age gates, feedback, help/legal and deletion request/cancellation | Moderation/erasure operations remain the owner's responsibility |
+| Payments | Existing direct-APK Paystack/coin checkout plus server-owned tips, pack purchases and visitor reveal | StoreKit/Play Billing and receipts are not implemented; store work remains paused |
+| Languages | Content language metadata and selection | Full interface translation |
 
-## What ships in this pass
-
-The selected All filter uses the same readable, non-shrinking control in discovery, library, messages, animation and new filter rows. The finite animated eye intro replaces the generic loading experience and can be replayed in Settings. Reduced motion is respected; backgrounding or stalled resources cannot hold the launch overlay indefinitely.
-
-Collections and history use the existing Firestore schemas and owner rules. The new account-deletion endpoint uses the existing Firebase Admin service account; no Firestore rule or index migration is required by this pass. Apple sign-in remains opt-in until its real provider credentials are configured. No OAuth IDs or store product IDs are invented.
+`MOBILE_0110_QA.md` details implementation, tests, signed-build status and phone checks. No Firestore membership migration or grant is performed. The existing APK publishing webhook remains the release path.
