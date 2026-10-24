@@ -65,3 +65,14 @@ test('Server acknowledgements replace optimistic rows without duplicate bubbles 
   const merged = mergeOutgoing([server], [outgoing]); assert.equal(merged.length, 1); assert.equal(merged[0].text, 'acknowledged'); assert.equal(merged[0].status, undefined);
   assert.equal(retryableSend({ status: 503 }), true); assert.equal(retryableSend({ code: 'permission-denied' }), false);
 });
+test('A slow media upload cannot block an unrelated text conversation, while each chat stays ordered', async () => {
+  let finishUpload;
+  const sent = [];
+  const f = fixture({ upload: () => new Promise(resolve => { finishUpload = resolve; }), send: async item => sent.push(item.id) });
+  const engine = new OutboxEngine('alpha', f.adapter); await engine.start();
+  engine.enqueue({ ...message('video', 'media'), attachment: { uri: 'file:///movie', kind: 'video' } });
+  engine.enqueue(message('after-video', 'media')); engine.enqueue(message('text', 'other')); await drain();
+  assert.deepEqual(sent, ['text']);
+  finishUpload({ mediaType: 'video', mediaUrl: 'https://example.com/movie.mp4' }); await drain();
+  assert.deepEqual(sent, ['text', 'video', 'after-video']); engine.stop();
+});

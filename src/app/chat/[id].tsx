@@ -30,6 +30,7 @@ import {
 } from 'expo-router';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as ImagePicker from 'expo-image-picker';
+import { AudioModule } from 'expo-audio';
 import * as DocumentPicker from 'expo-document-picker';
 import * as Clipboard from 'expo-clipboard';
 import { randomUUID } from 'expo-crypto';
@@ -56,7 +57,8 @@ import {
   type SendDMOptions,
 } from '@/lib/messages';
 import { conversationTitle, safeChatColor } from '@/lib/messagePresentation';
-import { getUserProfile } from '@/lib/people';
+import { doc, onSnapshot } from 'firebase/firestore';
+import { firebase } from '@/lib/firebase';
 import {
   type MessageAttachment,
 } from '@/lib/messageMedia';
@@ -237,24 +239,12 @@ function ConversationScreen() {
   }, [typing]);
   const participantKey = chat?.participants.join(',') ?? '';
   useEffect(() => {
-    let current = true;
-    if (participantKey)
-      void Promise.all(participantKey.split(',').map(getUserProfile))
-        .then((profiles) => {
-          if (current)
-            setPeople(
-              Object.fromEntries(
-                profiles
-                  .filter((person): person is UserProfile => !!person)
-                  .map((person) => [person.uid, person]),
-              ),
-            );
-        })
-        .catch(() => {});
-    return () => {
-      current = false;
-    };
-  }, [participantKey]);
+    if (!participantKey || !active) return;
+    const subscriptions = participantKey.split(',').map(person => onSnapshot(doc(firebase().db, 'users', person), snap => {
+      setPeople(previous => ({ ...previous, [person]: snap.exists() ? { ...snap.data(), uid: person } as UserProfile : undefined } as Record<string, UserProfile>));
+    }, () => {}));
+    return () => subscriptions.forEach(unsubscribe => unsubscribe());
+  }, [participantKey, active]);
   const other = chat?.participants.find((person) => person !== uid),
     newest = data.messages[0]?.id;
   useEffect(() => { if (other && chat?.type !== 'group') return subscribePresence(other, setPresence); }, [other, chat?.type]);
@@ -358,16 +348,18 @@ function ConversationScreen() {
     } catch (error) { setSendError(readableError(error)); }
     finally { lock.current = false; setBusy(false); }
   }
-  async function pick(kind: 'gallery' | 'file') {
+  async function pick(kind: 'gallery' | 'file' | 'camera-photo' | 'camera-video') {
     setAttachMenu(false);
     setSendError('');
     try {
-      if (kind === 'gallery') {
-        const result = await ImagePicker.launchImageLibraryAsync({
+      if (kind !== 'file') {
+        if (kind !== 'gallery' && !(await ImagePicker.requestCameraPermissionsAsync()).granted) throw Error('Allow camera access in phone settings to capture a moment.');
+        if (kind === 'camera-video' && !(await AudioModule.requestRecordingPermissionsAsync()).granted) throw Error('Allow microphone access to record a video.');
+        const result = kind === 'gallery' ? await ImagePicker.launchImageLibraryAsync({
           mediaTypes: ['images', 'videos'],
           quality: 1,
           videoMaxDuration: 180,
-        });
+        }) : await ImagePicker.launchCameraAsync({ mediaTypes: kind === 'camera-video' ? ['videos'] : ['images'], quality: 1, videoMaxDuration: 180 });
         const asset = result.canceled ? null : result.assets[0];
         if (!asset) return;
         setAttachment({
@@ -643,7 +635,7 @@ function ConversationScreen() {
             return (
               <View>
                 {showDate && <Text style={s.date}>{date}</Text>}
-                {pendingById.has(item.id) ? <PendingMessage item={pendingById.get(item.id)!} retry={() => outbox.retry(item.id)} cancel={() => outbox.cancel(item.id)} /> : <MessageBubble
+                {pendingById.has(item.id) ? <PendingMessage conversation={chat} sender={profile} item={pendingById.get(item.id)!} retry={() => outbox.retry(item.id)} cancel={() => outbox.cancel(item.id)} /> : <MessageBubble
                   message={item}
                   uid={uid}
                   conversation={chat}
@@ -960,6 +952,8 @@ function ConversationScreen() {
               void pick('gallery');
             }}
           />
+          <Button secondary title="Take a photo" onPress={() => { void pick('camera-photo'); }} />
+          <Button secondary title="Record a video" onPress={() => { void pick('camera-video'); }} />
           <Button
             secondary
             title="A file or audio"

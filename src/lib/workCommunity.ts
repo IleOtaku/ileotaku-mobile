@@ -2,11 +2,11 @@ import { addDoc, arrayRemove, arrayUnion, collection, deleteDoc, doc, getDoc, ge
 import type { SeriesComment, SeriesRating, UserProfile } from '@/shared/webTypes';
 import { firebase } from './firebase';
 function own(uid: string) { if (firebase().auth.currentUser?.uid !== uid) throw Error('Sign in again to continue.'); }
-const comments = (id: string) => collection(firebase().db, 'series', id, 'comments');
+const comments = (id: string, chapterId?: string) => chapterId ? collection(firebase().db, 'series', id, 'chapters', chapterId, 'comments') : collection(firebase().db, 'series', id, 'comments');
 const ratings = (id: string) => collection(firebase().db, 'series', id, 'ratings');
-export async function workCommunity(id: string, uid?: string) {
+export async function workCommunity(id: string, uid?: string, chapterId?: string) {
   const [discussion, reviews, history] = await Promise.all([
-    getDocs(query(comments(id), orderBy('createdAt', 'desc'), limit(100))), getDocs(ratings(id)),
+    getDocs(query(comments(id, chapterId), orderBy('createdAt', 'desc'), limit(100))), getDocs(ratings(id)),
     uid ? getDocs(query(collection(firebase().db, 'users', uid, 'history'), where('mangaId', '==', id), limit(3))) : Promise.resolve(null),
   ]);
   return { comments: discussion.docs.map(row => ({ ...row.data(), id: row.id }) as SeriesComment), ratings: reviews.docs.map(row => ({ ...row.data(), userId: row.id }) as SeriesRating), canRate: (history?.size ?? 0) >= 3 };
@@ -35,15 +35,15 @@ export async function helpfulReview(id: string, reviewer: string, uid: string) {
     tx.update(ref, { helpfulBy, helpfulCount: helpfulBy.length });
   });
 }
-export async function postWorkComment(id: string, profile: UserProfile, text: string, isSpoiler: boolean, parentId?: string) {
+export async function postWorkComment(id: string, profile: UserProfile, text: string, isSpoiler: boolean, parentId?: string, chapterId?: string) {
   own(profile.uid); if (!text.trim() || text.length > 3000) throw Error('Write a comment up to 3,000 characters.');
-  if (parentId && !(await getDoc(doc(comments(id), parentId))).exists()) throw Error('That comment is unavailable.');
+  if (parentId && !(await getDoc(doc(comments(id, chapterId), parentId))).exists()) throw Error('That comment is unavailable.');
   own(profile.uid);
-  await addDoc(comments(id), { userId: profile.uid, userName: profile.displayName, userPhotoURL: profile.photoURL || '', isVerified: !!profile.isVerified, isPlatinum: !!profile.isPlatinum, verifiedType: profile.verifiedType || null, text: text.trim(), isSpoiler, ...(parentId ? { parentId } : {}), likes: [], createdAt: new Date().toISOString() });
+  await addDoc(comments(id, chapterId), { userId: profile.uid, userName: profile.displayName, userPhotoURL: profile.photoURL || '', isVerified: !!profile.isVerified, isPlatinum: !!profile.isPlatinum, verifiedType: profile.verifiedType || null, text: text.trim(), isSpoiler, ...(parentId ? { parentId } : {}), likes: [], createdAt: new Date().toISOString() });
 }
-export async function changeWorkComment(id: string, commentId: string, uid: string, text: string | null) {
-  own(uid); const ref = doc(comments(id), commentId);
+export async function changeWorkComment(id: string, commentId: string, uid: string, text: string | null, chapterId?: string) {
+  own(uid); const ref = doc(comments(id, chapterId), commentId);
   if (text !== null && (!text.trim() || text.length > 3000)) throw Error('Write a comment up to 3,000 characters.');
   await runTransaction(firebase().db, async tx => { const row = await tx.get(ref); own(uid); if (!row.exists() || row.data().userId !== uid) throw Error('Only the author can edit this comment.'); tx.update(ref, text === null ? { text: 'Comment deleted', isDeleted: true, deletedAt: new Date().toISOString() } : { text: text.trim(), isEdited: true, editedAt: new Date().toISOString() }); });
 }
-export async function likeWorkComment(id: string, comment: SeriesComment, uid: string) { own(uid); await updateDoc(doc(comments(id), comment.id), { likes: comment.likes?.includes(uid) ? arrayRemove(uid) : arrayUnion(uid) }); }
+export async function likeWorkComment(id: string, comment: SeriesComment, uid: string, chapterId?: string) { own(uid); await updateDoc(doc(comments(id, chapterId), comment.id), { likes: comment.likes?.includes(uid) ? arrayRemove(uid) : arrayUnion(uid) }); }

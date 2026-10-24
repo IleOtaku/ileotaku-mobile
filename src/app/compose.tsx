@@ -6,13 +6,15 @@ import {
   Text,
   View,
 } from 'react-native';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import * as ImagePicker from 'expo-image-picker';
 import { Image } from 'expo-image';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { randomUUID } from 'expo-crypto';
 import { useSession } from '@/providers/Session';
 import { uploadMessageAttachment } from '@/lib/messageMedia';
+import { getWork } from '@/lib/data';
+import { useLoad } from '@/hooks/useLoad';
 import { publishMoment, type MomentDraft } from '@/lib/feedActions';
 import { CLIP_PUBLISHED } from '@/lib/studioEvents';
 import { readableError } from '@/lib/policy';
@@ -27,17 +29,18 @@ interface Photo {
   url?: string;
 }
 export default function Compose() {
-  const { user } = useSession();
-  return <ComposeScreen key={user?.uid ?? 'guest'} />;
+  const { user } = useSession(), { seriesId } = useLocalSearchParams<{ seriesId?: string }>();
+  return <ComposeScreen key={`${user?.uid ?? 'guest'}:${seriesId}`} seriesId={seriesId} />;
 }
-function ComposeScreen() {
+function ComposeScreen({ seriesId }: { seriesId?: string }) {
   const c = useColors();
 
   const { user, profile } = useSession(),
     [draft, setDraft] = useState<MomentDraft>({
       id: randomUUID(),
       content: '',
-      type: 'update',
+      type: seriesId ? 'fanart' : 'update',
+      ...(seriesId ? { taggedSeriesId: seriesId } : {}),
       images: [],
       options: ['', ''],
       pollHours: 24,
@@ -49,7 +52,8 @@ function ComposeScreen() {
     [error, setError] = useState(''),
     controller = useRef<AbortController | null>(null),
     lock = useRef(false);
-  const key = `ileotaku:moment-draft:v1:${user?.uid}`;
+  const key = `ileotaku:moment-draft:v1:${user?.uid}${seriesId ? ':' + seriesId : ''}`;
+  const taggedWork = useLoad(() => seriesId ? getWork(seriesId) : Promise.resolve(null), seriesId || 'untagged');
   useEffect(() => {
     let alive = true;
     void AsyncStorage.getItem(key)
@@ -64,7 +68,7 @@ function ComposeScreen() {
               ['update', 'fanart', 'poll'].includes(saved.draft.type) &&
               Array.isArray(saved.draft.options)
             ) {
-              setDraft(saved.draft);
+              setDraft({ ...saved.draft, ...(seriesId ? { type: 'fanart', taggedSeriesId: seriesId } : {}) });
               setPhotos(
                 Array.isArray(saved.photos) ? saved.photos.slice(0, 4) : [],
               );
@@ -80,7 +84,7 @@ function ComposeScreen() {
       alive = false;
       controller.current?.abort();
     };
-  }, [key]);
+  }, [key, seriesId]);
   useEffect(() => {
     if (!ready || busy) return;
     const timer = setTimeout(() => {
@@ -151,7 +155,7 @@ function ComposeScreen() {
       });
       await AsyncStorage.removeItem(key);
       DeviceEventEmitter.emit(CLIP_PUBLISHED, user.uid);
-      router.replace('/(tabs)/feed');
+      router.replace(seriesId ? { pathname: '/fan-art/[id]', params: { id: seriesId } } : '/(tabs)/feed');
     } catch (e) {
       setError(readableError(e));
     } finally {
@@ -178,13 +182,14 @@ function ComposeScreen() {
         <BrandMark size={45} />
         <View style={{ flex: 1 }}>
           <Label>MADE BY YOU</Label>
-          <Text style={type.title}>Make a moment.</Text>
+          <Text style={type.title}>{seriesId ? 'A world, through your eyes.' : 'Make a moment.'}</Text>
         </View>
       </View>
       <Text style={type.body}>
         A thought, a work in progress, a question for your people. Your draft
         saves on this device.
       </Text>
+      {seriesId && <Text style={type.body}>Fan art for {taggedWork.data?.title || 'this story'}</Text>}
       <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
         {(
           [
@@ -197,7 +202,7 @@ function ComposeScreen() {
             key={option.value}
             title={option.label}
             secondary={draft.type !== option.value}
-            disabled={busy}
+            disabled={busy || !!seriesId}
             onPress={() =>
               setDraft((value) => ({ ...value, type: option.value }))
             }

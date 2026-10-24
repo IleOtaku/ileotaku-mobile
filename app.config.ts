@@ -8,7 +8,7 @@ const appleSignInEnabled = process.env.EXPO_PUBLIC_APPLE_SIGN_IN_ENABLED === '1'
 const config: ExpoConfig = {
   name: "ÍléOtaku",
   slug: "ileotaku-mobile",
-  version: "0.11.0",
+  version: "0.12.0",
   scheme: "ileotaku",
   orientation: "portrait",
   userInterfaceStyle: "dark",
@@ -90,7 +90,7 @@ const config: ExpoConfig = {
       {
         photosPermission: "Choose clips to edit and share on IleOtaku.",
         cameraPermission:
-          "Use your camera only for video calls when you choose.",
+          "Take photos and record videos for your conversations, or join a video call.",
         microphonePermission:
           "Record voice notes to share in your IleOtaku conversations.",
       },

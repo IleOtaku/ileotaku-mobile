@@ -16,6 +16,10 @@ export async function myCollections(uid: string) {
   owner(uid);
   return snapshot.docs.map(row => ({ ...row.data(), id: row.id }) as Collection).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
 }
+export async function publicCollections(uid: string) {
+  const snapshot = await getDocs(query(collection(firebase().db, 'collections'), where('uid', '==', uid), where('isPublic', '==', true)));
+  return snapshot.docs.map(row => ({ ...row.data(), id: row.id }) as Collection).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+}
 export async function getCollection(id: string) {
   const uid = firebase().auth.currentUser?.uid;
   const row = await getDoc(collectionRef(id));

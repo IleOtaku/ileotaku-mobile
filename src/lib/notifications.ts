@@ -73,7 +73,7 @@ export async function sendPushToUser(
   title: string,
   body: string,
   url: string,
-  proof?: { notificationId?: string; conversationId?: string },
+  proof?: { notificationId?: string; conversationId?: string; messageId?: string },
 ): Promise<void> {
   try {
     const snap = await getDoc(doc(db, 'users', uid));
@@ -81,11 +81,14 @@ export async function sendPushToUser(
     if (!isPushEnabled(type, snap.data().notificationPreferences)) return;
     const tokens: string[] = snap.data().fcmTokens ?? [];
     const pushSender = auth.currentUser;
+    const nativeDelivery = (async () => {
     if (pushSender) {
       const pushBearer = await pushSender.getIdToken();
-      void fetch(API_ORIGIN +  '/api/notifications/send', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${pushBearer}` }, body: JSON.stringify({ targetUid: uid, native: true, type, ...proof }) }).catch(() => {});
+      const response = await fetch(API_ORIGIN +  '/api/notifications/send', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${pushBearer}` }, body: JSON.stringify({ targetUid: uid, native: true, type, ...proof }) });
+      if (!response.ok) throw Error('Device notification delivery failed (' + response.status + ').');
     }
-    if (tokens.length === 0) return;
+    })().catch(error => { console.warn('[native push]', error instanceof Error ? error.message : 'Delivery failed'); });
+    if (tokens.length === 0) { await nativeDelivery; return; }
 
     const sender = auth.currentUser;
     if (!sender) return;
@@ -117,6 +120,7 @@ export async function sendPushToUser(
       }),
     );
 
+    await nativeDelivery;
     const staleTokens = results
       .filter((r) => r.notRegistered)
       .map((r) => r.token);

@@ -40,9 +40,8 @@ export class OutboxEngine {
   private listeners = new Set<() => void>();
   private disk: Promise<void> = Promise.resolve();
   private ready = false;
-  private running = false;
+  private workers = new Map<string, AbortController>();
   private stopped = false;
-  private controller: AbortController | null = null;
   constructor(readonly uid: string, private adapter: OutboxAdapter) {}
   snapshot = () => this.items;
   subscribe = (listener: () => void) => { this.listeners.add(listener); return () => { this.listeners.delete(listener); }; };
@@ -89,8 +88,8 @@ export class OutboxEngine {
       if (!this.items.some(row => row.id === id)) { this.adapter.cleanup(prepared); return; }
       this.patch(id, { ...prepared, status: 'saving' });
       await this.persist();
+      // The durable saving row is restored as queued after a restart; no second disk round trip.
       this.patch(id, { status: 'queued', error: undefined });
-      await this.persist();
       void this.flush();
     } catch {
       this.patch(id, { status: 'failed', error: 'Couldn’t save this message on your phone. Free some space, then retry.' });
@@ -112,45 +111,56 @@ export class OutboxEngine {
     catch { this.items = [...this.items, ...previous.filter(row => row.id === id)]; this.emit(); }
   }
   async flush() {
-    if (!this.ready || this.running || this.stopped) return;
-    this.running = true;
-    try {
-      while (!this.stopped) {
-        const now = this.adapter.now?.() ?? Date.now();
-        const blocked = new Set<string>();
-        const item = this.items.find(row => {
-          if (blocked.has(row.conversationId)) return false;
-          blocked.add(row.conversationId);
-          return (row.status === 'queued' || row.status === 'waiting') && (row.nextAttempt ?? 0) <= now;
-        });
-        if (!item) break;
-        this.controller = new AbortController();
-        this.patch(item.id, { status: 'sending', error: undefined, attempts: item.attempts + 1 });
-        try {
-          let outgoing = this.items.find(row => row.id === item.id)!;
-          if (outgoing.attachment && !outgoing.uploaded) {
-            const options = await this.adapter.upload(outgoing, this.controller.signal, progress => this.patch(item.id, { progress }));
-            if (this.stopped) break;
-            this.patch(item.id, { options: { ...outgoing.options, ...options, ...(outgoing.options.viewSettings ? { viewSettings: outgoing.options.viewSettings } : {}) }, uploaded: true });
-            await this.persist();
-            outgoing = this.items.find(row => row.id === item.id)!;
-          }
-          if (this.stopped) break;
-          await this.adapter.send(outgoing);
-          if (this.stopped) break;
-          this.items = this.items.filter(row => row.id !== item.id); this.emit();
-          await this.persist();
-          this.adapter.cleanup(outgoing);
-        } catch (error) {
-          if (this.stopped) break;
-          const waiting = retryableSend(error);
-          this.patch(item.id, { status: waiting ? 'waiting' : 'failed', error: waiting ? 'Waiting for a connection. We’ll retry automatically.' : (error instanceof Error ? error.message : 'Couldn’t send. Tap to retry.'), nextAttempt: now + Math.min(60000, 2000 * 2 ** Math.min(item.attempts, 5)) });
-          await this.persist().catch(() => {});
-        }
-      }
-    } finally { this.running = false; this.controller = null; }
+    if (!this.ready || this.stopped) return;
+    const tasks: Promise<void>[] = [];
+    const seen = new Set<string>();
+    for (const item of this.items) {
+      if (this.workers.size >= 3) break;
+      if (seen.has(item.conversationId) || this.workers.has(item.conversationId)) continue;
+      seen.add(item.conversationId);
+      if (!this.sendable(item)) continue;
+      const controller = new AbortController();
+      this.workers.set(item.conversationId, controller);
+      tasks.push(this.sendConversation(item.conversationId, controller).finally(() => {
+        this.workers.delete(item.conversationId);
+        if (!this.stopped) void this.flush();
+      }));
+    }
+    await Promise.all(tasks);
   }
-  stop() { this.stopped = true; this.controller?.abort(); }
+  private sendable(item: OutgoingMessage) {
+    return (item.status === 'queued' || item.status === 'waiting') && (item.nextAttempt ?? 0) <= (this.adapter.now?.() ?? Date.now());
+  }
+  private async sendConversation(conversationId: string, controller: AbortController) {
+    while (!this.stopped) {
+      const item = this.items.find(row => row.conversationId === conversationId);
+      if (!item || !this.sendable(item)) return;
+      this.patch(item.id, { status: 'sending', error: undefined, attempts: item.attempts + 1 });
+      try {
+        let outgoing = this.items.find(row => row.id === item.id)!;
+        if (outgoing.attachment && !outgoing.uploaded) {
+          const options = await this.adapter.upload(outgoing, controller.signal, progress => this.patch(item.id, { progress }));
+          if (this.stopped) return;
+          this.patch(item.id, { options: { ...outgoing.options, ...options, ...(outgoing.options.viewSettings ? { viewSettings: outgoing.options.viewSettings } : {}) }, uploaded: true });
+          await this.persist();
+          outgoing = this.items.find(row => row.id === item.id)!;
+        }
+        if (this.stopped) return;
+        await this.adapter.send(outgoing);
+        if (this.stopped) return;
+        this.items = this.items.filter(row => row.id !== item.id); this.emit();
+        await this.persist();
+        this.adapter.cleanup(outgoing);
+      } catch (error) {
+        if (this.stopped) return;
+        const waiting = retryableSend(error);
+        this.patch(item.id, { status: waiting ? 'waiting' : 'failed', error: waiting ? 'Waiting for a connection. We’ll retry automatically.' : (error instanceof Error ? error.message : 'Couldn’t send. Tap to retry.'), nextAttempt: (this.adapter.now?.() ?? Date.now()) + Math.min(60000, 2000 * 2 ** Math.min(item.attempts, 5)) });
+        await this.persist().catch(() => {});
+        return;
+      }
+    }
+  }
+  stop() { this.stopped = true; for (const controller of this.workers.values()) controller.abort(); }
 }
 export function pendingMessage(item: OutgoingMessage): DMMessage {
   return { id: item.id, conversationId: item.conversationId, senderId: item.senderId, text: item.text, createdAt: item.createdAt, ...item.options };

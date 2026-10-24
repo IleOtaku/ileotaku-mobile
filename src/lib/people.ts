@@ -12,7 +12,6 @@ import {
   type QueryDocumentSnapshot,
 } from 'firebase/firestore';
 import { firebase } from './firebase';
-import { blockedAuthors } from './social';
 import type { UserProfile } from '@/shared/webTypes';
 
 export async function getUserProfile(uid: string): Promise<UserProfile | null> {
@@ -59,12 +58,19 @@ export async function searchUsers(term: string) {
 export async function assertCanMessage(uid: string, recipients: string[]) {
   if (firebase().auth.currentUser?.uid !== uid)
     throw Error('Sign in again to send messages.');
-  const own = await getUserProfile(uid);
+  const [own, targets] = await Promise.all([
+    getUserProfile(uid),
+    Promise.all(recipients.map(async target => {
+      const [person, blocked, inverse] = await Promise.all([
+        getUserProfile(target),
+        getDoc(doc(firebase().db, 'users', uid, 'blocked', target)),
+        getDoc(doc(firebase().db, 'users', target, 'blocked', uid)),
+      ]);
+      return { person, blocked: blocked.exists() || inverse.exists() };
+    })),
+  ]);
   if (!own || own.isBanned || Date.parse(own.suspendedUntil ?? '') > Date.now())
     throw Error('This account cannot send messages right now.');
-  if ((await blockedAuthors(uid, recipients)).size)
-    throw Error('You can’t message this account.');
-  const targets = await Promise.all(recipients.map(getUserProfile));
-  if (targets.some((target) => !target || target.isBanned))
-    throw Error('This account is unavailable.');
+  if (targets.some(target => target.blocked)) throw Error('You can’t message this account.');
+  if (targets.some(target => !target.person || target.person.isBanned)) throw Error('This account is unavailable.');
 }

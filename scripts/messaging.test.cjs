@@ -317,6 +317,8 @@ function messageHarness() {
     createdAt: '2026-01-01',
   };
   rows.set('conversations/alice_bob', structuredClone(conversation));
+  rows.set('users/alice', { uid: 'alice' });
+  rows.set('users/bob', { uid: 'bob' });
   return {
     messages,
     mocks,
@@ -351,7 +353,7 @@ test('Sending a DM commits message and unread preview together, and a lost-respo
   assert.equal(h.rows.get('conversations/alice_bob').unreadCounts.bob, 1);
   assert.equal(h.transactions[0].length, 2);
   await h.messages.sendDM('alice_bob', 'alice', 'hello', undefined, 'draft-1');
-  assert.equal(h.transactions.length, 1);
+  assert.equal(h.transactions.filter(writes => writes.length).length, 1);
   assert.equal(h.rows.get('conversations/alice_bob').unreadCounts.bob, 1);
 });
 test('A failed DM commit leaves both message and preview unchanged and the same draft can retry', async () => {
@@ -612,3 +614,43 @@ test('Circle invitations round-trip between the website and native app and rejec
   assert.equal(links('/invite/abc12345'), '/invite/abc12345');
 });
 
+test('Established DMs skip repeated opener scans but still reject new blocks and account restrictions', async () => {
+  const h = messageHarness();
+  h.rows.set('conversations/alice_bob/messages/reply', { senderId: 'bob', text: 'Hi', createdAt: '2026-01-01' });
+  let queries = 0, standaloneReads = 0;
+  const sdk = h.mocks['firebase/firestore'], originalQuery = sdk.getDocs, originalRead = sdk.getDoc;
+  sdk.getDocs = async (...args) => { queries++; return originalQuery(...args); };
+  sdk.getDoc = async (...args) => { standaloneReads++; return originalRead(...args); };
+  await h.messages.sendDM('alice_bob', 'alice', 'one', undefined, 'fast-one');
+  const scans = queries;
+  await h.messages.sendDM('alice_bob', 'alice', 'two', undefined, 'fast-two');
+  assert.equal(queries, scans); assert.equal(standaloneReads, 0);
+  h.rows.set('users/bob/blocked/alice', { targetUid: 'alice' });
+  await assert.rejects(h.messages.sendDM('alice_bob', 'alice', 'blocked', undefined, 'blocked'), /can’t message/);
+  assert.equal(h.rows.has('conversations/alice_bob/messages/blocked'), false);
+  h.rows.delete('users/bob/blocked/alice'); h.rows.set('users/alice', { isBanned: true });
+  await assert.rejects(h.messages.sendDM('alice_bob', 'alice', 'restricted', undefined, 'restricted'), /cannot send/);
+});
+test('Already-unread DMs still push each new message and explicit mute still suppresses them', async () => {
+  const h = messageHarness(), sent = [];
+  h.mocks['./notifications'].sendPushToUser = async (...args) => sent.push(args);
+  h.rows.get('conversations/alice_bob').unreadCounts = { bob: 12 };
+  h.rows.set('conversations/alice_bob/messages/reply', { senderId: 'bob', text: 'Earlier reply', createdAt: '2026-01-01' });
+  await h.messages.sendDM('alice_bob', 'alice', 'A new message', undefined, 'push-exact-id');
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0].at(-1).messageId, 'push-exact-id');
+  h.rows.get('conversations/alice_bob').mutedBy = { bob: { until: 'forever' } };
+  await h.messages.sendDM('alice_bob', 'alice', 'Muted message', undefined, 'push-muted');
+  assert.equal(sent.length, 1);
+});
+test('Editing a published chapter updates its words and price without republishing or double-counting it', async () => {
+  const h = writingHarness();
+  await h.studio.publishWritingDraft('alice', 'work', 'chapter', { chapterNumber: 6, title: 'Before', content: 'One two three', images: [], coinPrice: 10 });
+  await h.studio.updateWritingChapter('alice', 'work', 'chapter', { chapterNumber: 6, title: 'After', content: 'One two three four five', images: [], coinPrice: 12 });
+  assert.equal(h.rows.get('series/work/chapters/chapter').title, 'After');
+  assert.equal(h.rows.get('series/work/chapters/chapter').status, 'published');
+  assert.equal(h.rows.get('publishedSeries/work').chapterCount, 1);
+  assert.equal(h.rows.get('publishedSeries/work').totalWordCount, 5);
+  h.auth.currentUser = { uid: 'bob' };
+  await assert.rejects(h.studio.updateWritingChapter('alice', 'work', 'chapter', { chapterNumber: 6, title: 'Bad', content: 'Change', images: [], coinPrice: 12 }), /Sign in again/);
+});

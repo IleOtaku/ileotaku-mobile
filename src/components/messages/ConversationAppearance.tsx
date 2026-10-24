@@ -4,7 +4,10 @@ import * as ImagePicker from 'expo-image-picker';
 import { deleteField, doc, updateDoc } from 'firebase/firestore';
 import { firebase } from '@/lib/firebase';
 import { useSession } from '@/providers/Session';
-import { bubbleStyles, bubbleColors } from '@/lib/dmAppearance';
+import { messageAppearance, bubbleAppearance } from '@/lib/dmAppearance';
+import { BubblePicker } from './BubblePicker';
+import { BubbleSurface } from './BubbleSurface';
+import { MotionPressable } from '../Motion';
 import { hasPlatinum } from '@/lib/accountPreferences';
 import { readableError, safeMediaUrl } from '@/lib/policy';
 import { uploadMessageAttachment } from '@/lib/messageMedia';
@@ -18,6 +21,7 @@ export function ConversationAppearance({ conversation: chat }: { conversation: C
   useEffect(() => () => upload.current?.abort(), []);
   if (!user || !hasPlatinum(profile)) return null;
   const uid = user.uid;
+  const selection = global ? { shape: profile?.dmPreferences?.bubbleStyle ?? 1, color: profile?.dmPreferences?.bubbleColor } : messageAppearance(chat, uid, profile, true);
   async function act(operation: () => Promise<unknown>) {
     if (lock.current) return;
     if (!hasPlatinum(profile) || firebase().auth.currentUser?.uid !== uid) { Alert.alert('Sign in with your Platinum account to change appearance.'); return; }
@@ -43,13 +47,14 @@ export function ConversationAppearance({ conversation: chat }: { conversation: C
   }
   return <View style={{ gap: 16 }}>
     <Label>YOUR BUBBLES</Label><View style={{ flexDirection: 'row', gap: 8 }}><Button secondary={!global} title="Everywhere" disabled={busy} onPress={() => setGlobal(true)} /><Button secondary={global} title="This chat" disabled={busy} onPress={() => setGlobal(false)} /></View>
-    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{bubbleStyles.map(item => <Button key={item.id} secondary title={`${(global ? profile?.dmPreferences?.bubbleStyle : chat.participantBubbleStyles?.[uid] || profile?.dmPreferences?.bubbleStyle || 1) === item.id ? '✓ ' : ''}${item.label}`} disabled={busy} onPress={() => { void act(async () => { if (global) { await setUserDmPreference(uid, 'bubbleStyle', item.id); await setUserDmPreference(uid, 'universalBubble', true); await defaults(); } else await setConversationBubbleStyle(chat.id, uid, item.id); }); }} />)}</View>
-    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{bubbleColors.map(item => <Button key={item.value} secondary title={item.label} disabled={busy} style={{ backgroundColor: item.value.startsWith('#') ? item.value : '#34264e' }} onPress={() => { void act(async () => { if (global) { await setUserDmPreference(uid, 'bubbleColor', item.value); await setUserDmPreference(uid, 'universalBubble', true); await defaults(); } else await setConversationBubbleColor(chat.id, uid, item.value); }); }} />)}</View>
+    <BubblePicker shape={selection.shape} color={selection.color} disabled={busy}
+      onShape={value => { void act(async () => { if (global) { await setUserDmPreference(uid, 'bubbleStyle', value); await setUserDmPreference(uid, 'universalBubble', true); await updateDoc(doc(firebase().db, 'conversations', chat.id), { [`participantBubbleStyles.${uid}`]: deleteField() }); } else await setConversationBubbleStyle(chat.id, uid, value); }); }}
+      onColor={value => { void act(async () => { if (global) { await setUserDmPreference(uid, 'bubbleColor', value); await setUserDmPreference(uid, 'universalBubble', true); await updateDoc(doc(firebase().db, 'conversations', chat.id), { [`participantColors.${uid}`]: deleteField() }); } else await setConversationBubbleColor(chat.id, uid, value); }); }} />
     <Button secondary title="Use my defaults in this chat" disabled={busy} onPress={() => { void act(defaults); }} />
     <Label>WALLPAPER</Label><Text style={type.small}>Everyone sees this conversation’s wallpaper. Moving wallpapers stay silent and respect reduced motion.</Text>
     <Button secondary title="Choose a photo or animated GIF" disabled={busy} onPress={() => { void act(() => pickWallpaper(false)); }} />
     <Button secondary title="Choose a video wallpaper" disabled={busy} onPress={() => { void act(() => pickWallpaper(true)); }} />
-    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{[{ label: 'Twilight', value: 'linear-gradient(135deg, #111225, #39244a)' }, { label: 'Aurora', value: 'linear-gradient(135deg, #102c32, #234b3b)' }, { label: 'Rose dusk', value: 'linear-gradient(135deg, #231321, #4b263b)' }].map(item => <Button key={item.label} secondary title={item.label} disabled={busy} onPress={() => { void act(() => setConversationWallpaper(chat.id, { wallpaperType: 'gradient', wallpaperUrl: item.value, wallpaperBlur: false, setBy: uid })); }} />)}</View>
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{[{ label: 'Twilight', value: 'linear-gradient(135deg, #111225, #39244a)' }, { label: 'Aurora', value: 'linear-gradient(135deg, #102c32, #234b3b)' }, { label: 'Rose dusk', value: 'linear-gradient(135deg, #231321, #4b263b)' }].map(item => <MotionPressable key={item.label} disabled={busy} accessibilityLabel={`${item.label} wallpaper`} onPress={() => { void act(() => setConversationWallpaper(chat.id, { wallpaperType: 'gradient', wallpaperUrl: item.value, wallpaperBlur: false, setBy: uid })); }}><BubbleSurface color={item.value} style={{ minHeight: 56, justifyContent: 'center' }}><Text style={{ color: bubbleAppearance(1, item.value).ink }}>{item.label}</Text></BubbleSurface></MotionPressable>)}</View>
     {(profile?.uploadedWallpapers?.length || 0) > 0 && <><Label>YOUR SAVED WALLPAPERS</Label><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{profile?.uploadedWallpapers?.slice(-12).filter(url => !!safeMediaUrl(url)).map((url, index) => <Button key={url} secondary title={`Saved ${index + 1}`} disabled={busy} onPress={() => { void act(() => setConversationWallpaper(chat.id, { wallpaperType: /\/video\/upload\//.test(url) ? 'video' : 'image', wallpaperUrl: url, wallpaperBlur: false, setBy: uid })); }} />)}</View></>}
     {chat.wallpaperType === 'image' && <Button secondary title={chat.wallpaperBlur ? 'Sharpen wallpaper' : 'Blur wallpaper'} disabled={busy} onPress={() => { void act(() => setConversationWallpaperBlur(chat.id, !chat.wallpaperBlur)); }} />}
     {!!chat.wallpaperUrl && <Button secondary title="Reset wallpaper" disabled={busy} onPress={() => { void act(() => clearConversationWallpaper(chat.id)); }} />}

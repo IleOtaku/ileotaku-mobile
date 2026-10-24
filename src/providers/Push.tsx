@@ -8,7 +8,7 @@ import {
   useState,
   type PropsWithChildren,
 } from "react";
-import { Platform } from "react-native";
+import { AppState, Platform } from "react-native";
 import * as Notifications from "expo-notifications";
 import { AndroidImportance, AndroidNotificationVisibility } from "expo-notifications";
 import * as Device from "expo-device";
@@ -26,6 +26,8 @@ interface PushState {
   enabled: boolean;
   busy: boolean;
   error: string;
+  testResult: string;
+  test(): Promise<void>;
   enable(): Promise<void>;
   disable(): Promise<void>;
 }
@@ -33,6 +35,8 @@ const Context = createContext<PushState>({
   enabled: false,
   busy: false,
   error: "",
+  testResult: "",
+  test: async () => {},
   enable: async () => {},
   disable: async () => {},
 });
@@ -59,7 +63,8 @@ function ScopedPush({ children }: PropsWithChildren) {
     pathname = usePathname(),
     [enabled, setEnabled] = useState(false),
     [busy, setBusy] = useState(false),
-    [error, setError] = useState("");
+    [error, setError] = useState(""),
+    [testResult, setTestResult] = useState("");
   const locked = useRef(false),
     mounted = useRef(true),
     registered = useRef<string | undefined>(undefined),
@@ -105,13 +110,14 @@ function ScopedPush({ children }: PropsWithChildren) {
       const projectId =
         Constants.expoConfig?.extra?.eas?.projectId ||
         Constants.easConfig?.projectId;
-      if (!projectId)
+      if (Platform.OS !== 'android' && !projectId)
         throw Error(
           "Install the latest IleOtaku build to enable notifications.",
         );
       stage = 'token';
-      const token = (await Notifications.getExpoPushTokenAsync({ projectId }))
-          .data,
+      const token = Platform.OS === 'android'
+          ? (await Notifications.getDevicePushTokenAsync()).data
+          : (await Notifications.getExpoPushTokenAsync({ projectId })).data,
         id = await installationId();
       if (!mounted.current) return;
       // Sign-out cleanup must also revoke a registration still awaiting its response.
@@ -121,6 +127,7 @@ function ScopedPush({ children }: PropsWithChildren) {
         installationId: id,
         epoch,
         token,
+        provider: Platform.OS === 'android' ? 'fcm' : 'expo',
         platform: Platform.OS,
         enabled: true,
         soundVersion: 2,
@@ -161,9 +168,35 @@ function ScopedPush({ children }: PropsWithChildren) {
       setBusy(false);
     }
   }
+  async function refreshDeliveryStatus() {
+    if (!user || !mounted.current) return;
+    try {
+      const id = await installationId();
+      const status = await api<{ enabled: boolean; lastTestId: string | null; lastTestAt: string | null; lastDelivery: { status: string; code?: string; dispatchId?: string } | null }>('/api/notifications/native/test?installationId=' + encodeURIComponent(id));
+      if (!mounted.current) return;
+      const result = status.lastDelivery;
+      if (result?.status === 'error') setError('Notification delivery failed: ' + (result.code || 'service unavailable') + '. Retry enabling notifications.');
+      if (status.lastTestId && result?.dispatchId === status.lastTestId) setTestResult(result.status === 'accepted'
+        ? 'The delivery service accepted the test. Check your phone’s notification tray to confirm it appeared.'
+        : 'The background test failed: ' + (result.code || 'delivery unavailable') + '.');
+      else if (status.lastTestAt && Date.now() - Date.parse(status.lastTestAt) > 90000) setTestResult('The server did not complete the last background test. Try again.');
+    } catch { /* Registration errors have their own visible state. */ }
+  }
+  async function test() {
+    if (!user || locked.current || !enabled) return;
+    setBusy(true);
+    try {
+      const id = await installationId();
+      await api('/api/notifications/native/test', { installationId: id });
+      if (mounted.current) setTestResult('Close the app now. The server will send a notification to this phone in 15 seconds.');
+    } catch (cause) { if (mounted.current) setTestResult(cause instanceof Error ? cause.message : 'Could not start the background test.'); }
+    finally { if (mounted.current) setBusy(false); }
+  }
   const enableRef = useRef(enable);
+  const statusRef = useRef(refreshDeliveryStatus);
   useLayoutEffect(() => {
     enableRef.current = enable;
+    statusRef.current = refreshDeliveryStatus;
   });
   useEffect(() => {
     mounted.current = true;
@@ -191,23 +224,25 @@ function ScopedPush({ children }: PropsWithChildren) {
         };
       },
     });
-    void AsyncStorage.getItem(preference)
+    const restore = () => { void AsyncStorage.getItem(preference)
       .then(async (value) => {
         if (
           value !== "false" &&
           (await Notifications.getPermissionsAsync()).granted &&
           mounted.current
         )
-          void enableRef.current(false);
+          void enableRef.current(false).then(() => statusRef.current());
       })
-      .catch(() => {});
+      .catch(() => {}); };
+    restore();
+    const appState = AppState.addEventListener('change', state => { if (state === 'active' && mounted.current) restore(); });
     let opening = false;
     async function open(response: Notifications.NotificationResponse) {
       const content = response.notification.request.content,
         target = content.data?.targetUid;
       if (opening || !mounted.current || (target && target !== captured.uid))
         return;
-      const id = response.notification.request.identifier,
+      const id = String(content.data?.eventId || response.notification.request.identifier),
         lastKey = `ileotaku:push:opened:${captured.uid}`;
       opening = true;
       try {
@@ -240,6 +275,7 @@ function ScopedPush({ children }: PropsWithChildren) {
       mounted.current = false;
       response.remove();
       token.remove();
+      appState.remove();
       const id = registered.current;
       if (id && firebase().auth.currentUser?.uid !== captured.uid)
         void captured
@@ -265,7 +301,7 @@ function ScopedPush({ children }: PropsWithChildren) {
   }, [enabled, social.unread, social.alerts]);
   return (
     <Context.Provider
-      value={{ enabled, busy, error, enable: () => enable(true), disable }}
+      value={{ enabled, busy, error, testResult, test, enable: () => enable(true), disable }}
     >
       {children}
     </Context.Provider>

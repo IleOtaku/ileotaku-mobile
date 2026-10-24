@@ -1,26 +1,17 @@
-import { useRef, useState } from 'react';
-import { Alert, ScrollView, Switch, Text, View } from 'react-native';
+import { useCallback } from 'react';
+import { ScrollView, Text, View } from 'react-native';
 import { Image } from 'expo-image';
-import { router } from 'expo-router';
-import * as ImagePicker from 'expo-image-picker';
-import { randomUUID } from 'expo-crypto';
+import { router, useFocusEffect } from 'expo-router';
 import { useSession } from '@/providers/Session';
 import { useLoad } from '@/hooks/useLoad';
 import {
   creatorCanPublish,
   creatorWorks,
-  submitCreatorWork,
 } from '@/lib/creatorStudio';
-import {
-  uploadMessageAttachment,
-  type MessageAttachment,
-} from '@/lib/messageMedia';
-import { readableError } from '@/lib/policy';
 import { useColors } from '@/lib/theme';
 import { BrandMark } from '@/components/BrandMark';
-import { NativeSheet } from '@/components/NativeSheet';
 import { Reveal } from '@/components/Motion';
-import { Busy, Button, Field, Label, Notice, type } from '@/components/ui';
+import { Busy, Button, Label, Notice, type } from '@/components/ui';
 export default function CreatorStudio() {
   const c = useColors();
 
@@ -31,8 +22,9 @@ export default function CreatorStudio() {
           ? creatorWorks(user.uid)
           : Promise.resolve([]),
       `${user?.uid}:${profile?.creatorAccessRevoked}:${profile?.isCreator}`,
-    ),
-    [creating, setCreating] = useState(false);
+    );
+  const { reload } = load;
+  useFocusEffect(useCallback(() => { void reload(); }, [reload]));
   if (!user || !creatorCanPublish(profile))
     return (
       <Notice
@@ -57,7 +49,7 @@ export default function CreatorStudio() {
         Start a world. Save a chapter. Share it when it’s ready. Your work and
         drafts stay connected across mobile and web.
       </Text>
-      <Button title="Start a new work" onPress={() => setCreating(true)} />
+      <Button title="Start a new work" onPress={() => router.push('/creator-new')} />
       <Button secondary title="Create films & series · Animation Studio" onPress={() => router.push('/animation-studio')} />
       {load.loading ? (
         <Busy />
@@ -138,179 +130,6 @@ export default function CreatorStudio() {
           Your first world is waiting to be written.
         </Text>
       )}
-      {creating && (
-        <NewWork
-          uid={user.uid}
-          close={() => setCreating(false)}
-          done={() => {
-            setCreating(false);
-            void load.reload();
-          }}
-        />
-      )}
     </ScrollView>
   );
 }
-function NewWork({
-  uid,
-  close,
-  done,
-}: {
-  uid: string;
-  close: () => void;
-  done: () => void;
-}) {
-  const c = useColors();
-
-  const [title, setTitle] = useState(''),
-    [description, setDescription] = useState(''),
-    [genres, setGenres] = useState(''),
-    [format, setFormat] = useState<'prose' | 'manga'>('prose'),
-    [cover, setCover] = useState<MessageAttachment | null>(null),
-    [original, setOriginal] = useState(false),
-    [busy, setBusy] = useState(false),
-    [error, setError] = useState(''),
-    [id] = useState(randomUUID),
-    coverUrl = useRef('');
-  async function pick() {
-    const result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ['images'],
-      quality: 1,
-      allowsEditing: true,
-      aspect: [2, 3],
-    });
-    const asset = result.canceled ? null : result.assets[0];
-    if (asset) {
-      setCover({
-        uri: asset.uri,
-        name: asset.fileName || 'cover.jpg',
-        mimeType: asset.mimeType || 'image/jpeg',
-        kind: 'image',
-      });
-      coverUrl.current = '';
-    }
-  }
-  async function submit() {
-    if (!cover) return;
-    setBusy(true);
-    try {
-      if (!coverUrl.current) {
-        const upload = await uploadMessageAttachment(
-          uid,
-          'covers',
-          cover,
-          false,
-          new AbortController().signal,
-          () => {},
-        );
-        if (!upload.mediaUrl) throw Error('The cover couldn’t upload.');
-        coverUrl.current = upload.mediaUrl;
-      }
-      await submitCreatorWork(uid, id, {
-        title,
-        description,
-        genres: genres
-          .split(',')
-          .map((genre) => genre.trim())
-          .filter(Boolean)
-          .slice(0, 8),
-        format,
-        coverURL: coverUrl.current,
-      });
-      Alert.alert(
-        'Your world is in review',
-        'You can start drafting chapters while the team reviews your work.',
-      );
-      done();
-    } catch (e) {
-      setError(readableError(e));
-    } finally {
-      setBusy(false);
-    }
-  }
-  return (
-    <NativeSheet title="A new world begins" close={busy ? () => {} : close}>
-      <Field
-        label="Work title"
-        value={title}
-        onChangeText={setTitle}
-        maxLength={120}
-      />
-      <Field
-        label="Tell readers about it"
-        value={description}
-        onChangeText={setDescription}
-        multiline
-        maxLength={3000}
-      />
-      <Field
-        label="Genres, separated by commas"
-        value={genres}
-        onChangeText={setGenres}
-        placeholder="Fantasy, adventure, romance…"
-      />
-      <View style={{ flexDirection: 'row', gap: 10 }}>
-        <Button
-          title="Prose / novel"
-          secondary={format !== 'prose'}
-          onPress={() => setFormat('prose')}
-        />
-        <Button
-          title="Comic / manga"
-          secondary={format !== 'manga'}
-          onPress={() => setFormat('manga')}
-        />
-      </View>
-      {cover && (
-        <Image
-          source={cover.uri}
-          style={{
-            height: 200,
-            width: 135,
-            borderRadius: 18,
-            alignSelf: 'center',
-          }}
-        />
-      )}
-      <Button
-        secondary
-        title="Choose a cover"
-        disabled={busy}
-        onPress={() => {
-          void pick().catch((error) => setError(readableError(error)));
-        }}
-      />
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-        <Text style={[type.small, { flex: 1 }]}>
-          I created this work or have permission to publish it.
-        </Text>
-        <Switch
-          accessibilityLabel="I own the rights to this work"
-          value={original}
-          onValueChange={setOriginal}
-          trackColor={{ true: c.gold }}
-        />
-      </View>
-      {error && (
-        <Text accessibilityRole="alert" style={{ color: c.danger }}>
-          {error}
-        </Text>
-      )}
-      <Button
-        title="Submit for review"
-        loading={busy}
-        disabled={
-          !original ||
-          !cover ||
-          !title.trim() ||
-          description.trim().length < 30 ||
-          !genres.trim()
-        }
-        onPress={() => {
-          void submit();
-        }}
-      />
-    </NativeSheet>
-  );
-}
-

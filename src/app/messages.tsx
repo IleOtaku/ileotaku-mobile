@@ -1,3 +1,4 @@
+import { PendingClock } from '@/components/messages/PendingClock';
 import { useOutbox } from '@/providers/Outbox';
 import { inboxWithPending } from '@/lib/outboxCore';
 import { FilterBar } from '@/components/FilterBar';
@@ -240,10 +241,10 @@ export default function Messages() {
                 <View
                   style={{ flexDirection: 'row', alignItems: 'center', gap: 7 }}
                 >
-                  {chat.lastSenderId === uid && (
+                  {chat.lastSenderId === uid && (chat.pending ? <PendingClock color={c.dim} size={15} /> :
                     <Ionicons
                       name={
-                        chat.pending ? 'time-outline' : chat.lastMessageSeenBy?.length
+                        chat.lastMessageSeenBy?.length
                           ? 'checkmark-done'
                           : 'checkmark'
                       }

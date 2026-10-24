@@ -34,6 +34,7 @@ export function appDestination(raw: string): string | null {
     return `/read/${encodeURIComponent(id)}/${encodeURIComponent(parts[2])}`;
   if (parts[0] === 'collection' && id) return `/collection/${encodeURIComponent(id)}`;
   if (parts[0] === 'delete-account') return '/delete-account';
+  if (parts[0] === 'classics') return '/classics';
   if (parts[0] === 'collections') return '/collections';
   if (parts[0] === 'help' || parts[0] === 'contact') return '/support';
   if (parts[0] === 'admin') return '/admin';
@@ -42,6 +43,7 @@ export function appDestination(raw: string): string | null {
   if (parts[0] === 'profile' || parts[0] === 'settings')
     return '/(tabs)/profile';
   if (parts[0] === 'library') return '/(tabs)/library';
+  if (parts[0] === 'creator' && id && !['studio', 'upload', 'new'].includes(id)) return `/creator/${encodeURIComponent(id)}`;
   if (parts[0] === 'creator' && !id) return '/creator-studio';
   if (!parts.length || parts[0] === 'browse' || parts[0] === 'explore')
     return '/(tabs)';

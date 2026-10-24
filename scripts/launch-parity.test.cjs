@@ -115,16 +115,17 @@ test('Reading sessions count foreground time, preserve another session, and neve
   activity = { ...activity, nativeSessionId: 'another-device' }; const before = cleared;
   await act(async () => { root.unmount(); await drain(); }); assert.equal(cleared, before);
 });
-test('Production Android validation rejects missing or mismatched Firebase files before an EAS build', () => {
+test('Direct and store Android validation rejects missing or mismatched Firebase files before an EAS build', () => {
   const fs = require('node:fs'), os = require('node:os'), path = require('node:path'), { spawnSync } = require('node:child_process');
   const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'ileotaku-store-qa-')), file = path.join(folder, 'google-services.json'), settings = require('../config/firebase.public.json');
   const env = { ...process.env, EAS_BUILD_PLATFORM: 'android', EAS_BUILD_PROFILE: 'production', GOOGLE_SERVICES_JSON: file };
   const run = () => spawnSync(process.execPath, ['scripts/validate-release.mjs'], { env, encoding: 'utf8' });
   try {
-    assert.equal(run().status, 1);
+    for (const profile of ['production', 'release', 'preview']) { env.EAS_BUILD_PROFILE = profile; assert.equal(run().status, 1); }
     const config = { project_info: { project_id: settings.projectId, project_number: settings.messagingSenderId }, client: [{ client_info: { android_client_info: { package_name: 'wrong.package' } } }] };
     fs.writeFileSync(file, JSON.stringify(config)); assert.equal(run().status, 1);
     config.client[0].client_info.android_client_info.package_name = 'com.ileotaku.mobile';
-    fs.writeFileSync(file, JSON.stringify(config)); const good = run(); assert.equal(good.status, 0, good.stderr);
+    fs.writeFileSync(file, JSON.stringify(config));
+    for (const profile of ['production', 'release', 'preview']) { env.EAS_BUILD_PROFILE = profile; const good = run(); assert.equal(good.status, 0, good.stderr); }
   } finally { fs.rmSync(folder, { recursive: true, force: true }); }
 });
