@@ -59,6 +59,13 @@ test('Disk failures retain an actionable unsent message and never contact the se
   assert.equal(engine.snapshot()[0].status, 'failed'); assert.match(engine.snapshot()[0].error, /space/); assert.equal(f.sent.length, 0);
   full = false; engine.retry('one'); await drain(); assert.equal(f.sent.length, 1); engine.stop();
 });
+test('A missing recording keeps its actual preparation error instead of suggesting an upload size limit', async () => {
+  const f = fixture({ prepare: async () => { throw Error('This file is missing or empty. Record a new voice note.'); } });
+  const engine = new OutboxEngine('alpha', f.adapter); await engine.start(); engine.enqueue(message('missing-voice')); await drain();
+  assert.equal(engine.snapshot()[0].status, 'failed');
+  assert.match(engine.snapshot()[0].error, /missing or empty/);
+  assert.equal(f.sent.length, 0); engine.stop();
+});
 test('Server acknowledgements replace optimistic rows without duplicate bubbles or false read ticks', () => {
   const outgoing = { ...message('one'), status: 'waiting', attempts: 1 };
   const server = { ...message('one'), text: 'acknowledged', seenBy: [] };

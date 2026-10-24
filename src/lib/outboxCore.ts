@@ -81,18 +81,20 @@ export class OutboxEngine {
     void this.stage(input.id);
   }
   private async stage(id: string) {
+    let preparing = true;
     try {
       const item = this.items.find(row => row.id === id);
       if (!item) return;
       const prepared = await this.adapter.prepare(item);
       if (!this.items.some(row => row.id === id)) { this.adapter.cleanup(prepared); return; }
       this.patch(id, { ...prepared, status: 'saving' });
+      preparing = false;
       await this.persist();
       // The durable saving row is restored as queued after a restart; no second disk round trip.
       this.patch(id, { status: 'queued', error: undefined });
       void this.flush();
-    } catch {
-      this.patch(id, { status: 'failed', error: 'Couldn’t save this message on your phone. Free some space, then retry.' });
+    } catch (error) {
+      this.patch(id, { status: 'failed', error: preparing && error instanceof Error ? error.message : 'Couldn’t save this message on your phone. Free some space, then retry.' });
     }
   }
   retry(id: string) {

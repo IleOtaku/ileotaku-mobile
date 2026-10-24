@@ -86,6 +86,7 @@ export async function downloadBook(uid: string, profile: UserProfile, work: Publ
     if (Paths.availableDiskSpace < 10 * 1024 ** 2) throw Error('Your phone is low on space. Remove a download and try again.');
     const destination = chapterFolder(uid, work.id, chapter.id);
     const staging = new Directory(root(uid), 'draft-' + randomUUID());
+    const stagingUri = staging.uri;
     staging.create({ intermediates: true, idempotent: true });
     try {
       // Authenticated web endpoint enforces the same chapter locks and adult gate.
@@ -107,9 +108,14 @@ export async function downloadBook(uid: string, profile: UserProfile, work: Publ
       manifest(staging).write(JSON.stringify(entry));
       destination.parentDirectory.create({ intermediates: true, idempotent: true });
       if (destination.exists) destination.delete();
-      staging.move(destination);
+      await staging.move(destination);
+      if (!manifest(destination).exists) throw Error('The chapter could not be saved. Try the download again.');
       completed++; progress({ ...status, page: body.images.length, completed });
-    } finally { if (staging.exists && staging.name.startsWith('draft-')) staging.delete(); }
+    } finally {
+      // move() changes staging.uri. Cleanup must only ever target the original temporary folder.
+      const unfinished = new Directory(stagingUri);
+      try { if (unfinished.exists) unfinished.delete(); } catch { /* Retry temporary cleanup on the next launch; preserve the original error. */ }
+    }
   }
 }
 export function downloadCover(entry: OfflineChapter) {

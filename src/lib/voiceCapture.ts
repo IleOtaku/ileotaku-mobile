@@ -34,7 +34,7 @@ export interface VoicePort {
   stop(): Promise<void>;
   uri(): string | null;
   input(): string;
-  retain(uri: string): string;
+  retain(uri: string): Promise<string>;
   remove(uri: string): void;
   release(): Promise<void>;
 }
@@ -174,8 +174,8 @@ export class VoiceCapture {
             "Hold a little longer—voice notes need at least half a second.",
           );
         }
-        const retained = this.port.retain(uri);
-        this.port.remove(uri);
+        const retained = await this.port.retain(uri);
+        if (retained !== uri) this.port.remove(uri);
         const count = Math.min(48, samples.length);
         const waveform = Array.from({ length: count }, (_, i) =>
           Math.max(

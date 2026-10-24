@@ -29,6 +29,7 @@ import { File, Paths } from "expo-file-system";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { claimAudio } from "@/lib/audioActivity";
 import { VoiceCapture, emptyVoice } from "@/lib/voiceCapture";
+import { copyReadyFile } from "@/lib/localFiles";
 import { useColors, fonts as f } from "@/lib/theme";
 import { clock } from "@/lib/messagePresentation";
 import type { MessageAttachment } from "@/lib/messageMedia";
@@ -125,7 +126,7 @@ export function VoiceRecorder({
           stop: () => recorder.stop(),
           uri: () => recorder.uri,
           input: () => input.current,
-          retain: (uri) => {
+          retain: async (uri) => {
             const source = new File(uri);
             if (!source.exists || source.size <= 0)
               throw Error(
@@ -135,7 +136,7 @@ export function VoiceRecorder({
               Paths.cache,
               `ileotaku-voice-${Date.now()}.m4a`,
             );
-            source.copy(target);
+            await copyReadyFile(source, target);
             return target.uri;
           },
           remove: (uri) => {

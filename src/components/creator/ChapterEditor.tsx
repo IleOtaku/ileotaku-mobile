@@ -243,9 +243,9 @@ export function ChapterEditor({
         quality: 1,
       });
       if (!selection.canceled) {
-        const added = selection.assets.map(asset => keepWritingPage(uid, workId, initial.id, {
+        const added = await Promise.all(selection.assets.map(asset => keepWritingPage(uid, workId, initial.id, {
           uri: asset.uri, name: asset.fileName || 'page.jpg', mimeType: asset.mimeType || 'image/jpeg',
-        }));
+        })));
         setPages(previous => [...previous, ...added].slice(0, 100));
       }
     } catch (e) {

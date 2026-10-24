@@ -6,6 +6,7 @@ import { OutboxEngine, type OutgoingMessage, type NewOutgoingMessage } from '@/l
 import { sendDM } from '@/lib/messages';
 import { uploadMessageAttachment } from '@/lib/messageMedia';
 import { firebase } from '@/lib/firebase';
+import { copyReadyFile } from '@/lib/localFiles';
 import { useSession } from './Session';
 
 interface Outbox { items: OutgoingMessage[]; error: string; enqueue: (item: NewOutgoingMessage) => void; retry: (id: string) => void; cancel: (id: string) => void }
@@ -38,7 +39,7 @@ function AccountOutbox({ uid, children }: PropsWithChildren<{ uid: string }>) {
         root.create({ intermediates: true, idempotent: true });
         const source = new File(item.attachment.uri);
         const file = new File(root, item.id + (source.extension || '.bin'));
-        if (!file.exists) source.copy(file);
+        await copyReadyFile(source, file);
         return { ...item, attachment: { ...item.attachment, uri: file.uri } };
       },
       upload: (item, signal, progress) => uploadMessageAttachment(uid, item.conversationId, item.attachment!, !!item.options.viewSettings, signal, progress),

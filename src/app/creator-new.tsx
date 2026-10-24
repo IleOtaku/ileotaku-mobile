@@ -70,7 +70,7 @@ function NewWork({ uid }: { uid: string }) {
     });
     const asset = result.canceled ? null : result.assets[0];
     if (asset) {
-      const stored = keepWritingPage(uid, '_new', id, { uri: asset.uri, name: asset.fileName || 'cover.jpg', mimeType: asset.mimeType || 'image/jpeg' });
+      const stored = await keepWritingPage(uid, '_new', id, { uri: asset.uri, name: asset.fileName || 'cover.jpg', mimeType: asset.mimeType || 'image/jpeg' });
       setCover({
         ...stored,
         uri: stored.uri,

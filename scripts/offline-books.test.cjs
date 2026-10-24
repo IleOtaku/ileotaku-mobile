@@ -5,7 +5,7 @@ const { randomUUID } = require('node:crypto');
 
 function fixture() {
   const files = new Map(), dirs = new Set(['/docs']);
-  let uid = 'reader', calls = 0, fail = '', body = { content: '', images: ['https://cdn.test/one', 'https://cdn.test/two'] };
+  let uid = 'reader', calls = 0, fail = '', body = { content: '', images: ['https://cdn.test/one', 'https://cdn.test/two'] }, beforeMove = async () => {}, cleanupFails = false;
   const path = parts => parts.map(p => typeof p === 'string' ? p : p.uri).join('/').replace(/\/+ /g, '/').replace(/\/+/g, '/').replace(/\/$/, '');
   class Directory {
     constructor(...parts) { this.uri = path(parts); }
@@ -14,8 +14,8 @@ function fixture() {
     get parentDirectory() { return new Directory(this.uri.slice(0, this.uri.lastIndexOf('/'))); }
     create() { const parts = this.uri.split('/'); for (let i = 2; i <= parts.length; i++) dirs.add(parts.slice(0, i).join('/')); }
     list() { const prefix = this.uri + '/', direct = p => p.startsWith(prefix) && !p.slice(prefix.length).includes('/'); return [...[...dirs].filter(direct).map(p => new Directory(p)), ...[...files.keys()].filter(direct).map(p => new File(p))]; }
-    delete() { for (const p of [...files.keys()]) if (p.startsWith(this.uri + '/')) files.delete(p); for (const p of [...dirs]) if (p === this.uri || p.startsWith(this.uri + '/')) dirs.delete(p); }
-    move(to) { const old = this.uri; for (const [p, v] of [...files]) if (p.startsWith(old + '/')) { files.set(to.uri + p.slice(old.length), v); files.delete(p); } for (const p of [...dirs]) if (p === old || p.startsWith(old + '/')) { dirs.add(to.uri + p.slice(old.length)); dirs.delete(p); } this.uri = to.uri; }
+    delete() { if (cleanupFails && this.name.startsWith('draft-')) throw Error('temporary directory is busy'); for (const p of [...files.keys()]) if (p.startsWith(this.uri + '/')) files.delete(p); for (const p of [...dirs]) if (p === this.uri || p.startsWith(this.uri + '/')) dirs.delete(p); }
+    async move(to) { const old = this.uri; await beforeMove(); if (!dirs.has(old)) throw Error('Source was deleted while the native move was pending'); for (const [p, v] of [...files]) if (p.startsWith(old + '/')) { files.set(to.uri + p.slice(old.length), v); files.delete(p); } for (const p of [...dirs]) if (p === old || p.startsWith(old + '/')) { dirs.add(to.uri + p.slice(old.length)); dirs.delete(p); } this.uri = to.uri; }
   }
   class File {
     constructor(...parts) { this.uri = path(parts); }
@@ -34,7 +34,7 @@ function fixture() {
     './data': { chapterContent: async () => body },
   }, { TextEncoder });
   const work = { id: 'book', title: 'A story', status: 'published', coverImage: '' }, chapters = [{ id: 'one', title: 'Opening', chapterNumber: 1 }];
-  return { ...api, files, dirs, Paths, work, chapters, get calls() { return calls; }, setUid: value => uid = value, fail: value => fail = value, body: value => body = value,
+  return { ...api, files, dirs, Paths, work, chapters, get calls() { return calls; }, setUid: value => uid = value, fail: value => fail = value, body: value => body = value, beforeMove: value => beforeMove = value, failCleanup: value => cleanupFails = value,
     download: (signal = new AbortController().signal, progress = () => {}, profile = { isPlatinum: true }) => api.downloadBook('reader', profile, work, chapters, ['one'], signal, progress) };
 }
 test('A comic commits only after every page, reopens without a network request, and can be removed', async () => {
@@ -77,6 +77,30 @@ test('Prose remains available offline, corrupted pages are repaired by a new dow
 test('Logout during an image download cannot commit a book into another account', async () => {
   const f = fixture(); await assert.rejects(f.download(undefined, value => { if (value.page === 1) f.setUid('other'); }), /account/);
   assert.equal(f.files.size, 0);
+});
+test('Chapter completion and cleanup wait for the asynchronous native folder move', async () => {
+  let finishMove, startedMove;
+  const gate = new Promise(resolve => { finishMove = resolve; }), started = new Promise(resolve => { startedMove = resolve; });
+  const f = fixture(), progress = [];
+  f.beforeMove(() => { startedMove(); return gate; });
+  const pending = f.download(undefined, value => progress.push(value));
+  await started;
+  assert.equal(progress.at(-1).completed, 0);
+  assert.equal((await f.listDownloads('reader')).length, 0);
+  assert.ok([...f.files.keys()].some(path => path.includes('/draft-') && path.endsWith('chapter.json')));
+  finishMove(); await pending;
+  assert.equal(progress.at(-1).completed, 1);
+  assert.equal((await f.readDownloadedChapter('reader', 'book', 'one')).body.images.length, 2);
+  assert.equal([...f.dirs].some(path => path.includes('/draft-')), false);
+});
+test('A failed move keeps its original error even if temporary cleanup also fails, and retry recovers', async () => {
+  const f = fixture(); f.beforeMove(async () => { throw Error('move ran out of storage'); }); f.failCleanup(true);
+  await assert.rejects(f.download(), /move ran out of storage/);
+  assert.equal((await f.listDownloads('reader')).length, 0);
+  f.failCleanup(false); f.cleanInterruptedDownloads('reader');
+  assert.equal(f.files.size, 0);
+  f.beforeMove(async () => {}); await f.download();
+  assert.equal((await f.listDownloads('reader')).length, 1);
 });
 test('Mobile membership follows web flags, including hourly expiry and monthly/founder accounts', () => {
   const { hasPlatinum } = load('src/lib/accountPreferences.ts', { 'firebase/firestore': {}, './firebase': {} });
