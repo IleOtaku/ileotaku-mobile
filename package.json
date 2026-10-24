@@ -1,6 +1,6 @@
 {
   "name": "ileotaku-mobile",
-  "version": "0.9.0",
+  "version": "0.12.1",
   "engines": {
     "node": ">=24.12.0 <25"
   },
@@ -17,6 +17,7 @@
     "@react-native-community/slider": "5.2.1",
     "emoji-regex": "^11.0.0",
     "expo": "~58.0.14",
+    "expo-apple-authentication": "~58.0.2",
     "expo-asset": "~58.0.16",
     "expo-audio": "~58.0.9",
     "expo-build-properties": "~58.0.11",
@@ -38,6 +39,7 @@
     "expo-router": "~58.0.23",
     "expo-screen-capture": "~58.0.5",
     "expo-sharing": "~58.0.19",
+    "expo-splash-screen": "~58.0.10",
     "expo-status-bar": "~58.0.3",
     "expo-system-ui": "~58.0.6",
     "expo-video": "~58.0.11",
@@ -78,7 +80,13 @@
     "bundle:ios": "expo export --platform ios --output-dir dist/ios",
     "validate:release": "node scripts/validate-release.mjs",
     "configure:expo": "node scripts/configure-expo.mjs",
-    "build:preview": "npm run validate:release && npx eas-cli@latest build --platform android --profile preview"
+    "build:preview": "npm run validate:release && npx eas-cli@latest build --platform android --profile preview",
+    "build:release": "npm run validate:release && npx eas-cli@latest build --platform android --profile release",
+    "build:store:android": "npm run validate:release && npx eas-cli@latest build --platform android --profile production",
+    "build:store:ios": "npm run validate:release && npx eas-cli@latest build --platform ios --profile production",
+    "submit:android": "npx eas-cli@latest submit --platform android --profile production",
+    "submit:ios": "npx eas-cli@latest submit --platform ios --profile production",
+    "eas-build-pre-install": "npm run validate:release"
   },
   "private": true
 }

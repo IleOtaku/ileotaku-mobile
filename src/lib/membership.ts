@@ -2,6 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { openBrowserAsync } from 'expo-web-browser';
 import { firebase } from './firebase';
 import { api } from './api';
+import { requireDirectCommerce } from './distribution';
 export interface MembershipCatalog {
   plans: { tier: 'monthly' | 'annual'; label: string; priceNGN: number; months: number; coins: number }[];
   packs: { id: string; coins: number; bonus: number; label: string; priceNGN: number }[];
@@ -27,6 +28,7 @@ export async function verifyPendingPayment(uid: string) {
   return true;
 }
 export async function purchaseByCard(uid: string, purchase: Purchase) {
+  requireDirectCommerce();
   if (firebase().auth.currentUser?.uid !== uid) throw Error('Sign in again to make a purchase.');
   if (await pendingPayment(uid)) throw Error('Check your pending payment before starting another.');
   const result = await api<{ reference: string; authorizationUrl: string }>('/api/payments/native', purchase);
@@ -38,6 +40,7 @@ export async function purchaseByCard(uid: string, purchase: Purchase) {
   return verifyPendingPayment(uid);
 }
 export async function purchaseByCoins(uid: string, purchase: Exclude<Purchase, { item: 'coins' }>) {
+  requireDirectCommerce();
   const user = firebase().auth.currentUser;
   if (user?.uid !== uid) throw Error('Sign in again to make a purchase.');
   const result = await api<{ success: boolean; message?: string }>('/api/entitlements/coins', { idToken: await user.getIdToken(), ...purchase });

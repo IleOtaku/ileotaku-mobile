@@ -52,3 +52,29 @@ test('Quiet speech is preserved, while a native recorder that fails to start is 
   const stopped = fixture({ status: () => ({ durationMillis: 0, isRecording: false }) });
   await stopped.capture.begin(); assert.equal(stopped.capture.state.phase, 'error'); assert.match(stopped.capture.state.error, /did not start/); assert.ok(stopped.events.includes('release'));
 });
+test('A delayed native copy finishes before the source is removed or a preview is handed off', async () => {
+  const copy = deferred();
+  const f = fixture({ retain: () => copy.promise });
+  await f.capture.begin(); f.setDuration(2000);
+  const finishing = f.capture.finish();
+  for (let i = 0; i < 8; i++) await Promise.resolve();
+  assert.equal(f.capture.state.phase, 'finishing');
+  assert.equal(f.events.includes('remove'), false, 'the native recorder source must survive the copy');
+  assert.equal(f.ready.length, 0, 'an unfinished file cannot reach the player');
+  copy.resolve('file:///ready.m4a'); await finishing;
+  assert.equal(f.ready[0].uri, 'file:///ready.m4a');
+  assert.equal(f.events.filter(value => value === 'remove').length, 1);
+});
+test('Failed copies never create a preview; leaving during a copy removes the completed private recording', async () => {
+  const failed = fixture({ retain: async () => { throw Error('Disk is full'); } });
+  await failed.capture.begin(); failed.setDuration(2000); await failed.capture.finish();
+  assert.equal(failed.ready.length, 0); assert.match(failed.capture.state.error, /Disk is full/);
+  assert.ok(failed.events.includes('release'));
+  const copy = deferred(), removed = [], gone = fixture({ retain: () => copy.promise, remove: uri => removed.push(uri) });
+  await gone.capture.begin(); gone.setDuration(2000); const finishing = gone.capture.finish();
+  for (let i = 0; i < 8; i++) await Promise.resolve();
+  const disposed = gone.capture.dispose(); copy.resolve('file:///ready.m4a');
+  await Promise.all([finishing, disposed]);
+  assert.equal(gone.ready.length, 0);
+  assert.deepEqual(removed, ['file://capture.m4a', 'file:///ready.m4a']);
+});

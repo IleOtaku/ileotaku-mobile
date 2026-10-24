@@ -1,5 +1,6 @@
 import { viewChoiceLabel } from '@/lib/viewControls';
-import { bubbleGeometry } from '@/lib/dmAppearance';
+import { bubbleAppearance, messageAppearance } from '@/lib/dmAppearance';
+import { BubbleSurface } from './BubbleSurface';
 import { useMemo , memo } from 'react';
 import { useExperience } from '@/providers/Experience';
 import { hasPlatinum } from '@/lib/accountPreferences';
@@ -14,7 +15,7 @@ import Animated, {
   withSpring,
 } from 'react-native-reanimated';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { emojiOnly, safeChatColor } from '@/lib/messagePresentation';
+import { emojiOnly } from '@/lib/messagePresentation';
 import { safeMediaUrl } from '@/lib/policy';
 import { type Colors, useColors, fonts as f } from '@/lib/theme';
 import type { Conversation, DMMessage, UserProfile } from '@/shared/webTypes';
@@ -44,7 +45,12 @@ export const MessageBubble = memo(function MessageBubble({
   onMedia: (message: DMMessage) => void;
   onReaction: (message: DMMessage, emoji: string) => void;
 }) {
-  const c = useColors();
+  const appColors = useColors();
+  const selection = messageAppearance(conversation, message.senderId, sender, hasPlatinum(sender));
+  const color = selection.color ?? (message.senderId === uid ? '#c4622d' : '#201b17');
+  const look = bubbleAppearance(selection.shape, color, message.senderId === uid);
+  const plain = !message.isDeleted && !message.mediaType && emojiOnly(message.text).length > 0;
+  const c = useMemo(() => plain ? appColors : ({ ...appColors, text: look.ink, muted: look.muted, dim: look.muted, gold: look.ink, goldLight: look.ink }), [appColors, plain, look.ink, look.muted]);
   const s = useMemo(() => createS(c), [c]);
 
   const { preferences } = useExperience();
@@ -78,12 +84,6 @@ export const MessageBubble = memo(function MessageBubble({
       sender?.displayName ||
       conversation.participantNames?.[message.senderId] ||
       'Reader';
-  const shape = conversation.participantBubbleStyles?.[message.senderId] || (hasPlatinum(sender) ? sender?.dmPreferences?.bubbleStyle : 1);
-  const geometry = bubbleGeometry(shape, own);
-  const bubble = safeChatColor(
-    conversation.participantColors?.[message.senderId] || (hasPlatinum(sender) && sender?.dmPreferences?.universalBubble !== false ? sender?.dmPreferences?.bubbleColor : undefined),
-    own ? c.bubble : '#201b17',
-  );
   return (
     <GestureDetector gesture={gesture}>
       <Animated.View
@@ -116,16 +116,8 @@ export const MessageBubble = memo(function MessageBubble({
             accessibilityHint="Hold for replies, reactions and more. Swipe right to reply."
             onLongPress={() => onActions(message)}
             delayLongPress={350}
-            style={[
-              s.bubble,
-              {
-                backgroundColor: emojis.length ? 'transparent' : bubble,
-                ...geometry,
-                borderColor: own ? c.gold + '2a' : '#ffffff0d',
-                borderWidth: emojis.length ? 0 : geometry.borderWidth || 1,
-              },
-            ]}
           >
+            <BubbleSurface shape={selection.shape} color={color} own={own} plain={!!emojis.length} style={{ minWidth: 90 }}>
             {group && !own && (
               <View
                 style={{
@@ -384,6 +376,7 @@ export const MessageBubble = memo(function MessageBubble({
                 />
               )}
             </View>
+            </BubbleSurface>
           </Pressable>
           {!deleted && !!message.reactions?.length && (
             <View
@@ -407,16 +400,16 @@ export const MessageBubble = memo(function MessageBubble({
                     paddingVertical: 6,
                     borderRadius: 16,
                     backgroundColor: reaction.uids.includes(uid)
-                      ? c.gold + '30'
-                      : c.raised,
+                      ? appColors.gold + '30'
+                      : appColors.raised,
                     borderWidth: 1,
                     borderColor: reaction.uids.includes(uid)
-                      ? c.gold
-                      : c.border,
+                      ? appColors.gold
+                      : appColors.border,
                   }}
                 >
                   <Text style={{ fontSize: 14 }}>{reaction.emoji}</Text>
-                  <Text style={{ color: c.muted, fontSize: 11 }}>
+                  <Text style={{ color: appColors.muted, fontSize: 11 }}>
                     {reaction.uids.length}
                   </Text>
                 </MotionPressable>

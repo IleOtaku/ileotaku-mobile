@@ -1,9 +1,10 @@
+import { useOutbox } from '@/providers/Outbox';
 import { useRef, useState } from 'react';
 import { Alert, Text, View } from 'react-native';
 import { randomUUID } from 'expo-crypto';
 import { useSession } from '@/providers/Session';
 import { useSocial } from '@/providers/Social';
-import { sendDM, startConversation, type SendDMOptions } from '@/lib/messages';
+import { startConversation, type SendDMOptions } from '@/lib/messages';
 import { conversationTitle } from '@/lib/messagePresentation';
 import { readableError } from '@/lib/policy';
 import { useColors } from '@/lib/theme';
@@ -28,7 +29,7 @@ export function ShareToChat({
   message?: DMMessage;
   close: () => void;
 }) {
-  const c = useColors();
+  const c = useColors(), outbox = useOutbox();
 
   const { user } = useSession(),
     social = useSocial(),
@@ -113,14 +114,8 @@ export function ShareToChat({
         };
       }
       if (!ids.current.has(id)) ids.current.set(id, randomUUID());
-      await sendDM(
-        id,
-        user.uid,
-        message?.text ?? '',
-        options,
-        ids.current.get(id),
-      );
-      Alert.alert('Moment shared', 'It’s waiting in your conversation.');
+      outbox.enqueue({ id: ids.current.get(id)!, conversationId: id, senderId: user.uid, text: message?.text ?? '', options, createdAt: new Date().toISOString() });
+      Alert.alert('Added to conversation', 'Your message is sending. You can check its progress in the chat.');
       close();
     } catch (e) {
       Alert.alert('Couldn’t share this moment', readableError(e));

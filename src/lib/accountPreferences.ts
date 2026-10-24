@@ -1,8 +1,12 @@
 import { doc, updateDoc } from 'firebase/firestore';
 import { firebase } from './firebase';
 import type { UserProfile, NotificationCategoryPreferences } from '@/shared/webTypes';
-export function hasPlatinum(profile: Pick<UserProfile, 'isPlatinum' | 'platinumUntil'> | null | undefined, now = Date.now()) {
-  return profile?.isPlatinum === true && (!profile.platinumUntil || Date.parse(profile.platinumUntil) > now);
+export function hasPlatinum(profile: Pick<UserProfile, 'isPlatinum' | 'platinumUntil' | 'platinumTier' | 'isAdmin' | 'isFounder'> | null | undefined, now = Date.now()) {
+  // Match web's authoritative profile flag and enforcePlatinumExpiry policy.
+  // Monthly/annual/gifted membership is managed by the backend, not a second mobile subscription.
+  if (profile?.isPlatinum !== true) return false;
+  const expiry = Date.parse(profile.platinumUntil ?? '');
+  return profile.platinumTier !== 'hourly' || profile.isAdmin || profile.isFounder || !Number.isFinite(expiry) || expiry > now;
 }
 type Editable = Pick<UserProfile, 'favoriteGenre' | 'platinumTagline' | 'showReadingActivity' | 'readingActivityVisibility' | 'hideProfileVisits' | 'reminderTime'>;
 export async function saveAccountPreferences(uid: string, patch: Partial<Editable>) {

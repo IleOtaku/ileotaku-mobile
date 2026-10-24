@@ -152,11 +152,14 @@ export interface MomentDraft {
   images: string[];
   options: string[];
   pollHours: number;
+  taggedSeriesId?: string;
 }
 export async function publishMoment(uid: string, draft: MomentDraft) {
   if (firebase().auth.currentUser?.uid !== uid)
     throw Error('Sign in again to publish.');
   const content = draft.content.trim();
+  if (draft.taggedSeriesId && (draft.type !== 'fanart' || !/^[\w-]{1,160}$/.test(draft.taggedSeriesId))) throw Error('Choose a valid story for this fan art.');
+  if (draft.type === 'fanart' && !draft.images.length) throw Error('Add your artwork before publishing.');
   if (!content || content.length > 500 || draft.images.length > 4)
     throw Error('Add a caption of up to 500 characters and up to four images.');
   if (
@@ -197,6 +200,8 @@ export async function publishMoment(uid: string, draft: MomentDraft) {
     }
     if (!account.exists()) throw Error('Your account hasn’t finished loading.');
     const profile = account.data() as UserProfile;
+    const tagged = draft.taggedSeriesId ? await tx.get(doc(db, 'publishedSeries', draft.taggedSeriesId)) : null;
+    if (tagged && (!tagged.exists() || !isPublicContent(tagged.data(), profile.isAdult))) throw Error('That story is unavailable for fan art.');
     if (
       profile.isBanned ||
       Date.parse(profile.suspendedUntil ?? '') > Date.now()
@@ -210,6 +215,7 @@ export async function publishMoment(uid: string, draft: MomentDraft) {
         photoURL: profile.photoURL || '',
         content,
         type: draft.type,
+        ...(tagged ? { taggedSeriesId: tagged.id, taggedSeriesTitle: String(tagged.data()!.title), isFeaturedFanArt: false } : {}),
         attachments: draft.images,
         mediaType: draft.images.length ? ('image' as const) : ('none' as const),
         hashtags: [

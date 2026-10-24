@@ -130,6 +130,8 @@ test('Android install summaries advertise only finished signed builds from Expo 
   const { buildSummary } = await import('./summarize-build.mjs');
   const build = { platform: 'ANDROID', status: 'FINISHED', artifacts: { buildUrl: 'https://expo.dev/artifacts/eas/signed.apk' } };
   assert.match(buildSummary([build], 'preview'), /Download the signed APK/); assert.match(buildSummary([build], 'production'), /AAB is for Google Play/);
+  assert.match(buildSummary([build], 'release'), /Download the signed APK/);
+  assert.throws(() => buildSummary([{ ...build, artifacts: { buildUrl: 'https://expo.dev/artifacts/eas/signed.aab' } }], 'release'));
   assert.throws(() => buildSummary([{ ...build, status: 'ERRORED' }], 'preview')); assert.throws(() => buildSummary([{ ...build, artifacts: { buildUrl: 'https://evil.example/download.apk' } }], 'preview'));
 });
 

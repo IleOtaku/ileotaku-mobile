@@ -1,3 +1,7 @@
+import { hasPlatinum } from '@/lib/accountPreferences';
+import { useOutbox } from '@/providers/Outbox';
+import { mergeOutgoing } from '@/lib/outboxCore';
+import { PendingMessage } from '@/components/messages/PendingMessage';
 import { useMemo , useCallback, useEffect, useRef, useState } from 'react';
 import { subscribePresence } from '@/lib/presence';
 import { useCalling } from '@/providers/Calling';
@@ -26,6 +30,7 @@ import {
 } from 'expo-router';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as ImagePicker from 'expo-image-picker';
+import { AudioModule } from 'expo-audio';
 import * as DocumentPicker from 'expo-document-picker';
 import * as Clipboard from 'expo-clipboard';
 import { randomUUID } from 'expo-crypto';
@@ -46,16 +51,15 @@ import {
   markDMRead,
   removeReaction,
   searchConversationMessages,
-  sendDM,
   setTyping,
   subscribeToTyping,
   unkeepMessage,
   type SendDMOptions,
 } from '@/lib/messages';
 import { conversationTitle, safeChatColor } from '@/lib/messagePresentation';
-import { getUserProfile } from '@/lib/people';
+import { doc, onSnapshot } from 'firebase/firestore';
+import { firebase } from '@/lib/firebase';
 import {
-  uploadMessageAttachment,
   type MessageAttachment,
 } from '@/lib/messageMedia';
 import { readableError } from '@/lib/policy';
@@ -116,6 +120,11 @@ function ConversationScreen() {
     data = useConversation(id, uid),
     chat = data.conversation,
     blocks = useOwnBlocks(uid);
+  const outbox = useOutbox();
+  const pending = outbox.items.filter(item => item.conversationId === id && item.senderId === uid);
+  const combined = mergeOutgoing(data.messages, pending);
+  // Firestore can emit a local snapshot before the server acknowledges the write.
+  const pendingById = new Map(pending.map(item => [item.id, item]));
   const [text, setText] = useState(''),
     [draftLoaded, setDraftLoaded] = useState(false),
     [reply, setReply] = useState<DMMessage | null>(null),
@@ -129,7 +138,6 @@ function ConversationScreen() {
     [capturing, setCapturing] = useState(false),
     [attachment, setAttachment] = useState<MessageAttachment | null>(null),
     [viewChoice, setViewChoice] = useState<DMMessage['viewSettings']>(),
-    [progress, setProgress] = useState(0),
     [busy, setBusy] = useState(false),
     [sendError, setSendError] = useState(''),
     [typing, setTypingUsers] = useState<string[]>([]),
@@ -146,9 +154,7 @@ function ConversationScreen() {
     typingTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined),
     typingAt = useRef(0),
     lock = useRef(false),
-    upload = useRef<AbortController | null>(null),
-    draftId = useRef(randomUUID()),
-    uploaded = useRef<SendDMOptions | null>(null);
+    draftId = useRef(randomUUID());
   const voice = useRef<VoiceRecorderHandle>(null);
   const closeViewer = useCallback(() => setViewer(null), []);
   const [searchTerm, setSearchTerm] = useState(''),
@@ -217,7 +223,6 @@ function ConversationScreen() {
   useEffect(
     () => () => {
       clearTimeout(typingTimer.current);
-      upload.current?.abort();
     },
     [id, uid],
   );
@@ -234,24 +239,12 @@ function ConversationScreen() {
   }, [typing]);
   const participantKey = chat?.participants.join(',') ?? '';
   useEffect(() => {
-    let current = true;
-    if (participantKey)
-      void Promise.all(participantKey.split(',').map(getUserProfile))
-        .then((profiles) => {
-          if (current)
-            setPeople(
-              Object.fromEntries(
-                profiles
-                  .filter((person): person is UserProfile => !!person)
-                  .map((person) => [person.uid, person]),
-              ),
-            );
-        })
-        .catch(() => {});
-    return () => {
-      current = false;
-    };
-  }, [participantKey]);
+    if (!participantKey || !active) return;
+    const subscriptions = participantKey.split(',').map(person => onSnapshot(doc(firebase().db, 'users', person), snap => {
+      setPeople(previous => ({ ...previous, [person]: snap.exists() ? { ...snap.data(), uid: person } as UserProfile : undefined } as Record<string, UserProfile>));
+    }, () => {}));
+    return () => subscriptions.forEach(unsubscribe => unsubscribe());
+  }, [participantKey, active]);
   const other = chat?.participants.find((person) => person !== uid),
     newest = data.messages[0]?.id;
   useEffect(() => { if (other && chat?.type !== 'group') return subscribePresence(other, setPresence); }, [other, chat?.type]);
@@ -278,7 +271,7 @@ function ConversationScreen() {
         uid,
         [...seen].reverse(),
         () => false,
-        profile?.dmPreferences?.sendReadReceipts !== false,
+        !hasPlatinum(profile) || profile?.dmPreferences?.sendReadReceipts !== false,
       ).catch(() => {});
     if (!searchTerm && atBottom && (chat.unreadCounts?.[uid] ?? 0) > 0)
       void markDMRead(id, uid).catch(() => {});
@@ -290,7 +283,7 @@ function ConversationScreen() {
     visible,
     data.messages,
     atBottom,
-    profile?.dmPreferences?.sendReadReceipts,
+    profile,
     searchTerm,
   ]);
   const onViewable = useCallback(
@@ -329,85 +322,44 @@ function ConversationScreen() {
     }, 3000);
   }
   async function send() {
-    if (
-      !uid ||
-      !profile ||
-      lock.current ||
-      (!text.trim() && !attachment && !sticker)
-    )
-      return;
+    if (!uid || !profile || lock.current || (!text.trim() && !attachment && !sticker)) return;
     lock.current = true;
-    setBusy(true);
     setSendError('');
-    const capturedUid = uid,
-      capturedText = text;
     try {
-      if (editing) await editMessage(id, editing.id, capturedText);
-      else {
-        if (sticker)
-          uploaded.current = { mediaType: 'sticker', mediaUrl: sticker };
-        if (attachment && !uploaded.current) {
-          upload.current = new AbortController();
-          uploaded.current = await uploadMessageAttachment(
-            uid,
-            id,
-            attachment,
-            !!viewChoice,
-            upload.current.signal,
-            setProgress,
-          );
-        }
-        const sendOptions: SendDMOptions = { ...uploaded.current, ...(viewChoice ? { viewSettings: viewChoice } : {}) };
-        delete sendOptions.replyTo;
-        if (reply)
-          Object.assign(sendOptions, {
-            replyTo: {
-              messageId: reply.id,
-              senderName: chat?.participantNames?.[reply.senderId] || 'Reader',
-              preview:
-                reply.text.slice(0, 150) || reply.mediaType || 'Shared moment',
-            },
-          });
-        await sendDM(
-          id,
-          capturedUid,
-          capturedText,
-          sendOptions,
-          draftId.current,
-        );
+      if (editing) {
+        setBusy(true);
+        await editMessage(id, editing.id, text);
+      } else {
+        const options: SendDMOptions = {
+          ...(sticker ? { mediaType: 'sticker' as const, mediaUrl: sticker } : {}),
+          ...(viewChoice ? { viewSettings: viewChoice } : {}),
+          ...(reply ? { replyTo: { messageId: reply.id, senderName: chat?.participantNames?.[reply.senderId] || 'Reader', preview: reply.text.slice(0, 150) || reply.mediaType || 'Shared moment' } } : {}),
+        };
+        // Enqueue synchronously; disk persistence, upload and server validation run behind the bubble.
+        outbox.enqueue({ id: draftId.current, conversationId: id, senderId: uid, text: text.trim(), options, ...(attachment ? { attachment } : {}), createdAt: new Date().toISOString() });
       }
       DeviceEventEmitter.emit('ileotaku:sound', 'outgoing');
-      setText('');
-      setReply(null);
-      setEditing(null);
-      setAttachment(null);
-      setSticker(null);
-      setViewChoice(undefined);
-      uploaded.current = null;
+      setText(''); setReply(null); setEditing(null); setAttachment(null); setSticker(null); setViewChoice(undefined);
       draftId.current = randomUUID();
-      setProgress(0);
-      haptic('success');
-      void AsyncStorage.removeItem(key);
+      haptic();
+      void AsyncStorage.removeItem(key).catch(() => {});
       list.current?.scrollToOffset({ offset: 0, animated: true });
-      void setTyping(id, capturedUid, false).catch(() => {});
-    } catch (e) {
-      setSendError(readableError(e));
-    } finally {
-      lock.current = false;
-      setBusy(false);
-      upload.current = null;
-    }
+      void setTyping(id, uid, false).catch(() => {});
+    } catch (error) { setSendError(readableError(error)); }
+    finally { lock.current = false; setBusy(false); }
   }
-  async function pick(kind: 'gallery' | 'file') {
+  async function pick(kind: 'gallery' | 'file' | 'camera-photo' | 'camera-video') {
     setAttachMenu(false);
     setSendError('');
     try {
-      if (kind === 'gallery') {
-        const result = await ImagePicker.launchImageLibraryAsync({
+      if (kind !== 'file') {
+        if (kind !== 'gallery' && !(await ImagePicker.requestCameraPermissionsAsync()).granted) throw Error('Allow camera access in phone settings to capture a moment.');
+        if (kind === 'camera-video' && !(await AudioModule.requestRecordingPermissionsAsync()).granted) throw Error('Allow microphone access to record a video.');
+        const result = kind === 'gallery' ? await ImagePicker.launchImageLibraryAsync({
           mediaTypes: ['images', 'videos'],
           quality: 1,
           videoMaxDuration: 180,
-        });
+        }) : await ImagePicker.launchCameraAsync({ mediaTypes: kind === 'camera-video' ? ['videos'] : ['images'], quality: 1, videoMaxDuration: 180 });
         const asset = result.canceled ? null : result.assets[0];
         if (!asset) return;
         setAttachment({
@@ -450,7 +402,6 @@ function ConversationScreen() {
                   : 'file',
           });
       }
-      uploaded.current = null;
       setViewChoice(undefined);
     } catch (e) {
       setSendError(readableError(e));
@@ -509,7 +460,7 @@ function ConversationScreen() {
     blocked = chat.type !== 'group' && other && blocks.ids.has(other),
     unavailable =
       profile?.isBanned || Date.parse(profile?.suspendedUntil ?? '') > now,
-    filtered = searchTerm ? (searchResults.data ?? []) : data.messages;
+    filtered = searchTerm ? (searchResults.data ?? []) : combined;
   return (
     <SafeAreaView
       style={{
@@ -684,11 +635,11 @@ function ConversationScreen() {
             return (
               <View>
                 {showDate && <Text style={s.date}>{date}</Text>}
-                <MessageBubble
+                {pendingById.has(item.id) ? <PendingMessage conversation={chat} sender={profile} item={pendingById.get(item.id)!} retry={() => outbox.retry(item.id)} cancel={() => outbox.cancel(item.id)} /> : <MessageBubble
                   message={item}
                   uid={uid}
                   conversation={chat}
-                  sender={people[item.senderId]}
+                  sender={item.senderId === uid ? profile ?? undefined : people[item.senderId]}
                   visible={active && visible.has(item.id)}
                   onReply={replyTo}
                   onActions={setActions}
@@ -696,7 +647,7 @@ function ConversationScreen() {
                   onReaction={(message, reaction) => {
                     void react(message, reaction);
                   }}
-                />
+                />}
               </View>
             );
           }}
@@ -741,7 +692,7 @@ function ConversationScreen() {
             </MotionPressable>
           </View>
         )}
-        {sendError || data.error ? (
+        {sendError || outbox.error || data.error ? (
           <Text
             accessibilityRole="alert"
             style={{
@@ -752,7 +703,7 @@ function ConversationScreen() {
               paddingVertical: 10,
             }}
           >
-            {sendError || data.error}
+            {sendError || outbox.error || data.error}
           </Text>
         ) : null}
         {blocked || unavailable || awaiting ? (
@@ -803,7 +754,7 @@ function ConversationScreen() {
                 <Ionicons name="happy-outline" size={23} color={c.muted} />
               </MotionPressable>
               {!!text.trim() && <MotionPressable accessibilityLabel="Send message" disabled={busy || capturing} onPress={() => { void send(); }} style={[s.send, { opacity: busy ? .5 : 1 }]}><Ionicons name="arrow-up" color={c.bg} size={23} /></MotionPressable>}
-              <VoiceRecorder ref={voice} hidden={!!text.trim()} disabled={busy} capturing={setCapturing} ready={value => { setAttachment(value); uploaded.current = null; setViewChoice(undefined); setSendError(''); }} />
+              <VoiceRecorder ref={voice} hidden={!!text.trim()} disabled={busy} capturing={setCapturing} ready={value => { setAttachment(value); setViewChoice(undefined); setSendError(''); }} />
             </LinearGradient>
           </View>
         )}
@@ -949,8 +900,7 @@ function ConversationScreen() {
               pick={(url) => {
                 setSticker(url);
                 setEmoji(false);
-                uploaded.current = null;
-              }}
+                        }}
             />
           ) : (
             <>
@@ -1002,6 +952,8 @@ function ConversationScreen() {
               void pick('gallery');
             }}
           />
+          <Button secondary title="Take a photo" onPress={() => { void pick('camera-photo'); }} />
+          <Button secondary title="Record a video" onPress={() => { void pick('camera-video'); }} />
           <Button
             secondary
             title="A file or audio"
@@ -1027,8 +979,7 @@ function ConversationScreen() {
               ? () => {}
               : () => {
                   setAttachment(null);
-                  uploaded.current = null;
-                  setViewChoice(undefined);
+                              setViewChoice(undefined);
                 }
           }
         >
@@ -1039,11 +990,10 @@ function ConversationScreen() {
             viewSettings={viewChoice}
             setViewSettings={(value) => {
               setViewChoice(value);
-              uploaded.current = null;
-            }}
-            platinum={profile?.isPlatinum === true}
+                    }}
+            platinum={hasPlatinum(profile)}
             busy={busy}
-            progress={progress}
+            progress={0}
             send={() => {
               void send();
             }}
@@ -1063,8 +1013,7 @@ function ConversationScreen() {
               ? () => {}
               : () => {
                   setSticker(null);
-                  uploaded.current = null;
-                }
+                            }
           }
         >
           <Image

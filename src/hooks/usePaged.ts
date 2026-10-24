@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Cursor } from '@/lib/data';
 import { readableError } from '@/lib/policy';
-export function usePaged<T extends { id: string }>(load: (cursor: Cursor) => Promise<{ items: T[]; cursor: Cursor; hasMore: boolean }>, key: string) {
+export function usePaged<T extends { id: string }, C = Cursor>(load: (cursor: C | null) => Promise<{ items: T[]; cursor: C | null; hasMore: boolean }>, key: string) {
   const loader = useRef(load);
   useEffect(() => { loader.current = load; }, [load]);
-  const generation = useRef(0), cursor = useRef<Cursor>(null), busy = useRef(false);
+  const generation = useRef(0), cursor = useRef<C | null>(null), busy = useRef(false);
   const [state, setState] = useState<{ scope: string; items: T[]; loading: boolean; error: string; hasMore: boolean }>({ scope: key, items: [], loading: true, error: '', hasMore: true });
   const request = useCallback(async (reset = false) => {
     if (busy.current && !reset) return;

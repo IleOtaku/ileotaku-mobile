@@ -10,10 +10,15 @@ import { readableError } from '@/lib/policy';
 import { type Colors, useColors } from '@/lib/theme';
 import { Button, Busy, Label, Notice, type } from '@/components/ui';
 import { Reveal } from '@/components/Motion';
+import { storeDistribution } from '@/lib/distribution';
 const money = (value: number) => `₦${value.toLocaleString()}`;
 export default function Pricing() {
   const { user } = useSession();
-  return <MembershipScreen key={user?.uid || 'guest'} />;
+  return storeDistribution ? <StoreMembership /> : <MembershipScreen key={user?.uid || 'guest'} />;
+}
+function StoreMembership() {
+  const { user, profile } = useSession();
+  return <ScrollView contentContainerStyle={{ padding: 24, gap: 22, paddingBottom: 70 }}><Label>YOUR ILEOTAKU ACCOUNT</Label><Text style={type.title}>{hasPlatinum(profile) ? 'Your Platinum world.' : 'Make yourself at home.'}</Text><Text style={type.body}>{hasPlatinum(profile) ? `Your existing membership is active${profile?.platinumUntil ? ` until ${new Date(profile.platinumUntil).toLocaleDateString()}` : ''}.` : 'Enjoy free stories, comics, original animation and your community. Sign in to sync the library and access already included with your account.'}</Text><Text style={type.small}>Purchases are not offered in this version.</Text>{!user && <Button title="Sign in" onPress={() => router.push('/auth')} />}<Button secondary title="Back to your worlds" onPress={() => router.replace('/(tabs)')} /></ScrollView>;
 }
 function MembershipScreen() {
   const c = useColors();
