@@ -60,11 +60,11 @@ test('Studio and preferences remain reachable from the custom switcher without c
   const h = harness(); let root;
   await act(async () => { root = create(React.createElement(h.Component, h.props)); });
   await act(async () => button(root, 'Open IleOtaku worlds').props.onPress());
-  await act(async () => button(root, 'Open Clip Studio').props.onPress());
-  assert.equal(h.visibility.at(-1), false); assert.deepEqual(h.pushed, ['/studio']);
+  await act(async () => button(root, 'Open the video editor').props.onPress());
+  assert.equal(h.visibility.at(-1), false); assert.deepEqual(h.pushed, ['/video-editor']);
   await act(async () => button(root, 'Open IleOtaku worlds').props.onPress());
   await act(async () => button(root, 'App preferences').props.onPress());
-  assert.deepEqual(h.pushed, ['/studio', '/settings']); assert.equal(h.navigated.length, 0);
+  assert.deepEqual(h.pushed, ['/video-editor', '/settings']); assert.equal(h.navigated.length, 0);
   await act(async () => root.unmount());
 });
 test('Messages and activity open native stack routes and close Worlds before feed playback can resume', async () => {
