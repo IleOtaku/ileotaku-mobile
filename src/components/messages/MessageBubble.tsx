@@ -1,3 +1,4 @@
+import { GiftCard } from '@/components/gifts/GiftCard';
 import { viewChoiceLabel } from '@/lib/viewControls';
 import { bubbleGeometry } from '@/lib/dmAppearance';
 import { useMemo , memo } from 'react';
@@ -337,7 +338,9 @@ export const MessageBubble = memo(function MessageBubble({
                     <Text style={s.annotation}>Open moment ↗</Text>
                   </MotionPressable>
                 )}
-                {emojis.length ? (
+                {message.gift ? (
+                  <GiftCard gift={message.gift} note={message.text} />
+                ) : emojis.length ? (
                   <AnimatedEmoji text={message.text} visible={visible} />
                 ) : message.text ? (
                   <Text

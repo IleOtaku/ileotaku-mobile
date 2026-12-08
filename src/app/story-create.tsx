@@ -1,3 +1,4 @@
+import { hasPlatinum } from '@/lib/accountPreferences';
 import { useEffect, useRef, useState } from "react";
 import { Alert, Pressable, ScrollView, Text, View } from "react-native";
 import { Image } from "expo-image";
@@ -175,7 +176,7 @@ export default function CreateStory() {
           onPress={() => setAttachment(undefined)}
         />
       )}
-      {profile.isPlatinum ? (
+      {hasPlatinum(profile) ? (
         <>
           <Label>HOW LONG SHOULD IT STAY?</Label>
           <ScrollView

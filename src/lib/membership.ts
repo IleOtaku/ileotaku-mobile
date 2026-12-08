@@ -4,10 +4,12 @@ import { firebase } from './firebase';
 import { api } from './api';
 export interface MembershipCatalog {
   plans: { tier: 'monthly' | 'annual'; label: string; priceNGN: number; months: number; coins: number }[];
+  /** Oba plans; absent from servers older than the native Oba checkout. */
+  obaPlans?: { tier: 'oba_monthly' | 'oba_annual'; label: string; priceNGN: number; months: number; coins: number }[];
   packs: { id: string; coins: number; bonus: number; label: string; priceNGN: number }[];
   verification: { priceNGN: number; coins: number; days: number };
 }
-export type Purchase = { item: 'platinum'; tier: 'monthly' | 'annual' } | { item: 'coins'; packId: string } | { item: 'verification' };
+export type Purchase = { item: 'platinum'; tier: 'monthly' | 'annual' | 'oba_monthly' | 'oba_annual' } | { item: 'coins'; packId: string } | { item: 'verification' };
 const pendingKey = (uid: string) => `ileotaku:payment:pending:${uid}`;
 export function membershipCatalog() { return api<MembershipCatalog>('/api/payments/native', undefined, false); }
 export async function pendingPayment(uid: string) { return AsyncStorage.getItem(pendingKey(uid)); }

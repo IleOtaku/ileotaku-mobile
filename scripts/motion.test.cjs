@@ -137,6 +137,7 @@ test('Discover stops its orbits while Worlds or onboarding covers it and detache
     '@/components/Motion': { MotionPressable: 'Button', Reveal: 'Reveal' },
     '@/components/discovery/Spotlight': { Spotlight: 'Spotlight' },
     '@/components/discovery/ContinueReading': { ContinueReading: 'Continue' },
+    '@/components/season/Season': { SeasonGreeting: 'Season', Snowfall: 'Snow' },
   });
   let root;
   await act(async () => {
