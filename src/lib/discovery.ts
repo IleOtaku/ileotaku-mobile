@@ -36,6 +36,12 @@ export async function favoriteSounds(uid: string): Promise<Sound[]> {
   return sounds.filter((s): s is Sound => !!s);
 }
 
+/** The most-used public sounds, the same query the web's sound picker makes. */
+export async function popularSounds(count = 30): Promise<Sound[]> {
+  const snap = await getDocs(query(collection(firebase().db, 'sounds'), where('isPublic', '==', true), orderBy('usageCount', 'desc'), limit(count)));
+  return snap.docs.map(d => ({ id: d.id, ...d.data() }) as Sound).filter(s => !!safeMediaUrl(s.url));
+}
+
 /** "#Manga" and "#manga" are one tag, exactly as the web extracts them at post time. */
 export const normalTag = (tag: string) => tag.replace(/^#/, '').toLowerCase();
 

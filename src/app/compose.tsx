@@ -320,7 +320,13 @@ function ComposeScreen() {
           />
           <Button
             secondary
-            title="Make a video in Clip Studio ↗"
+            title="Edit a video in the Video Editor ↗"
+            disabled={busy}
+            onPress={() => router.push('/video-editor')}
+          />
+          <Button
+            secondary
+            title="Post a finished export (Clip Studio) ↗"
             disabled={busy}
             onPress={() => router.push('/studio')}
           />

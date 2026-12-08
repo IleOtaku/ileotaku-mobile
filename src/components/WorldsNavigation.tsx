@@ -71,8 +71,8 @@ export function WorldsNavigation({ state, descriptors, emitter, navigateToTab }:
             <View style={{ gap: 12 }}>
               {[worlds.slice(0, 2), worlds.slice(2)].map((row, index) => <View key={index} style={{ flexDirection: 'row', gap: 12 }}>{row.map((world, column) => <Reveal key={world.route} delay={45 + (index * 2 + column) * 35} style={{ flex: 1, marginTop: column ? 18 : 0 }}><WorldCard world={world} selected={current === world.route} compact={compact} onPress={() => choose(world)} /></Reveal>)}</View>)}
             </View>
-            <SocialShortcuts beforeNavigate={() => setOpen(false)} /><AnimationShortcut beforeNavigate={() => setOpen(false)} /><Reveal delay={160}><MotionPressable accessibilityLabel="Open Clip Studio" onPress={() => { setOpen(false); router.push('/studio'); }} style={styles.studio}>
-              <View style={styles.studioIcon}><Ionicons name="add" size={29} color={c.goldLight} /></View><View style={{ flex: 1, gap: 4 }}><Text style={styles.studioTitle}>Make something.</Text><Text style={type.small}>Your clips. Your stories. Your spark.</Text></View><Ionicons name="arrow-up-right-box-outline" size={21} color={c.goldLight} />
+            <SocialShortcuts beforeNavigate={() => setOpen(false)} /><AnimationShortcut beforeNavigate={() => setOpen(false)} /><Reveal delay={160}><MotionPressable accessibilityLabel="Open the video editor" onPress={() => { setOpen(false); router.push('/video-editor'); }} style={styles.studio}>
+              <View style={styles.studioIcon}><Ionicons name="add" size={29} color={c.goldLight} /></View><View style={{ flex: 1, gap: 4 }}><Text style={styles.studioTitle}>Make something.</Text><Text style={type.small}>Cut clips, add text and music, post to the feed.</Text></View><Ionicons name="arrow-up-right-box-outline" size={21} color={c.goldLight} />
             </MotionPressable></Reveal>
             <Text style={[type.small, { color: c.dim, textAlign: 'center', paddingVertical: 4 }]}>A place for every part of you.</Text>
           </ScrollView>
