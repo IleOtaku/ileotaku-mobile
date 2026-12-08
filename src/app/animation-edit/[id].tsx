@@ -11,8 +11,15 @@ import { EpisodeUpload } from '@/components/animation/AnimationForms';
 import { AnimationStatusPill } from '@/components/animation/AnimationCard';
 import { AnimationPlayer } from '@/components/animation/AnimationPlayer';
 import { NativeSheet } from '@/components/NativeSheet';
-import { Reveal } from '@/components/Motion';
+import { MotionPressable, Reveal } from '@/components/Motion';
 import { Busy, Button, Label, Notice, type } from '@/components/ui';
+import { Image } from 'expo-image';
+import { LinearGradient } from 'expo-linear-gradient';
+import Ionicons from '@expo/vector-icons/Ionicons';
+import { Share } from 'react-native';
+import { projectStats, runtimeLabel } from '@/lib/animationChecks';
+import { clock } from '@/lib/studio';
+import { fonts as f } from '@/lib/theme';
 
 export default function AnimationEdit() {
   const c = useColors();
@@ -54,8 +61,8 @@ export default function AnimationEdit() {
       />
     );
   const { series, episodes } = load.data,
-    nextNumber =
-      Math.max(0, ...episodes.map((episode) => episode.episodeNumber)) + 1;
+    stats = projectStats(episodes),
+    nextNumber = stats.next;
   const previewEpisode =
     preview?.scope === scope
       ? episodes.find((episode) => episode.id === preview.id)
@@ -65,13 +72,25 @@ export default function AnimationEdit() {
       contentContainerStyle={{ padding: 24, paddingBottom: 60, gap: 23 }}
     >
       <Reveal>
-        <Label>YOUR ANIMATION PROJECT</Label>
-        <Text style={[type.title, { marginTop: 9 }]}>{series.title}</Text>
-        <View style={{ marginTop: 15 }}>
-          <AnimationStatusPill status={series.status} />
+        <View style={{ borderRadius: 26, overflow: 'hidden', borderWidth: 1, borderColor: c.border }}>
+          {series.posterUrl ? <Image source={safeMediaUrl(series.posterUrl)} contentFit="cover" style={{ position: 'absolute', inset: 0 }} blurRadius={2} /> : null}
+          <LinearGradient colors={['#0008', '#000c', c.surface]} style={{ padding: 22, gap: 12 }}>
+            <Label>YOUR ANIMATION PROJECT</Label>
+            <Text style={[type.title, { fontSize: 28, lineHeight: 34 }]}>{series.title}</Text>
+            <AnimationStatusPill status={series.status} />
+            <Text style={type.body} numberOfLines={4}>{series.synopsis}</Text>
+            <View style={{ flexDirection: 'row', gap: 8 }}>
+              <StatTile label="Live" value={String(stats.live)} tone={c.green} />
+              <StatTile label="In review" value={String(stats.waiting)} tone={c.goldLight} />
+              <StatTile label="Needs changes" value={String(stats.changes)} tone={stats.changes ? c.danger : c.muted} />
+              <StatTile label="Runtime" value={runtimeLabel(stats.runtime)} tone={c.text} />
+            </View>
+          </LinearGradient>
         </View>
-        <Text style={[type.body, { marginTop: 15 }]}>{series.synopsis}</Text>
       </Reveal>
+      {stats.gaps.length ? (
+        <Text style={[type.small, { color: c.goldLight }]}>Missing episode number{stats.gaps.length === 1 ? '' : 's'} {stats.gaps.join(', ')}. Viewers watch in number order.</Text>
+      ) : null}
       {series.reviewNote && (
         <View
           style={{
@@ -86,16 +105,13 @@ export default function AnimationEdit() {
         </View>
       )}
       {series.source === 'creator' && series.status !== 'removed' && (
-        <Button title="Add an episode" onPress={() => setUpload(true)} />
+        <Button title={`Add episode ${nextNumber}`} onPress={() => setUpload(true)} />
       )}
       {series.status === 'approved' && (
-        <Button
-          secondary
-          title="View public animation"
-          onPress={() =>
-            router.push({ pathname: '/animation/[id]', params: { id } })
-          }
-        />
+        <View style={{ flexDirection: 'row', gap: 10 }}>
+          <View style={{ flex: 1 }}><Button secondary title="View public page" onPress={() => router.push({ pathname: '/animation/[id]', params: { id } })} /></View>
+          <View style={{ flex: 1 }}><Button secondary title="Share" onPress={() => { void Share.share({ message: `${series.title} on IleOtaku\nhttps://ileotaku.com/animation/${id}` }); }} /></View>
+        </View>
       )}
       <View style={{ gap: 15 }}>
         <Text style={type.heading}>Your episodes · {episodes.length}</Text>
@@ -105,34 +121,24 @@ export default function AnimationEdit() {
             is in review.
           </Text>
         )}
-        {episodes.map((episode) => (
-          <View
-            key={episode.id}
-            style={{
-              gap: 12,
-              backgroundColor: c.surface,
-              borderRadius: 22,
-              padding: 20,
-              borderWidth: 1,
-              borderColor: c.border,
-            }}
-          >
-            <Text style={type.heading}>
-              {episode.episodeNumber}. {episode.title}
-            </Text>
-            <AnimationStatusPill status={episode.status} />
-            {episode.reviewNote && (
-              <Text style={type.small}>Team note: {episode.reviewNote}</Text>
-            )}
-            {safeMediaUrl(episode.videoUrl) && (
-              <Button
-                secondary
-                title="Preview your episode"
-                onPress={() => setPreview({ scope, id: episode.id })}
-              />
-            )}
-          </View>
-        ))}
+        {episodes.map((episode) => {
+          const poster = safeMediaUrl(episode.posterUrl), playable = safeMediaUrl(episode.videoUrl);
+          return (
+            <MotionPressable key={episode.id} accessibilityRole="button" accessibilityLabel={`Episode ${episode.episodeNumber}, ${episode.title}`} disabled={!playable} onPress={() => setPreview({ scope, id: episode.id })}
+              style={{ flexDirection: 'row', gap: 14, backgroundColor: c.surface, borderRadius: 20, padding: 12, borderWidth: 1, borderColor: episode.status === 'rejected' ? c.danger + '66' : c.border }}>
+              <View style={{ width: 128, aspectRatio: 16 / 9, borderRadius: 12, overflow: 'hidden', backgroundColor: c.raised, alignItems: 'center', justifyContent: 'center' }}>
+                {poster ? <Image source={poster} contentFit="cover" style={{ position: 'absolute', inset: 0 }} /> : <Ionicons name="film-outline" size={24} color={c.dim} />}
+                {playable ? <View style={{ width: 30, height: 30, borderRadius: 15, backgroundColor: '#000a', alignItems: 'center', justifyContent: 'center' }}><Ionicons name="play" size={15} color="#fff" /></View> : null}
+                {episode.durationSeconds ? <Text style={{ position: 'absolute', right: 5, bottom: 5, color: '#fff', fontSize: 10, fontFamily: f.semibold, backgroundColor: '#000b', paddingHorizontal: 5, borderRadius: 4 }}>{clock(episode.durationSeconds).replace(/\.\d$/, '')}</Text> : null}
+              </View>
+              <View style={{ flex: 1, gap: 6 }}>
+                <Text style={{ color: c.text, fontFamily: f.title, fontSize: 14 }} numberOfLines={2}>{episode.episodeNumber}. {episode.title}</Text>
+                <AnimationStatusPill status={episode.status} />
+                {episode.reviewNote ? <Text style={[type.small, { color: episode.status === 'rejected' ? c.danger : c.muted }]} numberOfLines={3}>Team note: {episode.reviewNote}</Text> : null}
+              </View>
+            </MotionPressable>
+          );
+        })}
       </View>
       {load.error && (
         <Text accessibilityRole="alert" style={{ color: c.danger }}>
@@ -165,4 +171,12 @@ export default function AnimationEdit() {
       )}
     </ScrollView>
   );
+}
+
+function StatTile({ label, value, tone }: { label: string; value: string; tone: string }) {
+  const c = useColors();
+  return <View style={{ flex: 1, padding: 10, borderRadius: 14, backgroundColor: '#0006', borderWidth: 1, borderColor: c.border }}>
+    <Text numberOfLines={1} style={{ color: c.dim, fontFamily: f.body, fontSize: 9 }}>{label}</Text>
+    <Text numberOfLines={1} style={{ color: tone, fontFamily: f.title, fontSize: 15, marginTop: 2 }}>{value}</Text>
+  </View>;
 }

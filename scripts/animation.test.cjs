@@ -524,6 +524,9 @@ function uploadForm(upload, submit) {
       '@/lib/policy': policy,
       '@/lib/theme': load('src/lib/theme.ts'),
       '../NativeSheet': { NativeSheet: 'Sheet' },
+      './EpisodeCheck': { EpisodeCheck: 'EpisodeCheck' },
+      '@/lib/animationChecks': load('src/lib/animationChecks.ts'),
+      'expo-image-picker': { launchImageLibraryAsync: async () => ({ canceled: true, assets: [] }) },
       '../Motion': { MotionPressable: 'Button' },
       '../ui': { Button: 'Button', Field: 'Field', Label: 'Label', type: {} },
     },
@@ -555,7 +558,7 @@ async function readyForm(Component, done = () => {}) {
   await act(async () =>
     root.root
       .findAllByType('Button')
-      .find((node) => node.props.title === 'Choose an exported video')
+      .find((node) => node.props.title === 'Choose from Files')
       .props.onPress(),
   );
   return root;

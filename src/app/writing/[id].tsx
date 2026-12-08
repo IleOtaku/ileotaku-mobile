@@ -1,547 +1,80 @@
-import { useEffect, useRef, useState } from 'react';
-import { Alert, ScrollView, Text, View } from 'react-native';
-import { router, useLocalSearchParams } from 'expo-router';
+import { useCallback, useEffect, useState } from 'react';
+import { ScrollView, Text, View } from 'react-native';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { Image } from 'expo-image';
-import * as ImagePicker from 'expo-image-picker';
-import * as DocumentPicker from 'expo-document-picker';
-import { File } from 'expo-file-system';
+import { LinearGradient } from 'expo-linear-gradient';
+import Animated, { FadeInDown, ReduceMotion } from 'react-native-reanimated';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { randomUUID } from 'expo-crypto';
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useSession } from '@/providers/Session';
 import { useLoad } from '@/hooks/useLoad';
-import {
-  publishWritingDraft,
-  saveWritingDraft,
-  writingRoom,
-  type ChapterInput,
-} from '@/lib/creatorStudio';
-import { uploadMessageAttachment } from '@/lib/messageMedia';
-import {
-  canPriceChapters,
-  effectiveCreatorChapterPrice,
-} from '@/shared/chapterPricing';
-import { readableError } from '@/lib/policy';
-import { useColors } from '@/lib/theme';
-import type { ChapterDraft, UserProfile } from '@/shared/webTypes';
-import { NativeSheet } from '@/components/NativeSheet';
+import { writingRoom } from '@/lib/creatorStudio';
+import { dayKey, readGoals, streak, type WritingGoals } from '@/lib/writingTools';
+import { useColors, fonts as f } from '@/lib/theme';
 import { MotionPressable } from '@/components/Motion';
-import { Busy, Button, Field, Label, Notice, type } from '@/components/ui';
+import { Busy, Button, Label, Notice, type } from '@/components/ui';
+
+/** A work's writing room: its drafts, its progress, and the door into the chapter editor. */
 export default function WritingRoom() {
   const c = useColors();
-
-  const { id } = useLocalSearchParams<{ id: string }>(),
-    { user, profile } = useSession(),
-    [draft, setDraft] = useState<ChapterDraft | null>(null),
-    load = useLoad(
-      () => (user ? writingRoom(id, user.uid) : Promise.resolve(null)),
-      `${id}:${user?.uid}`,
-    );
-  if (!user || !profile)
-    return (
-      <Notice
-        title="Your writing room is waiting."
-        action="Sign in"
-        onAction={() => router.push('/auth')}
-      />
-    );
+  const { id } = useLocalSearchParams<{ id: string }>(), { user, profile } = useSession();
+  const load = useLoad(() => (user ? writingRoom(id, user.uid) : Promise.resolve(null)), `${id}:${user?.uid}`);
+  const [goals, setGoals] = useState<WritingGoals | null>(null);
+  const reload = load.reload;
+  useFocusEffect(useCallback(() => { void reload(); }, [reload]));
+  useEffect(() => { if (user) void readGoals(user.uid).then(setGoals); }, [user]);
+  if (!user || !profile) return <Notice title="Your writing room is waiting." action="Sign in" onAction={() => router.push('/auth')} />;
   if (load.loading && !load.data) return <Busy />;
-  if (load.error || !load.data)
-    return (
-      <Notice
-        title="This writing room couldn’t open."
-        detail={load.error}
-        action="Try again"
-        onAction={() => {
-          void load.reload();
-        }}
-      />
-    );
-  const { work, drafts, published } = load.data,
-    readOnly = work.creatorId !== user.uid,
-    format =
-      work.format === 'prose' || published?.format === 'prose'
-        ? 'prose'
-        : 'manga';
-  function newDraft() {
-    const chapterNumber =
-      Math.max(
-        published?.chapterCount ?? 0,
-        ...drafts.map((draft) => draft.chapterNumber),
-        0,
-      ) + 1;
-    setDraft({
-      id: randomUUID(),
-      chapterNumber,
-      title: '',
-      coinPrice: 0,
-      images: [],
-      ...(format === 'prose' ? { content: '' } : {}),
-      savedAt: '',
-    });
-  }
-  return (
-    <ScrollView
-      contentContainerStyle={{ padding: 24, paddingBottom: 60, gap: 22 }}
-    >
-      <Label>{readOnly ? 'STAFF PREVIEW' : 'YOUR WORK IN PROGRESS'}</Label>
-      <Text style={type.title}>{work.title}</Text>
-      <Text style={type.body}>{work.description}</Text>
-      <Text style={[{ ...type.label, color: c.gold }, { color: published ? c.green : c.gold }]}>
-        {published
-          ? 'READY FOR NEW CHAPTERS'
-          : 'IN REVIEW · DRAFTS STAY PRIVATE'}
-      </Text>
-      {!readOnly && <Button title="Draft a new chapter" onPress={newDraft} />}
-      <Text style={type.heading}>Your private chapters</Text>
-      {!drafts.length && (
-        <Text style={type.body}>
-          No cloud drafts yet. Start a chapter and save it to continue from any
-          device.
-        </Text>
-      )}
-      {drafts.map((chapter) => (
-        <View
-          key={chapter.id}
-          style={{
-            padding: 20,
-            borderRadius: 20,
-            backgroundColor: c.surface,
-            borderWidth: 1,
-            borderColor: c.border,
-            gap: 12,
-          }}
-        >
-          <Text style={type.heading}>
-            {chapter.chapterNumber}. {chapter.title}
-          </Text>
-          <Text style={type.small}>
-            {chapter.content
-              ? `${chapter.wordCount ?? chapter.content.trim().split(/\s+/).length} words`
-              : `${chapter.images?.length ?? 0} pages`}{' '}
-            · saved {new Date(chapter.savedAt).toLocaleDateString()}
-          </Text>
-          <Button
-            secondary
-            title={readOnly ? 'Preview chapter' : 'Keep creating'}
-            onPress={() => setDraft(chapter)}
-          />
+  if (load.error || !load.data) return <Notice title="This writing room couldn’t open." detail={load.error} action="Try again" onAction={() => { void load.reload(); }} />;
+  const { work, drafts, published } = load.data, readOnly = work.creatorId !== user.uid;
+  const prose = work.format === 'prose' || published?.format === 'prose';
+  const open = (draftId: string, number?: number) => router.push({ pathname: '/chapter-editor', params: { workId: id, draftId, ...(number ? { number: String(number) } : {}) } });
+  const next = Math.max(published?.chapterCount ?? 0, ...drafts.map(d => d.chapterNumber), 0) + 1;
+  const sorted = [...drafts].sort((a, b) => a.chapterNumber - b.chapterNumber);
+  const draftWords = drafts.reduce((n, d) => n + (d.wordCount ?? 0), 0);
+  const today = goals?.days[dayKey()] ?? 0;
+  return <ScrollView contentContainerStyle={{ paddingBottom: 60 }}>
+    <LinearGradient colors={[`${c.gold}30`, c.bg]} style={{ padding: 22, paddingTop: 26, gap: 14 }}>
+      <View style={{ flexDirection: 'row', gap: 16 }}>
+        {work.coverURL ? <Image source={work.coverURL} contentFit="cover" style={{ width: 92, height: 130, borderRadius: 12, borderWidth: 1, borderColor: '#ffffff22' }} /> : <View style={{ width: 92, height: 130, borderRadius: 12, backgroundColor: c.raised, alignItems: 'center', justifyContent: 'center' }}><Ionicons name={prose ? 'book-outline' : 'images-outline'} size={28} color={c.gold} /></View>}
+        <View style={{ flex: 1, gap: 6 }}>
+          <Label>{readOnly ? 'STAFF PREVIEW' : prose ? 'NOVEL · WRITING ROOM' : 'COMIC · PAGE STUDIO'}</Label>
+          <Text style={[type.title, { fontSize: 24, lineHeight: 30 }]} numberOfLines={3}>{work.title}</Text>
+          <Text style={[type.small, { color: published ? c.green : c.gold }]}>{published ? `● Live · ${published.chapterCount ?? 0} chapters out` : '● In review · drafts stay private'}</Text>
         </View>
-      ))}
-      {published && (
-        <Button
-          secondary
-          title="Open public work"
-          onPress={() =>
-            router.push({ pathname: '/work/[id]', params: { id } })
-          }
-        />
-      )}
-      {draft && (
-        <ChapterEditor
-          key={`${user.uid}:${id}:${draft.id}`}
-          uid={user.uid}
-          profile={profile}
-          workId={id}
-          initial={draft}
-          format={format}
-          canPublish={!!published}
-          readOnly={readOnly}
-          close={() => {
-            setDraft(null);
-            void load.reload();
-          }}
-        />
-      )}
-    </ScrollView>
-  );
-}
-interface Page {
-  uri: string;
-  url?: string;
-  name: string;
-  mimeType: string;
-}
-function ChapterEditor({
-  uid,
-  profile,
-  workId,
-  initial,
-  format,
-  canPublish,
-  readOnly,
-  close,
-}: {
-  uid: string;
-  profile: UserProfile;
-  workId: string;
-  initial: ChapterDraft;
-  format: 'prose' | 'manga';
-  canPublish: boolean;
-  readOnly: boolean;
-  close: () => void;
-}) {
-  const c = useColors();
-
-  const [title, setTitle] = useState(initial.title),
-    [body, setBody] = useState(initial.content || ''),
-    [number, setNumber] = useState(String(initial.chapterNumber)),
-    [price, setPrice] = useState(String(initial.coinPrice)),
-    [pages, setPages] = useState<Page[]>(
-      (initial.images ?? []).map((uri) => ({
-        uri,
-        url: uri,
-        name: 'page.jpg',
-        mimeType: 'image/jpeg',
-      })),
-    ),
-    [ready, setReady] = useState(false),
-    [busy, setBusy] = useState(false),
-    [status, setStatus] = useState(''),
-    [error, setError] = useState(''),
-    controller = useRef<AbortController | null>(null),
-    lock = useRef(false);
-  const key = `ileotaku:writing:v1:${uid}:${workId}:${initial.id}`;
-  useEffect(() => {
-    let current = true;
-    void AsyncStorage.getItem(key)
-      .then((value) => {
-        if (current && value && !readOnly) {
-          try {
-            const saved = JSON.parse(value);
-            if (saved.updatedAt > Date.parse(initial.savedAt || '1970-01-01')) {
-              if (typeof saved.title === 'string') setTitle(saved.title);
-              if (typeof saved.body === 'string') setBody(saved.body);
-              if (typeof saved.number === 'string') setNumber(saved.number);
-              if (typeof saved.price === 'string') setPrice(saved.price);
-              if (Array.isArray(saved.pages)) setPages(saved.pages);
-            }
-          } catch {}
-        }
-        if (current) setReady(true);
-      })
-      .catch(() => {
-        if (current) setReady(true);
-      });
-    return () => {
-      current = false;
-      controller.current?.abort();
-    };
-  }, [key, initial.savedAt, readOnly]);
-  useEffect(() => {
-    if (!ready || readOnly || busy) return;
-    const timer = setTimeout(() => {
-      void AsyncStorage.setItem(
-        key,
-        JSON.stringify({
-          title,
-          body,
-          number,
-          price,
-          pages,
-          updatedAt: Date.now(),
-        }),
-      ).catch(() => {});
-    }, 500);
-    return () => clearTimeout(timer);
-  }, [key, title, body, number, price, pages, ready, readOnly, busy]);
-  async function prepare(): Promise<ChapterInput> {
-    const images: string[] = [];
-    controller.current = new AbortController();
-    for (let index = 0; index < pages.length; index++) {
-      const page = pages[index]!;
-      if (page.url) {
-        images.push(page.url);
-        continue;
-      }
-      const result = await uploadMessageAttachment(
-        uid,
-        'feed',
-        { ...page, kind: 'image' },
-        false,
-        controller.current.signal,
-        (progress) =>
-          setStatus(`Page ${index + 1}/${pages.length} · ${progress}%`),
-      );
-      if (!result.mediaUrl) throw Error('This page couldn’t upload.');
-      images.push(result.mediaUrl);
-      setPages((previous) =>
-        previous.map((entry, i) =>
-          i === index ? { ...entry, url: result.mediaUrl } : entry,
-        ),
-      );
-    }
-    return {
-      chapterNumber: Number(number),
-      title: title.trim(),
-      coinPrice: effectiveCreatorChapterPrice(
-        Number(number),
-        Number(price),
-        profile,
-      ),
-      images,
-      ...(format === 'prose' ? { content: body } : {}),
-    };
-  }
-  async function save(publish = false) {
-    if (lock.current || readOnly) return;
-    lock.current = true;
-    setBusy(true);
-    setError('');
-    try {
-      const input = await prepare();
-      if (publish) {
-        setStatus('Publishing chapter…');
-        await publishWritingDraft(uid, workId, initial.id, input);
-        await AsyncStorage.removeItem(key);
-        Alert.alert(
-          'Your chapter is live',
-          'Readers on mobile and web can find it in your work.',
-        );
-        close();
-      } else {
-        setStatus('Saving to your shared writing room…');
-        await saveWritingDraft(uid, workId, initial.id, input);
-        setStatus('Saved to your writing room. Continue here or on the web.');
-      }
-    } catch (e) {
-      setError(readableError(e));
-    } finally {
-      lock.current = false;
-      setBusy(false);
-    }
-  }
-  async function importText() {
-    try {
-      const selected = await DocumentPicker.getDocumentAsync({
-        type: ['text/plain', 'text/markdown'],
-        copyToCacheDirectory: true,
-      });
-      const asset = selected.canceled ? null : selected.assets[0];
-      if (asset) {
-        const file = new File(asset.uri);
-        if (file.size > 800000) throw Error('Import a text file under 800 KB.');
-        const text = await file.text();
-        if (text.length > 200000)
-          throw Error('A chapter can contain up to 200,000 characters.');
-        setBody(text);
-      }
-    } catch (e) {
-      setError(readableError(e));
-    }
-  }
-  async function addPages() {
-    try {
-      const selection = await ImagePicker.launchImageLibraryAsync({
-        mediaTypes: ['images'],
-        allowsMultipleSelection: true,
-        selectionLimit: 100 - pages.length,
-        quality: 1,
-      });
-      if (!selection.canceled)
-        setPages((previous) =>
-          [
-            ...previous,
-            ...selection.assets.map((asset) => ({
-              uri: asset.uri,
-              name: asset.fileName || 'page.jpg',
-              mimeType: asset.mimeType || 'image/jpeg',
-            })),
-          ].slice(0, 100),
-        );
-    } catch (e) {
-      setError(readableError(e));
-    }
-  }
-  function move(index: number, offset: number) {
-    setPages((previous) => {
-      const result = [...previous],
-        target = index + offset;
-      if (target < 0 || target >= result.length) return result;
-      [result[index], result[target]] = [result[target]!, result[index]!];
-      return result;
-    });
-  }
-  return (
-    <NativeSheet
-      title={readOnly ? 'Chapter preview' : 'Let the world come alive'}
-      close={busy ? () => {} : close}
-    >
-      {!ready ? (
-        <Busy />
-      ) : (
-        <>
-          <View style={{ flexDirection: 'row', gap: 12 }}>
-            <View style={{ width: 95 }}>
-              <Field
-                label="Chapter"
-                value={number}
-                onChangeText={setNumber}
-                keyboardType="number-pad"
-                editable={!readOnly && !busy}
-              />
-            </View>
-            <View style={{ flex: 1 }}>
-              <Field
-                label="Title"
-                value={title}
-                onChangeText={setTitle}
-                maxLength={150}
-                editable={!readOnly && !busy}
-              />
-            </View>
+      </View>
+      <View style={{ flexDirection: 'row', gap: 8 }}>
+        <Tile label="Drafts" value={String(drafts.length)} />
+        {prose ? <Tile label="Draft words" value={draftWords.toLocaleString()} /> : <Tile label="Published" value={String(published?.chapterCount ?? 0)} />}
+        {prose && goals ? <Tile label={`Today / ${goals.daily}`} value={`${today.toLocaleString()} · 🔥${streak(goals)}`} /> : <Tile label="Next chapter" value={`#${next}`} />}
+      </View>
+      {!readOnly ? <Button title={`${prose ? 'Write' : 'Build'} chapter ${next}`} onPress={() => open(randomUUID(), next)} /> : null}
+    </LinearGradient>
+    <View style={{ padding: 22, gap: 12 }}>
+      <Text style={type.heading}>Private drafts</Text>
+      {!sorted.length ? <Text style={type.body}>No drafts in your writing room yet. Start a chapter; saving it lets you continue here or on the website.</Text> : null}
+      {sorted.map((d, i) => <Animated.View key={d.id} entering={FadeInDown.delay(Math.min(i, 10) * 40).springify().damping(16).reduceMotion(ReduceMotion.System)}>
+        <MotionPressable accessibilityRole="button" accessibilityLabel={`Open chapter ${d.chapterNumber}, ${d.title}`} onPress={() => open(d.id)} style={{ flexDirection: 'row', alignItems: 'center', gap: 14, padding: 16, borderRadius: 18, backgroundColor: c.surface, borderWidth: 1, borderColor: c.border }}>
+          {!prose && d.images?.[0] ? <Image source={d.images[0]} contentFit="cover" contentPosition="top" style={{ width: 44, height: 60, borderRadius: 8 }} /> : <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: `${c.gold}22`, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: c.gold, fontFamily: f.title }}>{d.chapterNumber}</Text></View>}
+          <View style={{ flex: 1, gap: 3 }}>
+            <Text numberOfLines={1} style={{ color: c.text, fontFamily: f.title, fontSize: 15 }}>{d.title || 'Untitled'}</Text>
+            <Text style={type.small}>{d.content !== undefined ? `${(d.wordCount ?? 0).toLocaleString()} words · ${d.estimatedReadTime ?? 1} min read` : `${d.images?.length ?? 0} pages`} · saved {new Date(d.savedAt).toLocaleDateString()}</Text>
           </View>
-          {format === 'prose' ? (
-            <>
-              <Field
-                label="Your chapter"
-                value={body}
-                onChangeText={setBody}
-                multiline
-                maxLength={200000}
-                editable={!readOnly && !busy}
-                placeholder="It began with…"
-                style={{
-                  minHeight: 300,
-                  textAlignVertical: 'top',
-                  fontSize: 16,
-                  lineHeight: 28,
-                }}
-              />
-              <Text style={type.small}>
-                {body.trim()
-                  ? body.trim().split(/\s+/).length.toLocaleString()
-                  : 0}{' '}
-                words ·{' '}
-                {readOnly
-                  ? 'Read only'
-                  : 'Draft saves on this device as you write'}
-              </Text>
-              {!readOnly && (
-                <Button
-                  secondary
-                  title="Import a text / Markdown draft"
-                  disabled={busy}
-                  onPress={() => {
-                    void importText();
-                  }}
-                />
-              )}
-            </>
-          ) : (
-            <View style={{ gap: 16 }}>
-              {pages.map((page, index) => (
-                <View key={`${page.uri}:${index}`} style={{ gap: 8 }}>
-                  <Image
-                    source={page.uri}
-                    contentFit="contain"
-                    style={{ height: 250, borderRadius: 16 }}
-                  />
-                  <Text style={type.small}>Page {index + 1}</Text>
-                  {!readOnly && (
-                    <View style={{ flexDirection: 'row', gap: 8 }}>
-                      <Button
-                        secondary
-                        title="Move up"
-                        disabled={busy || !index}
-                        onPress={() => move(index, -1)}
-                      />
-                      <Button
-                        secondary
-                        title="Move down"
-                        disabled={busy || index === pages.length - 1}
-                        onPress={() => move(index, 1)}
-                      />
-                      <MotionPressable
-                        accessibilityLabel={`Remove page ${index + 1}`}
-                        disabled={busy}
-                        onPress={() =>
-                          setPages((previous) =>
-                            previous.filter((_, i) => i !== index),
-                          )
-                        }
-                      >
-                        <Text style={{ color: c.danger, padding: 14 }}>×</Text>
-                      </MotionPressable>
-                    </View>
-                  )}
-                </View>
-              ))}
-              {!readOnly && (
-                <Button
-                  secondary
-                  title={`Add comic pages · ${pages.length}/100`}
-                  disabled={busy || pages.length >= 100}
-                  onPress={() => {
-                    void addPages();
-                  }}
-                />
-              )}
-            </View>
-          )}
-          {!readOnly && (
-            <>
-              {canPriceChapters(profile) && Number(number) > 5 && (
-                <Field
-                  label="Chapter price · 0–15 coins"
-                  value={price}
-                  onChangeText={setPrice}
-                  keyboardType="number-pad"
-                  editable={!busy}
-                />
-              )}
-              <Text style={type.small}>
-                Chapters 1–5 are always free. Paid chapters require Creator,
-                Publisher or staff verification.
-              </Text>
-              {error && (
-                <Text accessibilityRole="alert" style={{ color: c.danger }}>
-                  {error}
-                </Text>
-              )}
-              {status && (
-                <Text style={[type.small, { color: c.gold }]}>{status}</Text>
-              )}
-              <Button
-                title="Save private chapter draft"
-                loading={busy}
-                disabled={!title.trim()}
-                onPress={() => {
-                  void save();
-                }}
-              />
-              <Button
-                secondary
-                title={
-                  canPublish
-                    ? 'Publish this chapter'
-                    : 'Publishing unlocks after work approval'
-                }
-                disabled={
-                  busy ||
-                  !canPublish ||
-                  !title.trim() ||
-                  (format === 'prose' ? !body.trim() : !pages.length)
-                }
-                onPress={() =>
-                  Alert.alert(
-                    'Publish this chapter?',
-                    `${title}\nIt will be available to readers on mobile and web.`,
-                    [
-                      { text: 'Keep drafting', style: 'cancel' },
-                      {
-                        text: 'Publish',
-                        onPress: () => {
-                          void save(true);
-                        },
-                      },
-                    ],
-                  )
-                }
-              />
-            </>
-          )}
-        </>
-      )}
-    </NativeSheet>
-  );
+          <Ionicons name={readOnly ? 'eye-outline' : 'create-outline'} size={20} color={c.gold} />
+        </MotionPressable>
+      </Animated.View>)}
+      {published ? <Button secondary title="Open the public work" onPress={() => router.push({ pathname: '/work/[id]', params: { id } })} /> : null}
+      <View style={{ marginTop: 8, padding: 16, borderRadius: 18, borderWidth: 1, borderColor: c.border, gap: 8 }}>
+        <Text style={{ color: c.text, fontFamily: f.title }}>{prose ? 'In the writing desk' : 'In the page studio'}</Text>
+        {(prose
+          ? ['Focus mode, reader themes and a live reader preview', 'Bold, italic, headings, scene breaks and smart typography', 'Daily word goals, streaks and timed sprints', 'Find & replace, outline, version history and restore', 'A story bible for characters, places, lore and plot']
+          : ['Bulk import from gallery or Files, sorted by file name', 'Select many pages and move, insert, replace or remove them', 'Resolution and strip-length checks before you publish', 'A reader preview that scrolls like the real thing', 'Uploads resume where they stopped']).map(t => <View key={t} style={{ flexDirection: 'row', gap: 8 }}><Ionicons name="checkmark-circle" size={15} color={c.gold} /><Text style={[type.small, { flex: 1 }]}>{t}</Text></View>)}
+      </View>
+    </View>
+  </ScrollView>;
+}
+
+function Tile({ label, value }: { label: string; value: string }) {
+  const c = useColors();
+  return <View style={{ flex: 1, padding: 12, borderRadius: 14, backgroundColor: c.surface, borderWidth: 1, borderColor: c.border }}><Text numberOfLines={1} style={{ color: c.dim, fontFamily: f.body, fontSize: 10 }}>{label}</Text><Text numberOfLines={1} style={{ color: c.text, fontFamily: f.title, fontSize: 16, marginTop: 2 }}>{value}</Text></View>;
 }
