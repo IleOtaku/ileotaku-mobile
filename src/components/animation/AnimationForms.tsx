@@ -18,6 +18,9 @@ import { readableError } from '@/lib/policy';
 import { useColors } from '@/lib/theme';
 import type { AnimationSeries, RightsBasis } from '@/shared/animationTypes';
 import { NativeSheet } from '../NativeSheet';
+import { EpisodeCheck } from './EpisodeCheck';
+import { blocking, type EpisodeFacts } from '@/lib/animationChecks';
+import * as ImagePicker from 'expo-image-picker';
 import { MotionPressable } from '../Motion';
 import { Button, Field, Label, type } from '../ui';
 
@@ -236,7 +239,7 @@ export function EpisodeUpload({
   const [phase, setPhase] = useState<'idle' | 'upload' | 'submit'>('idle'),
     [progress, setProgress] = useState(0),
     [error, setError] = useState('');
-  const [uploaded, setUploaded] = useState<AnimationUpload | null>(null);
+  const [uploaded, setUploaded] = useState<AnimationUpload | null>(null), [facts, setFacts] = useState<EpisodeFacts | null>(null);
   const pending = useRef<AbortController | null>(null),
     running = useRef(false);
   useEffect(() => () => pending.current?.abort(), []);
@@ -260,6 +263,19 @@ export function EpisodeUpload({
       size: asset.size,
     });
     setUploaded(null);
+    setFacts(null);
+    setProgress(0);
+    setError('');
+  }
+  async function pickFromGallery() {
+    const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['videos'], allowsEditing: false });
+    const asset = result.canceled ? null : result.assets[0];
+    if (!asset) return;
+    const name = asset.fileName || `episode.${asset.mimeType === 'video/quicktime' ? 'mov' : 'mp4'}`;
+    if (asset.fileSize !== undefined) validateAnimationVideo(name, asset.mimeType ?? '', asset.fileSize);
+    setSource({ uri: asset.uri, name, mimeType: asset.mimeType ?? '', size: asset.fileSize });
+    setUploaded(null);
+    setFacts(null);
     setProgress(0);
     setError('');
   }
@@ -334,31 +350,27 @@ export function EpisodeUpload({
         editable={!busy}
       />
       {source && (
-        <View
-          style={{
-            padding: 18,
-            gap: 5,
-            backgroundColor: c.raised,
-            borderRadius: 18,
-          }}
-        >
-          <Text style={[type.body, { color: c.text }]} numberOfLines={2}>
-            {source.name}
-          </Text>
-          <Text style={type.small}>
-            {source.size
-              ? `${(source.size / 1024 / 1024).toFixed(1)} MB · `
-              : ''}
-            Ready to upload
+        <View style={{ gap: 6 }}>
+          <EpisodeCheck key={source.uri} uri={source.uri} bytes={source.size} onFacts={setFacts} />
+          <Text style={type.small} numberOfLines={1}>
+            {source.name}{source.size ? ` · ${(source.size / 1024 / 1024).toFixed(1)} MB` : ''}{uploaded ? ' · uploaded' : ''}
           </Text>
         </View>
       )}
       <Button
         secondary
-        title={source ? 'Choose another video' : 'Choose an exported video'}
+        title={source ? 'Choose another from Files' : 'Choose from Files'}
         disabled={busy}
         onPress={() => {
           void pick().catch((e) => setError(readableError(e)));
+        }}
+      />
+      <Button
+        secondary
+        title="Choose from gallery"
+        disabled={busy}
+        onPress={() => {
+          void pickFromGallery().catch((e) => setError(readableError(e)));
         }}
       />
       <RightsConfirmation
@@ -407,6 +419,7 @@ export function EpisodeUpload({
         loading={busy}
         disabled={
           !source ||
+          blocking(facts) ||
           !accepted ||
           title.trim().length < 2 ||
           !Number.isInteger(episodeNumber) ||

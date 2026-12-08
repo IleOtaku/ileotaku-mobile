@@ -7,6 +7,8 @@ import { useLoad } from '@/hooks/useLoad';
 import { creatorCanPublish } from '@/lib/creatorStudio';
 import { myAnimations } from '@/lib/animation';
 import { useColors } from '@/lib/theme';
+import { safeMediaUrl } from '@/lib/policy';
+import { Image } from 'expo-image';
 import { NewAnimation } from '@/components/animation/AnimationForms';
 import { AnimationStatusPill } from '@/components/animation/AnimationCard';
 import { MotionPressable, Reveal } from '@/components/Motion';
@@ -54,6 +56,20 @@ export default function AnimationStudio() {
           Everything stays connected with the website.
         </Text>
       </Reveal>
+      {load.data?.length ? (
+        <View style={{ flexDirection: 'row', gap: 8 }}>
+          {[
+            ['Projects', load.data.length],
+            ['Live', load.data.filter((s) => s.status === 'approved').length],
+            ['In review', load.data.filter((s) => s.status === 'pending').length],
+          ].map(([label, value]) => (
+            <View key={label} style={{ flex: 1, padding: 12, borderRadius: 16, backgroundColor: c.surface, borderWidth: 1, borderColor: c.border }}>
+              <Text style={type.small}>{label}</Text>
+              <Text style={[type.heading, { marginTop: 2 }]}>{value}</Text>
+            </View>
+          ))}
+        </View>
+      ) : null}
       <Button
         title="Start an animation series"
         onPress={() => setCreating(true)}
@@ -92,7 +108,11 @@ export default function AnimationStudio() {
               <View
                 style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}
               >
-                <Ionicons name="film-outline" size={31} color={c.gold} />
+                {safeMediaUrl(series.posterUrl) ? (
+                  <Image source={safeMediaUrl(series.posterUrl)} contentFit="cover" style={{ width: 54, height: 76, borderRadius: 8, transform: [{ perspective: 600 }, { rotateY: '-14deg' }], shadowColor: '#000', shadowOpacity: 0.5, shadowRadius: 6 }} />
+                ) : (
+                  <Ionicons name="film-outline" size={31} color={c.gold} />
+                )}
                 <Text style={[type.heading, { flex: 1 }]}>{series.title}</Text>
                 <Ionicons name="arrow-forward" color={c.gold} size={19} />
               </View>

@@ -104,3 +104,17 @@ test('Comic checks flag soft pages, long strips, mixed widths and pending upload
   assert.match(text, /1 page will upload/);
   assert.deepEqual(plain(p.comicChecks([])), []);
 });
+
+test('Animation episode checks block unusable files and project stats find gaps', () => {
+  const a = load('src/lib/animationChecks.ts');
+  const ok = a.episodeChecks({ duration: 1400, width: 1920, height: 1080, bytes: 2e8 });
+  assert.ok(ok.every(c => c.level === 'ok'));
+  assert.equal(a.blocking({ duration: 1400, width: 480, height: 270 }), true, 'under 360p');
+  assert.equal(a.blocking({ duration: 9000, width: 1920, height: 1080 }), true, 'over two hours');
+  assert.equal(a.blocking({ duration: 600, width: 1080, height: 1920 }), false, 'vertical is only a tip');
+  assert.equal(a.blocking(null), false);
+  const s = a.projectStats([{ status: 'approved', durationSeconds: 600, episodeNumber: 1 }, { status: 'pending', durationSeconds: 1200, episodeNumber: 4 }, { status: 'rejected', durationSeconds: 60, episodeNumber: 2 }, { status: 'removed', durationSeconds: 999, episodeNumber: 3 }]);
+  assert.deepEqual(plain(s), { live: 1, waiting: 1, changes: 1, runtime: 1860, gaps: [3], next: 5 });
+  assert.equal(a.runtimeLabel(1860), '31 min');
+  assert.equal(a.runtimeLabel(5400), '1 h 30 min');
+});
