@@ -15,6 +15,7 @@ import { AppAccentSettings } from '@/components/AppAccentSettings';
 import { MicrophoneCheck } from '@/components/MicrophoneCheck';
 import { ReaderAppearance } from '@/components/ReaderSheet';
 import { Reveal } from '@/components/Motion';
+import { DeleteAccount } from '@/components/account/DeleteAccount';
 export default function Settings() {
   const c = useColors();
   const card = useMemo(() => createCard(c), [c]);
@@ -37,6 +38,7 @@ export default function Settings() {
     <View style={card}><Label>YOUR READING ROOM</Label><ReaderAppearance /></View>
     <AppAccentSettings /><PushSettings /><AccountSettings /><BlockedAccounts />
     <View style={card}><Text style={type.small}>{reducedMotion ? 'Gentler motion is active.' : 'Motion follows your system setting.'}</Text><Button secondary title="Reset this device’s appearance & sound preferences" onPress={() => Alert.alert('Reset preferences?', 'Your account, conversations and library stay as they are.', [{ text: 'Cancel', style: 'cancel' }, { text: 'Reset', onPress: () => update(defaultPreferences) }])} /></View>
+    <DeleteAccount />
     <View style={{ alignItems: 'center', gap: 6, paddingVertical: 10 }}><Label>ILEOTAKU · {Constants.expoConfig?.version || 'NATIVE'}</Label><Text style={type.small}>Made for your phone. Connected to your world.</Text></View>
     {storageError && <Text accessibilityRole="alert" style={[type.small, { color: c.danger }]}>Your latest device preferences couldn’t be saved. Changes still apply for this session.</Text>}
   </ScrollView>;

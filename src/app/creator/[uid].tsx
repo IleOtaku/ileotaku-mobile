@@ -23,6 +23,7 @@ import { canReceiveGifts, subscribeGiftStats, topSupporters, type GiftStats, typ
 import { FlairName } from '@/components/flair/FlairName';
 import { MembershipBadge } from '@/components/flair/MembershipBadge';
 import { Entrance, entrancePlayed, markEntrancePlayed } from '@/components/flair/Entrance';
+import { ProfilePosts } from '@/components/discovery/ProfilePosts';
 import { GiftSheet } from '@/components/gifts/GiftSheet';
 import { GIFTS, gifterLevel } from '@/shared/gifts';
 
@@ -76,7 +77,8 @@ export default function Creator() {
       </View>
       <View style={{ paddingHorizontal: 24, gap: 24, marginTop: -78 }}>
         <Reveal><View style={{ alignItems: 'center', gap: 12 }}>
-          <View style={{ padding: 6, borderWidth: 1, borderColor: accent, borderRadius: 40, backgroundColor: c.bg }}><ProfileAvatar uid={uid} name={creator.displayName} uri={creator.photoURL} size={100} radius={32} /></View>
+          {/* With an aura the ring is the frame; a second border around it would overlap it. */}
+          <View style={flair?.auraOn ? { padding: 14 } : { padding: 6, borderWidth: 1, borderColor: accent, borderRadius: 40, backgroundColor: c.bg }}><ProfileAvatar uid={uid} name={creator.displayName} uri={creator.photoURL} size={100} radius={32} /></View>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 8, maxWidth: '100%' }}><FlairName uid={uid} style={[type.title, { textAlign: 'center' }]}>{creator.displayName}</FlairName><VerificationBadge user={creator} size={22} /></View>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>{creator.handle && <Text style={type.small}>@{creator.handle}</Text>}<MembershipBadge profile={creator} compact /></View>
           {creator.platinumTagline && hasPlatinum(creator) ? <Text style={{ color: c.goldLight, fontFamily: f.semibold, fontSize: 13, textAlign: 'center' }}>“{creator.platinumTagline}”</Text> : null}
@@ -107,6 +109,7 @@ export default function Creator() {
           <Text style={{ color: c.goldLight, fontFamily: f.title, fontSize: 13 }}>🪙 {s.coins.toLocaleString()}</Text>
         </MotionPressable>)}</View>}
         {(load.data?.works.length ?? 0) > 0 && <View style={{ gap: 16 }}><Text style={type.heading}>Worlds they created</Text><ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 16 }}>{load.data?.works.map(work => <WorkCard key={work.id} work={work} width={145} />)}</ScrollView></View>}
+        <ProfilePosts uid={uid} />
         <Text style={[type.small, { textAlign: 'center' }]}>Follow a creator, then visit Following in your feed.</Text>
       </View>
     </Animated.ScrollView>

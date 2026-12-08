@@ -13,6 +13,7 @@ import { useColors } from '@/lib/theme';
 import { useLoad } from '@/hooks/useLoad';
 import { useSession } from '@/providers/Session';
 import { AnimationCard } from '@/components/animation/AnimationCard';
+import { ScreeningHero } from '@/components/animation/ScreeningHero';
 import { MotionPressable, Reveal } from '@/components/Motion';
 import { Busy, Button, Field, Label, Notice, type } from '@/components/ui';
 
@@ -67,6 +68,7 @@ export default function Animations() {
       keyboardShouldPersistTaps="handled"
       ListHeaderComponent={
         <View style={{ gap: 23 }}>
+          {!search && filter === 'All' && series.length > 0 && <ScreeningHero series={series} width={width} />}
           <Reveal>
             <Label>STORIES THAT MOVE YOU</Label>
             <Text style={[type.title, { marginTop: 10 }]}>
@@ -122,8 +124,10 @@ export default function Animations() {
           </ScrollView>
         </View>
       }
-      renderItem={({ item }) => (
-        <AnimationCard series={item} width={cardWidth} />
+      renderItem={({ item, index }) => (
+        <Reveal delay={(index % 8) * 40}>
+          <AnimationCard series={item} width={cardWidth} />
+        </Reveal>
       )}
       ListEmptyComponent={
         load.loading ? (
