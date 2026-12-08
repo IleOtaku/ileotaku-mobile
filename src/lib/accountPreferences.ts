@@ -1,8 +1,16 @@
 import { doc, updateDoc } from 'firebase/firestore';
 import { firebase } from './firebase';
+import { obaActiveNow } from '@/shared/oba';
 import type { UserProfile, NotificationCategoryPreferences } from '@/shared/webTypes';
-export function hasPlatinum(profile: Pick<UserProfile, 'isPlatinum' | 'platinumUntil'> | null | undefined, now = Date.now()) {
+/** Platinum perks: a live Platinum membership, or Oba, which includes everything in Platinum. */
+export function hasPlatinum(profile: Pick<UserProfile, 'isPlatinum' | 'platinumUntil' | 'obaUntil'> | null | undefined, now = Date.now()) {
+  if (obaActiveNow(profile, now)) return true;
   return profile?.isPlatinum === true && (!profile.platinumUntil || Date.parse(profile.platinumUntil) > now);
+}
+/** The one membership to show: Oba outranks Platinum, and nobody is shown as both. */
+export function membership(profile: Pick<UserProfile, 'isPlatinum' | 'platinumUntil' | 'obaUntil'> | null | undefined, now = Date.now()): 'oba' | 'platinum' | null {
+  if (obaActiveNow(profile, now)) return 'oba';
+  return hasPlatinum(profile, now) ? 'platinum' : null;
 }
 type Editable = Pick<UserProfile, 'favoriteGenre' | 'platinumTagline' | 'showReadingActivity' | 'readingActivityVisibility' | 'hideProfileVisits' | 'reminderTime'>;
 export async function saveAccountPreferences(uid: string, patch: Partial<Editable>) {

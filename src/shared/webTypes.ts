@@ -36,6 +36,10 @@ export interface UserProfile {
   isPlatinum?: boolean;
   /** ISO date the current Platinum subscription (if any) is active until. */
   platinumUntil?: string;
+  /** ISO Oba paid-through date. Oba includes everything in Platinum (see shared/oba.ts). */
+  obaUntil?: string;
+  /** Set by the server's anti-cheat while an account waits for an admin's review. */
+  antiCheatHold?: { caseId: string; since: string; reason: string } | null;
   /** Blue checkmark for verified creators. */
   verified?: boolean;
   /** Badge for creators who joined during ÍléOtaku's founding cohort. */
@@ -110,6 +114,8 @@ export interface UserProfile {
    * badge below). Recolors the verified checkmark gold everywhere it renders — see
    * components/ui/VerificationBadge.tsx, the one place this is actually read. */
   isFounder?: boolean;
+  /** Server-written display copy of the creator's monetisation record (gifts, tips). */
+  monetized?: boolean;
   /** Beta feedback: "Allow free users to buy 1hr ads free with coins." ISO timestamp — while
    * `now < adsFreeUntil`, every ad component (see lib/ads.ts's isAdsFree) treats this account
    * like a Platinum one for ad-gating purposes only; nothing else about the account changes. */
@@ -1129,6 +1135,8 @@ export interface MessageReplyTo {
 export type DMMediaType = "image" | "video" | "voice" | "file" | "gif" | "sticker" | "manga" | "post";
 
 export interface DMMessage {
+  /** Written only by the server's /api/gifts/send. */
+  gift?: import('./gifts').GiftStamp;
   id: string;
   conversationId: string;
   senderId: string;
@@ -1252,6 +1260,8 @@ export interface PollOption {
 export type EditingApp = "capcut" | "alightmotion" | "aftereffects" | "premiere" | "other";
 
 export interface CreatorPost {
+  /** Total coins gifted on this post (server-written). */
+  giftCoins?: number;
   id: string;
   uid: string;
   displayName: string;
@@ -1413,6 +1423,8 @@ export interface CreatorPost {
  * top-level-plus-one-reply-level shape as SeriesComment (see components/social/CommentSection.tsx
  * for the pattern this mirrors), rendered by the TikTok-style comment sheet. */
 export interface FeedComment {
+  /** Written only by the server's /api/gifts/send. */
+  gift?: import('./gifts').GiftStamp;
   id: string;
   uid: string;
   displayName: string;

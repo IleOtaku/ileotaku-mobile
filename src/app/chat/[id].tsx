@@ -1,3 +1,5 @@
+import { FlairName } from '@/components/flair/FlairName';
+import { hasPlatinum } from '@/lib/accountPreferences';
 import { useMemo , useCallback, useEffect, useRef, useState } from 'react';
 import { subscribePresence } from '@/lib/presence';
 import { useCalling } from '@/providers/Calling';
@@ -555,12 +557,12 @@ function ConversationScreen() {
             <View
               style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}
             >
-              <Text
+              <FlairName
+                uid={chat.type === 'group' ? undefined : other}
                 style={[type.heading, { fontSize: 17, flexShrink: 1 }]}
-                numberOfLines={1}
               >
                 {title}
-              </Text>
+              </FlairName>
               {other && people[other] && chat.type !== 'group' && (
                 <VerificationBadge user={people[other]} size={15} />
               )}
@@ -1041,7 +1043,7 @@ function ConversationScreen() {
               setViewChoice(value);
               uploaded.current = null;
             }}
-            platinum={profile?.isPlatinum === true}
+            platinum={hasPlatinum(profile)}
             busy={busy}
             progress={progress}
             send={() => {

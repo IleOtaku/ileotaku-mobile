@@ -1,3 +1,4 @@
+import { AuraFor } from './flair/Aura';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Alert, Modal, Pressable, Text, View, type GestureResponderEvent } from 'react-native';
 import { Image } from 'expo-image';
@@ -39,7 +40,7 @@ export function ProfileAvatar({ uid, name, uri, size = 36, radius = size / 2 }: 
       if (alive.current && captured === identity.current && safeMediaUrl(uri)) setOpen(captured || 'guest');
     } finally { busy.current = false; }
   }
-  return <><Pressable accessibilityRole="button" accessibilityLabel={`View ${name}'s photo or story`} onPress={event => { void choose(event); }}><Avatar name={name} uri={uri} size={size} radius={radius} /></Pressable>
+  return <><Pressable accessibilityRole="button" accessibilityLabel={`View ${name}'s photo or story`} onPress={event => { void choose(event); }}><AuraFor uid={uid} size={size}><Avatar name={name} uri={uri} size={size} radius={radius} /></AuraFor></Pressable>
     {open === (user?.uid || 'guest') && <Modal animationType="fade" onRequestClose={() => setOpen(null)}><SafeAreaView style={{ flex: 1, backgroundColor: c.bg }}><View style={{ padding: 18, gap: 12, flexDirection: 'row', alignItems: 'center' }}><Text style={[type.heading, { flex: 1 }]}>{name}</Text><Button secondary title="Done" onPress={() => setOpen(null)} /></View><Image source={safeMediaUrl(uri)} contentFit="contain" style={{ flex: 1 }} /></SafeAreaView></Modal>}
   </>;
 }

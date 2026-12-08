@@ -1,3 +1,4 @@
+import { FlairName } from '@/components/flair/FlairName';
 import { useMemo , useState } from 'react';
 import { StoriesBar } from '@/components/stories/StoriesBar';
 import { BackAffordance } from '@/components/BackAffordance';
@@ -253,9 +254,11 @@ export default function Messages() {
                 <View
                   style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}
                 >
-                  <Text style={[s.name, { flex: 1 }]} numberOfLines={1}>
-                    {title}
-                  </Text>
+                  <View style={{ flex: 1, flexDirection: 'row' }}>
+                    <FlairName uid={chat.type === 'group' ? undefined : other} style={s.name}>
+                      {title}
+                    </FlairName>
+                  </View>
                   <Text
                     style={{
                       color: unread ? c.gold : c.dim,
