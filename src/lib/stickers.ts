@@ -73,3 +73,55 @@ export async function addStickerPack(packId: string) {
   const result = await api<{ success: boolean; message?: string }>('/api/coins/store', { item: 'sticker_pack', packId });
   if (!result.success) throw new Error(result.message || 'Couldn’t add this pack.');
 }
+
+export const MAX_PACK_STICKERS = 24;
+export const MAX_STICKER_BYTES = 1024 * 1024;
+
+/** Packs you've added, each with its stickers (users/{uid}/stickerPacks). */
+export async function ownedStickerPacks(uid: string) {
+  const { db } = firebase();
+  const owned = await getDocs(collection(db, 'users', uid, 'stickerPacks'));
+  const rows = await Promise.all(owned.docs.map(async (row) => {
+    const [pack, stickers] = await Promise.all([getDoc(doc(db, 'stickerPacks', row.id)), packStickers(row.id).catch(() => [] as StickerItem[])]);
+    return pack.exists() ? { pack: { ...pack.data(), id: pack.id } as StickerPack, stickers } : null;
+  }));
+  return rows.filter((row): row is { pack: StickerPack; stickers: StickerItem[] } => row !== null);
+}
+
+/** Takes a pack out of your collection. The pack itself stays in the store. */
+export async function removeStickerPack(uid: string, packId: string) {
+  const { deleteDoc } = await import('firebase/firestore');
+  await deleteDoc(doc(firebase().db, 'users', uid, 'stickerPacks', packId));
+}
+
+/** Sticker packs you made, whatever their review status. */
+export async function myStickerPacks(uid: string) {
+  const { where } = await import('firebase/firestore');
+  const snap = await getDocs(query(collection(firebase().db, 'stickerPacks'), where('creatorUid', '==', uid)));
+  return snap.docs.map((row) => ({ ...row.data(), id: row.id }) as StickerPack)
+    .sort((a, b) => String(b.createdAt ?? '').localeCompare(String(a.createdAt ?? '')));
+}
+
+/** Why a picked sticker can't be used, or null when it's fine. Same limits as the website. */
+export function stickerFileProblem(file: { mimeType?: string | null; fileSize?: number | null; uri: string }) {
+  const png = file.mimeType === 'image/png' || (!file.mimeType && /\.png(\?|$)/i.test(file.uri));
+  if (!png) return 'Stickers must be PNG files, so their backgrounds stay see-through.';
+  if (typeof file.fileSize === 'number' && file.fileSize > MAX_STICKER_BYTES) return 'Each sticker must be under 1 MB.';
+  return null;
+}
+
+/** Sends a pack of already-uploaded stickers for review, as the website does. */
+export async function submitStickerPack(uid: string, creatorName: string, input: { name: string; description: string; stickerUrls: string[] }) {
+  const name = input.name.trim(), urls = input.stickerUrls.filter(url => /^https:\/\//.test(url));
+  if (name.length < 2) throw new Error('Give your pack a name.');
+  if (urls.length === 0) throw new Error('Add at least one sticker.');
+  if (urls.length > MAX_PACK_STICKERS) throw new Error(`A pack can have at most ${MAX_PACK_STICKERS} stickers.`);
+  const { addDoc } = await import('firebase/firestore');
+  const { db } = firebase();
+  const ref = await addDoc(collection(db, 'stickerPacks'), {
+    name, description: input.description.trim(), artist: creatorName, coverStickerUrl: urls[0], previewUrls: urls.slice(0, 3),
+    stickerCount: urls.length, price: 0, isOfficial: false, downloads: 0, creatorUid: uid, creatorName, status: 'pending', createdAt: new Date().toISOString(),
+  });
+  await Promise.all(urls.map((url, order) => addDoc(collection(db, 'stickerPacks', ref.id, 'stickers'), { url, keywords: [], order })));
+  return ref.id;
+}

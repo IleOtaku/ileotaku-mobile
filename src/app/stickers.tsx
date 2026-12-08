@@ -28,6 +28,7 @@ export default function Stickers() {
   return <>
     <ScrollView contentContainerStyle={{ padding: 24, gap: 20, paddingBottom: 80 }} refreshControl={<RefreshControl tintColor={c.gold} refreshing={refreshing} onRefresh={() => { setRefreshing(true); void refresh().finally(() => setRefreshing(false)); }} />}>
       <Reveal><Label>STICKERS</Label><Text style={[type.title, { marginTop: 10 }]}>Say it with a sticker<Text style={{ color: c.gold }}>.</Text></Text><Text style={[type.body, { marginTop: 8 }]}>{STICKERS_FREE ? 'Every pack is free right now. ' : ''}Packs you add show up in your messages and comments.</Text></Reveal>
+      <Button secondary title="My stickers & make a pack" onPress={() => router.push('/my-stickers')} />
       {data.packs.length === 0 && <Text style={type.body}>No sticker packs yet.</Text>}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 14 }}>
         {data.packs.map((pack, i) => <Animated.View key={pack.id} entering={FadeInDown.delay(Math.min(i, 10) * 60).springify().damping(16).reduceMotion(ReduceMotion.System)}>

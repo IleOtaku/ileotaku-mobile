@@ -22,6 +22,16 @@ export function appDestination(raw: string): string | null {
     return conversation
       ? `/chat/${encodeURIComponent(conversation)}`
       : '/messages';
+  if (parts[0] === 'feed' && id === 'tag' && parts[2]) return `/tag/${encodeURIComponent(parts[2])}`;
+  if (parts[0] === 'feed' && id === 'search') return '/feed-search';
+  if (parts[0] === 'sound' && id) return `/sound/${encodeURIComponent(id)}`;
+  if (parts[0] === 'collection' && id) return `/reading-list/${encodeURIComponent(id)}`;
+  if (parts[0] === 'packs') return id === 'create' ? '/pack-create' : '/packs';
+  if (parts[0] === 'stickers') return id === 'my' ? '/my-stickers' : '/stickers';
+  if (parts[0] === 'members') return '/members';
+  if (parts[0] === 'pricing') return '/pricing';
+  if (parts[0] === 'help') return '/help';
+  if (parts[0] === 'profile' && id) return `/creator/${encodeURIComponent(id)}`;
   if (parts[0] === 'feed')
     return id ? `/moment/${encodeURIComponent(id)}` : '/(tabs)/feed';
   if (parts[0] === 'animation') return id ? `/animation/${encodeURIComponent(id)}` : '/animations';

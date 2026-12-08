@@ -57,6 +57,7 @@ export default function Packs() {
   return <>
     <ScrollView contentContainerStyle={{ padding: 22, gap: 22, paddingBottom: 90 }} refreshControl={<RefreshControl tintColor={c.gold} refreshing={refreshing} onRefresh={() => { setRefreshing(true); void refresh().finally(() => setRefreshing(false)); }} />}>
       <Reveal><Label>FLAIR PACKS</Label><Text style={[type.title, { marginTop: 10 }]}>Wear a whole look<Text style={{ color: c.gold }}>.</Text></Text><Text style={[type.body, { marginTop: 8 }]}>A name effect, an aura and an entrance in one pack. Bought with coins, yours for good. {member ? `Balance: 🪙 ${(profile?.coins ?? 0).toLocaleString()}` : 'Packs are for Platinum and Oba members.'}</Text></Reveal>
+      <Button secondary title="🎨 Make your own pack" onPress={() => router.push('/pack-create')} />
       {!member && <Button title="See Platinum and Oba" onPress={() => router.push('/pricing')} />}
       {(record?.packName || record?.packAura || record?.packEntrance) && <Button secondary title="Take off pack items" loading={busy === 'off'} onPress={() => { void wear(null); }} />}
       {visible.length === 0 && <Text style={type.body}>No packs are on sale right now. Check back soon.</Text>}

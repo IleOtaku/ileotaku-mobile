@@ -83,7 +83,9 @@ export async function uploadMessageAttachment(
             ? `feed/images/${uid}`
             : conversationId === 'covers'
               ? `covers/${uid}`
-              : `dms/${conversationId}/${uid}`,
+              : conversationId === 'stickers'
+                ? `stickers/${uid}`
+                : `dms/${conversationId}/${uid}`,
       };
   const task = file.createUploadTask(
     `https://api.cloudinary.com/v1_1/${grant?.cloud ?? media.cloudName}/${resourceType}/upload`,

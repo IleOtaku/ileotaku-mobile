@@ -3,7 +3,7 @@ import { collection, doc, getDoc, getDocs, limit, query, where } from 'firebase/
 import { firebase } from './firebase';
 import { api } from './api';
 import { DEFAULT_FLAIR, type FlairRecord } from '@/shared/oba';
-import { OFFICIAL_PACKS, packOnSale, resolveFlair, wellFormedItems, type FlairPack, type PackSlot, type ResolvedFlair } from '@/shared/packs';
+import { OFFICIAL_PACKS, packOnSale, resolveFlair, wellFormedItems, type CreatorPackDraft, type FlairPack, type PackSlot, type ResolvedFlair } from '@/shared/packs';
 
 /**
  * Every active Oba member's flair plus everyone wearing pack items, loaded once per session with two
@@ -98,4 +98,20 @@ export async function equipPack(packId: string | null, slot: PackSlot | 'all') {
   const result = await api<{ success?: boolean; flair?: FlairRecord; message?: string }>('/api/packs/equip', { packId, slot });
   if (result.flair) putFlair(result.flair);
   return result;
+}
+
+/* --------------------------------------------------------- creator packs */
+
+export interface MyCreatorPack { id: string; name: string; status: 'pending' | 'approved' | 'rejected' | 'delisted' | string; rejectionReason?: string; sales?: number; priceCoins?: number; accent?: string; createdAt?: string }
+
+/** Packs this creator has sent in, newest first, whatever their review status. */
+export async function myCreatorPacks(uid: string): Promise<MyCreatorPack[]> {
+  const snap = await getDocs(query(collection(firebase().db, 'flairPacks'), where('creatorUid', '==', uid)));
+  return snap.docs.map(row => ({ ...(row.data() as Omit<MyCreatorPack, 'id'>), id: row.id }))
+    .sort((a, b) => (b.createdAt ?? '').localeCompare(a.createdAt ?? ''));
+}
+
+/** Send a pack for review (monetised creators only; the server checks and sets the price). */
+export function submitPack(draft: CreatorPackDraft) {
+  return api<{ success?: boolean; packId?: string }>('/api/packs/submit', draft);
 }
