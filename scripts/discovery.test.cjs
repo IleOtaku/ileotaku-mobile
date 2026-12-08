@@ -93,3 +93,15 @@ test('A cancelled Google check files nothing', async () => {
   assert.equal(steps.length, 0);
   assert.equal(deletion(['apple.com']).lib.verificationMethod(), 'unsupported');
 });
+
+test('Animations resume where you left off, but not at the credits or the first seconds', () => {
+  const lib = load('src/lib/animationLibrary.ts', { react: require('react'), 'firebase/firestore': {}, './firebase': {} });
+  assert.equal(lib.isFinished(1110, 1200), true, '92.5% is finished');
+  assert.equal(lib.isFinished(1000, 1200, 990), true, 'reaching the credits is finished');
+  assert.equal(lib.isFinished(500, 1200), false);
+  assert.equal(lib.resumeAt({ p: 300, d: 1200, at: 1 }), 300);
+  assert.equal(lib.resumeAt({ p: 5, d: 1200, at: 1 }), 0, 'barely started: from the top');
+  assert.equal(lib.resumeAt({ p: 1190, d: 1200, at: 1 }), 0, 'seconds from the end: from the top');
+  assert.equal(lib.resumeAt({ p: 600, d: 1200, at: 1, done: true }), 0);
+  assert.equal(lib.resumeAt(undefined), 0);
+});

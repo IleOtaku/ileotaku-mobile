@@ -5,17 +5,22 @@ import { useVideoPlayer, VideoView } from 'expo-video';
 import { useAppActive } from '@/hooks/useAppActive';
 import { api } from '@/lib/api';
 import { assertAnimationAccount, createWatchTracker } from '@/lib/animation';
+import { saveEpisodeProgress } from '@/lib/animationLibrary';
 import { useColors } from '@/lib/theme';
 import { Button, type } from '../ui';
 
 type Receipt = { uid: string; seriesId: string; episodeId: string };
+/** Saves where the viewer is (every 10s, on pause and on leaving) and starts where they left off. */
+type Progress = { uid: string; seriesId: string; episodeId: string; episodeNumber: number; startAt: number };
 export function AnimationPlayer({
   url,
   receipt,
+  progress,
   visible = true,
 }: {
   url: string;
   receipt?: Receipt;
+  progress?: Progress;
   visible?: boolean;
 }) {
   const c = useColors();
@@ -79,6 +84,25 @@ export function AnimationPlayer({
       watch?.dispose();
     };
   }, [player, uid, seriesId, episodeId]);
+  const saveRef = useRef(progress);
+  useEffect(() => { saveRef.current = progress; }, [progress]);
+  useEffect(() => {
+    let lastSaved = 0, sought = false;
+    const save = (force = false) => {
+      const target = saveRef.current, at = player.currentTime, length = player.duration;
+      if (!target || !Number.isFinite(at) || at < 3 || !length) return;
+      if (!force && Math.abs(at - lastSaved) < 10) return;
+      lastSaved = at;
+      void saveEpisodeProgress(target.uid, { seriesId: target.seriesId, episodeId: target.episodeId, episodeNumber: target.episodeNumber, position: at, duration: length }).catch(() => {});
+    };
+    const status = player.addListener('statusChange', event => {
+      const start = saveRef.current?.startAt ?? 0;
+      if (event.status === 'readyToPlay' && !sought && start > 0) { sought = true; player.currentTime = start; }
+    });
+    const time = player.addListener('timeUpdate', () => save());
+    const pause = player.addListener('playingChange', event => { if (!event.isPlaying) save(true); });
+    return () => { save(true); status.remove(); time.remove(); pause.remove(); };
+  }, [player]);
   return (
     <View style={{ gap: 10 }}>
       <View

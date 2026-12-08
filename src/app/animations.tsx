@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import {
   FlatList,
   ScrollView,
@@ -14,6 +14,8 @@ import { useLoad } from '@/hooks/useLoad';
 import { useSession } from '@/providers/Session';
 import { AnimationCard } from '@/components/animation/AnimationCard';
 import { ScreeningHero } from '@/components/animation/ScreeningHero';
+import { useScreenLibrary } from '@/lib/animationLibrary';
+import type { AnimationSeries } from '@/shared/animationTypes';
 import { MotionPressable, Reveal } from '@/components/Motion';
 import { Busy, Button, Field, Label, Notice, type } from '@/components/ui';
 
@@ -31,6 +33,11 @@ export default function Animations() {
   const [search, setSearch] = useState(''),
     [filter, setFilter] = useState<(typeof filters)[number]>('All');
   const load = useLoad(animationCatalog, `${user?.uid ?? 'guest'}:animations`);
+  const library = useScreenLibrary(user?.uid);
+  const byId = useMemo(() => new Map((load.data ?? []).map((item) => [item.id, item])), [load.data]);
+  // Continue watching: unfinished series, most recent first. My List: newest additions first.
+  const resume = Object.values(library.progress).sort((a, b) => b.updatedAt - a.updatedAt).flatMap((p) => { const item = byId.get(p.seriesId), mark = p.episodes?.[p.episodeId]; return item && !mark?.done ? [{ item, share: p.duration ? p.position / p.duration : 0, label: p.episodeNumber > 0 ? `Episode ${p.episodeNumber}` : 'Continue' }] : []; });
+  const mine = Object.entries(library.list).sort((a, b) => b[1] - a[1]).flatMap(([sid]) => { const item = byId.get(sid); return item ? [item] : []; });
   const series = useMemo(
     () =>
       (load.data ?? []).filter((item) => {
@@ -79,6 +86,8 @@ export default function Animations() {
               for.
             </Text>
           </Reveal>
+          {!search && filter === 'All' && resume.length > 0 && <Rail title="CONTINUE WATCHING" items={resume.map((r) => r.item)} width={cardWidth} extra={(i) => { const r = resume[i]!; return <View style={{ gap: 5, marginTop: 6 }}><View style={{ height: 3, borderRadius: 2, backgroundColor: c.border, overflow: 'hidden' }}><View style={{ width: `${Math.max(4, Math.min(100, r.share * 100))}%`, height: 3, backgroundColor: c.gold }} /></View><Text style={type.small}>{r.label}</Text></View>; }} />}
+          {!search && filter === 'All' && mine.length > 0 && <Rail title="MY LIST" items={mine} width={cardWidth} />}
           {creatorCanPublish(profile) && (
             <Button
               secondary
@@ -164,4 +173,13 @@ export default function Animations() {
       }
     />
   );
+}
+
+function Rail({ title, items, width, extra }: { title: string; items: AnimationSeries[]; width: number; extra?: (index: number) => ReactNode }) {
+  return <View style={{ gap: 12 }}>
+    <Label>{title}</Label>
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 14 }}>
+      {items.map((item, i) => <Reveal key={item.id} delay={i * 50}><View style={{ width: width * 0.85 }}><AnimationCard series={item} width={width * 0.85} />{extra?.(i)}</View></Reveal>)}
+    </ScrollView>
+  </View>;
 }
