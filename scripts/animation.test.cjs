@@ -454,6 +454,7 @@ test('Episode playback pauses on blur/background, never auto-resumes and sends n
         },
       },
       '@/lib/animation': h,
+      '@/lib/animationLibrary': { saveEpisodeProgress: async () => {} },
       '@/lib/theme': load('src/lib/theme.ts'),
       '../ui': { Button: 'Button', type: {} },
     },
