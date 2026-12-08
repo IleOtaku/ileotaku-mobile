@@ -1260,6 +1260,8 @@ export interface PollOption {
 export type EditingApp = "capcut" | "alightmotion" | "aftereffects" | "premiere" | "other";
 
 export interface CreatorPost {
+  /** Server-maintained: how many people reposted this into their followers' feeds. */
+  repostCount?: number;
   /** Total coins gifted on this post (server-written). */
   giftCoins?: number;
   id: string;
@@ -1573,6 +1575,12 @@ export interface Sound {
   videoPublicId?: string;
   postId?: string;
   createdAt: string;
+  /** Set by the server once the audio is recognised as a released song. */
+  isSong?: boolean;
+  artist?: string;
+  album?: string;
+  albumArt?: string;
+  spotifyUrl?: string;
 }
 
 /* ---------------------------- PART 6: Sticker packs ---------------------------- */

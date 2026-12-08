@@ -94,3 +94,16 @@ test('Gift buttons show only for creators who can earn', () => {
   assert.equal(lib.canReceiveGifts({ isFounder: true }), true);
   assert.equal(lib.canReceiveGifts(null), false);
 });
+
+test('Reposting goes through the server (which keeps the count), and reads the public marker', async () => {
+  const calls = [], reads = [];
+  const lib = load('src/lib/reposts.ts', {
+    'firebase/firestore': { doc: (_db, ...path) => path.join('/'), getDoc: async ref => { reads.push(ref); return { exists: () => ref.endsWith('/me') }; } },
+    './firebase': { firebase: () => ({ db: {} }) },
+    './api': { api: async (path, body) => { calls.push({ path, body }); return { success: true, reposted: body.repost, changed: true }; } },
+  });
+  assert.equal(await lib.hasReposted('post1', 'me'), true);
+  assert.equal(reads[0], 'creatorFeed/post1/reposts/me');
+  await lib.setRepost('post1', false);
+  assert.deepEqual(JSON.parse(JSON.stringify(calls[0])), { path: '/api/feed/repost', body: { postId: 'post1', repost: false } });
+});

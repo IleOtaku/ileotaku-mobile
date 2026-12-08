@@ -83,8 +83,11 @@ function Particle({ i, n, motion, glyph, color, size, loop }: { i: number; n: nu
   const animated = useAnimatedStyle(() => {
     const t = (loop.get() + i / n) % 1;
     if (motion === 'orbit') {
-      const a = t * Math.PI * 2, radius = size * 0.62;
-      return { opacity: 1, transform: [{ translateX: Math.cos(a) * radius }, { translateY: Math.sin(a) * radius }] };
+      // A tilted 3D orbit: particles swing in front of the picture (bigger, bright) and slip
+      // behind it (smaller, fading out) instead of circling flat on top of the face.
+      const a = t * Math.PI * 2, radius = size * 0.66, x0 = Math.cos(a) * radius, y0 = Math.sin(a) * radius * 0.36;
+      const tilt = -0.38, x = x0 * Math.cos(tilt) - y0 * Math.sin(tilt), y = x0 * Math.sin(tilt) + y0 * Math.cos(tilt), z = Math.sin(a);
+      return { opacity: z > -0.1 ? 1 : Math.max(0, 1 + (z + 0.1) * 3.5), transform: [{ perspective: 300 }, { translateX: x }, { translateY: y }, { scale: 0.62 + 0.5 * (z + 1) / 2 }, { rotateY: `${t * 720}deg` }] };
     }
     if (motion === 'rise') {
       const dx = (i - n / 2) * size * 0.16;

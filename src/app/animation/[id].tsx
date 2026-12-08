@@ -15,6 +15,8 @@ import { useColors } from '@/lib/theme';
 import { MotionPressable, Reveal } from '@/components/Motion';
 import { NativeSheet } from '@/components/NativeSheet';
 import { AnimationPlayer } from '@/components/animation/AnimationPlayer';
+import { resumeAt, setInMyList, useScreenLibrary } from '@/lib/animationLibrary';
+import { useExperience } from '@/providers/Experience';
 import { Busy, Button, Field, Label, Notice, type } from '@/components/ui';
 
 export default function AnimationDetail() {
@@ -23,6 +25,7 @@ export default function AnimationDetail() {
   const { id } = useLocalSearchParams<{ id: string }>(),
     { user } = useSession();
   const scope = `${user?.uid ?? 'guest'}:${id}`;
+  const library = useScreenLibrary(user?.uid), { haptic } = useExperience(), [listBusy, setListBusy] = useState(false);
   const load = useLoad(async (signal) => {
     const [series, episodes] = await Promise.all([
       animationDetail(id, signal),
@@ -48,10 +51,18 @@ export default function AnimationDetail() {
       />
     );
   const { series, episodes } = load.data;
+  // Without a pick, open the episode you were last watching (on the phone or the web).
+  const seen = library.progress[id];
   const episode =
     episodes.find(
-      (item) => item.id === (selected.scope === scope ? selected.id : ''),
+      (item) => item.id === (selected.scope === scope ? selected.id : seen?.episodeId ?? ''),
     ) ?? episodes[0];
+  const inList = !!library.list[id];
+  async function toggleList() {
+    if (!user) { router.push('/auth'); return; }
+    setListBusy(true); haptic(inList ? undefined : 'success');
+    try { await setInMyList(user.uid, id, !inList); } catch (e) { Alert.alert('Couldn’t update My List', readableError(e)); } finally { setListBusy(false); }
+  }
   const video = safeMediaUrl(episode?.videoUrl),
     official = safeMediaUrl(episode?.officialUrl);
   const openLink = (url: string) => {
@@ -94,6 +105,7 @@ export default function AnimationDetail() {
           key={`${scope}:${episode.id}`}
           url={video}
           visible={!reporting}
+          progress={user ? { uid: user.uid, seriesId: id, episodeId: episode.id, episodeNumber: episode.episodeNumber, startAt: resumeAt(seen?.episodes?.[episode.id]) } : undefined}
           receipt={
             user && series.source === 'creator' && series.authorId !== user.uid
               ? { uid: user.uid, seriesId: id, episodeId: episode.id }
@@ -140,6 +152,7 @@ export default function AnimationDetail() {
         </View>
       )}
       <Text style={type.body}>{series.synopsis}</Text>
+      <Button secondary title={inList ? '✓ In My List' : '+ My List'} loading={listBusy} onPress={() => { void toggleList(); }} />
       <View style={{ gap: 11 }}>
         <Label>
           {episodes.length} {episodes.length === 1 ? 'EPISODE' : 'EPISODES'}
@@ -173,11 +186,12 @@ export default function AnimationDetail() {
               {item.episodeNumber > 0 ? `${item.episodeNumber}. ` : ''}
               {item.title}
             </Text>
-            {item.durationSeconds > 0 && (
+            {seen?.episodes?.[item.id]?.done ? <Ionicons name="checkmark-circle" size={18} color={c.green} accessibilityLabel="Watched" /> : item.durationSeconds > 0 && (
               <Text style={type.small}>
                 {Math.ceil(item.durationSeconds / 60)}m
               </Text>
             )}
+            {!seen?.episodes?.[item.id]?.done && (seen?.episodes?.[item.id]?.p ?? 0) > 0 && (seen?.episodes?.[item.id]?.d ?? 0) > 0 && <View style={{ position: 'absolute', left: 18, right: 18, bottom: 7, height: 3, borderRadius: 2, backgroundColor: c.border, overflow: 'hidden' }}><View style={{ width: `${Math.min(100, (seen!.episodes[item.id]!.p / seen!.episodes[item.id]!.d) * 100)}%`, height: 3, backgroundColor: c.gold }} /></View>}
           </MotionPressable>
         ))}
       </View>

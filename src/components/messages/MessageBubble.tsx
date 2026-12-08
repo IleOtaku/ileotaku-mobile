@@ -1,7 +1,7 @@
 import { GiftCard } from '@/components/gifts/GiftCard';
 import { viewChoiceLabel } from '@/lib/viewControls';
 import { bubbleGeometry } from '@/lib/dmAppearance';
-import { useMemo , memo } from 'react';
+import { useMemo, useState, memo } from 'react';
 import { useExperience } from '@/providers/Experience';
 import { hasPlatinum } from '@/lib/accountPreferences';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
@@ -9,6 +9,8 @@ import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import Animated, {
+  FadeInLeft,
+  FadeInRight,
   ReduceMotion,
   useAnimatedStyle,
   useSharedValue,
@@ -49,6 +51,8 @@ export const MessageBubble = memo(function MessageBubble({
   const s = useMemo(() => createS(c), [c]);
 
   const { preferences } = useExperience();
+  // Only messages that arrive while the thread is open spring in; history renders still.
+  const [fresh] = useState(() => Date.now() - Date.parse(message.createdAt) < 15000);
   const own = message.senderId === uid,
     deleted = message.isDeleted,
     emojis = !deleted && !message.mediaType ? emojiOnly(message.text) : [],
@@ -89,6 +93,7 @@ export const MessageBubble = memo(function MessageBubble({
     <GestureDetector gesture={gesture}>
       <Animated.View
         collapsable={false}
+        entering={fresh ? (own ? FadeInRight : FadeInLeft).springify().damping(17).stiffness(180).reduceMotion(ReduceMotion.System) : undefined}
         style={[
           {
             alignSelf: own ? 'flex-end' : 'flex-start',
