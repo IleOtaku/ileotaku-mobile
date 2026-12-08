@@ -59,6 +59,9 @@ export default function CreatorStudio() {
       </Text>
       <Button title="Start a new work" onPress={() => setCreating(true)} />
       <Button secondary title="Create films & series · Animation Studio" onPress={() => router.push('/animation-studio')} />
+      <Button secondary title="Earnings & payouts" onPress={() => router.push('/earnings')} />
+      <Button secondary title="Insights" onPress={() => router.push('/insights')} />
+      <Button secondary title="Make a flair pack" onPress={() => router.push('/pack-create')} />
       {load.loading ? (
         <Busy />
       ) : load.error ? (

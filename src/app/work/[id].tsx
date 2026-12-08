@@ -1,6 +1,7 @@
 import { VerificationBadge } from '@/components/VerificationBadge';
 import { badgeSnapshot } from '@/lib/badges';
 import { ShareToChat } from '@/components/messages/ShareToChat';
+import { AddToList } from '@/components/discovery/AddToList';
 import { useState } from 'react';
 import { Alert, FlatList, Text, View } from 'react-native';
 import { Image } from 'expo-image';
@@ -18,7 +19,7 @@ export default function WorkDetail() {
 
   const { id } = useLocalSearchParams<{ id: string }>();
   const { user, profile } = useSession();
-  const [saving, setSaving] = useState(false), [sharing, setSharing] = useState(false);
+  const [saving, setSaving] = useState(false), [sharing, setSharing] = useState(false), [listing, setListing] = useState(false);
   const load = useLoad(async signal => { const [work, list] = await Promise.all([getWork(id), chapters(id, signal)]); return { work, chapters: list }; }, `${id}:${user?.uid ?? 'guest'}:${profile?.isAdult}`);
   const work = load.data?.work, list = load.data?.chapters ?? [], saved = profile?.readingList?.includes(id) ?? false;
   async function save() {
@@ -35,11 +36,11 @@ export default function WorkDetail() {
   return <><FlatList data={list} keyExtractor={item => item.id} contentContainerStyle={{ paddingBottom: 40 }} ListHeaderComponent={<View style={{ padding: 24, gap: 22 }}>
     <Reveal><View style={{ alignItems: 'center', paddingVertical: 14 }}><View style={{ position: 'absolute', top: 15, width: 210, height: 250, borderRadius: 110, backgroundColor: c.raised, transform: [{ rotate: '-12deg' }] }} /><Image source={safeMediaUrl(work.coverImage)} contentFit="cover" style={{ width: 168, height: 234, borderRadius: 18, borderWidth: 1, borderColor: c.border }} /></View></Reveal>
     <View style={{ gap: 10, alignItems: 'center' }}><Label>{work.source === 'creator' ? 'AN ILEOTAKU ORIGINAL' : 'FROM THE LIBRARY'}</Label><Text style={[type.title, { textAlign: 'center' }]}>{work.title}</Text>{work.source === 'creator' && work.authorId ? <MotionPressable accessibilityLabel={`View ${work.authorName}'s profile`} onPress={() => router.push({ pathname: '/creator/[uid]', params: { uid: work.authorId } })} style={{ minHeight: 44, justifyContent: 'center' }}><View style={{ flexDirection: 'row', gap: 7, alignItems: 'center' }}><Text style={type.body}>By {work.authorName} →</Text><VerificationBadge user={badgeSnapshot(work.authorVerifiedType, work.authorVerified)} /></View></MotionPressable> : <Text style={type.body}>By {work.authorName}</Text>}<Text style={type.small}>{list.length} chapters · {work.language?.toUpperCase() || 'EN'} · {work.format === 'prose' ? 'Story' : 'Comic'}</Text></View>
-    <View style={{ flexDirection: 'row', gap: 10 }}><Button title={progress ? 'Continue reading' : 'Start reading'} onPress={() => next && read(next.id)} disabled={!next} style={{ flex: 1 }} /><Button title={saved ? 'Saved ✓' : 'Save'} secondary loading={saving} onPress={() => { void save(); }} /></View>
+    <View style={{ flexDirection: 'row', gap: 10 }}><Button title={progress ? 'Continue reading' : 'Start reading'} onPress={() => next && read(next.id)} disabled={!next} style={{ flex: 1 }} /><Button title={saved ? 'Saved ✓' : 'Save'} secondary loading={saving} onPress={() => { void save(); }} /><Button title="+ List" secondary onPress={() => { if (!user) router.push('/auth'); else setListing(true); }} /></View>
     <Text style={type.body}>{work.description || 'A new story is waiting to be discovered.'}</Text>
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{(work.genres ?? []).map(genre => <Text key={genre} style={[type.small, { backgroundColor: c.surface, borderRadius: 12, padding: 9 }]}>{genre}</Text>)}</View>
     <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 10 }}><Text style={type.heading}>Your next chapter</Text><Text style={type.small}>{list.length} published</Text></View>
   </View>}
   ListEmptyComponent={<Notice title="The first chapter is on its way." detail="Save this title and check back soon." />}
-  renderItem={({ item, index }) => <MotionPressable accessibilityRole="button" accessibilityLabel={`Read chapter ${item.chapterNumber}: ${item.title}`} onPress={() => read(item.id)} style={{ marginHorizontal: 24, paddingVertical: 18, borderTopWidth: 1, borderColor: c.border, flexDirection: 'row', alignItems: 'center', gap: 16 }}><Text style={{ fontFamily: f.title, color: progress?.chapterIndex === index ? c.gold : c.dim, width: 30 }}>{String(item.chapterNumber).padStart(2, '0')}</Text><View style={{ flex: 1, gap: 5 }}><Text style={{ fontFamily: f.semibold, color: c.text, fontSize: 13 }}>{item.title || `Chapter ${item.chapterNumber}`}</Text><Text style={type.small}>{item.estimatedReadTime ? `${item.estimatedReadTime} min read` : work.format === 'prose' ? 'A new chapter awaits' : 'Read comic'}</Text></View><Ionicons name="arrow-forward" color={c.gold} size={18} /></MotionPressable>} />{sharing && <ShareToChat work={work} close={() => setSharing(false)} />}</>;
+  renderItem={({ item, index }) => <MotionPressable accessibilityRole="button" accessibilityLabel={`Read chapter ${item.chapterNumber}: ${item.title}`} onPress={() => read(item.id)} style={{ marginHorizontal: 24, paddingVertical: 18, borderTopWidth: 1, borderColor: c.border, flexDirection: 'row', alignItems: 'center', gap: 16 }}><Text style={{ fontFamily: f.title, color: progress?.chapterIndex === index ? c.gold : c.dim, width: 30 }}>{String(item.chapterNumber).padStart(2, '0')}</Text><View style={{ flex: 1, gap: 5 }}><Text style={{ fontFamily: f.semibold, color: c.text, fontSize: 13 }}>{item.title || `Chapter ${item.chapterNumber}`}</Text><Text style={type.small}>{item.estimatedReadTime ? `${item.estimatedReadTime} min read` : work.format === 'prose' ? 'A new chapter awaits' : 'Read comic'}</Text></View><Ionicons name="arrow-forward" color={c.gold} size={18} /></MotionPressable>} />{sharing && <ShareToChat work={work} close={() => setSharing(false)} />}{listing && user ? <AddToList uid={user.uid} workId={id} close={() => setListing(false)} /> : null}</>;
 }
