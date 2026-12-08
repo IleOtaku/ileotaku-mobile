@@ -23,7 +23,7 @@ export function ComicEditor({ workTitle, state, update, readOnly, statusLine, bu
   const c = useColors(), { width } = useWindowDimensions();
   const [mode, setMode] = useState<'board' | 'preview'>('board'), [picked, setPicked] = useState<number[]>([]), [ratios, setRatios] = useState<Record<string, number>>({});
   const pages = state.pages, columns = width > 700 ? 5 : 3, tile = (Math.min(width, 1000) - 32 - (columns - 1) * 10) / columns;
-  const checks = comicChecks(pages), uploaded = pages.filter(p => p.url).length;
+  const checks = comicChecks(pages), uploaded = pages.filter(p => p.url).length, locked = readOnly || busy;
   const tap = () => { void Haptics.selectionAsync().catch(() => {}); };
   const setPages = (fn: (p: Page[]) => Page[]) => update(s => ({ pages: fn(s.pages) }));
 
@@ -82,7 +82,7 @@ export function ComicEditor({ workTitle, state, update, readOnly, statusLine, bu
         {checks.length ? <View style={{ gap: 6, padding: 12, borderRadius: 14, backgroundColor: c.surface, borderWidth: 1, borderColor: c.border }}>
           {checks.map(ch => <View key={ch.text} style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-start' }}><Ionicons name={ch.level === 'error' ? 'alert-circle' : 'information-circle-outline'} size={16} color={ch.level === 'error' ? c.danger : c.gold} /><Text style={{ flex: 1, color: c.muted, fontFamily: f.body, fontSize: 12 }}>{ch.text}</Text></View>)}
         </View> : null}
-        {!readOnly && pages.length > 1 ? <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
+        {!locked && pages.length > 1 ? <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
           <SmallButton icon="text-outline" label="Sort by file name" onPress={() => { setPages(list => sortByName(list)); setPicked([]); }} />
           <SmallButton icon="swap-vertical-outline" label="Reverse order" onPress={() => { setPages(list => [...list].reverse()); setPicked([]); }} />
           <SmallButton icon={picked.length ? 'close-outline' : 'checkmark-done-outline'} label={picked.length ? 'Clear selection' : 'Select all'} onPress={() => setPicked(picked.length ? [] : pages.map((_, i) => i))} />
@@ -91,7 +91,7 @@ export function ComicEditor({ workTitle, state, update, readOnly, statusLine, bu
           {pages.map((page, i) => {
             const on = picked.includes(i), low = !!page.width && page.width < 720;
             return <Animated.View key={`${page.uri}:${i}`} layout={LinearTransition.springify().damping(18).reduceMotion(ReduceMotion.System)} entering={ZoomIn.delay(Math.min(i, 12) * 25).reduceMotion(ReduceMotion.System)}>
-              <Pressable accessibilityRole="checkbox" accessibilityLabel={`Page ${i + 1}`} accessibilityState={{ checked: on }} disabled={readOnly} onPress={() => toggle(i)}
+              <Pressable accessibilityRole="checkbox" accessibilityLabel={`Page ${i + 1}`} accessibilityState={{ checked: on }} disabled={locked} onPress={() => toggle(i)}
                 style={{ width: tile, height: tile * 1.45, borderRadius: 12, overflow: 'hidden', borderWidth: on ? 3 : 1, borderColor: on ? c.gold : c.border, backgroundColor: c.raised, transform: [{ scale: on ? 0.95 : 1 }] }}>
                 <Image source={page.uri} contentFit="cover" contentPosition="top" style={{ flex: 1 }} />
                 <View style={{ position: 'absolute', left: 6, top: 6, minWidth: 24, paddingHorizontal: 6, height: 22, borderRadius: 11, backgroundColor: on ? c.gold : '#000b', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: on ? '#1d1408' : '#fff', fontFamily: f.semibold, fontSize: 11 }}>{i + 1}</Text></View>
@@ -102,7 +102,7 @@ export function ComicEditor({ workTitle, state, update, readOnly, statusLine, bu
               </Pressable>
             </Animated.View>;
           })}
-          {!readOnly && pages.length < MAX_PAGES ? <Pressable accessibilityRole="button" accessibilityLabel="Add pages" onPress={() => addMenu()} style={{ width: tile, height: tile * 1.45, borderRadius: 12, borderWidth: 1.5, borderStyle: 'dashed', borderColor: c.gold, alignItems: 'center', justifyContent: 'center', gap: 6 }}>
+          {!locked && pages.length < MAX_PAGES ? <Pressable accessibilityRole="button" accessibilityLabel="Add pages" onPress={() => addMenu()} style={{ width: tile, height: tile * 1.45, borderRadius: 12, borderWidth: 1.5, borderStyle: 'dashed', borderColor: c.gold, alignItems: 'center', justifyContent: 'center', gap: 6 }}>
             <Ionicons name="add" size={30} color={c.gold} /><Text style={{ color: c.gold, fontFamily: f.semibold, fontSize: 12 }}>Add pages</Text>
           </Pressable> : null}
         </View>
@@ -111,7 +111,7 @@ export function ComicEditor({ workTitle, state, update, readOnly, statusLine, bu
         {!readOnly && pages.length ? <Pressable accessibilityRole="button" disabled={busy} onPress={onPublish} style={{ marginTop: 4, padding: 16, borderRadius: 18, backgroundColor: c.gold, alignItems: 'center', opacity: busy ? 0.6 : 1 }}><Text style={{ color: '#1d1408', fontFamily: f.title }}>Publish this chapter</Text></Pressable> : null}
       </ScrollView>}
 
-    {!readOnly && picked.length && mode === 'board' ? <Animated.View entering={FadeIn} style={{ position: 'absolute', left: 12, right: 12, bottom: 24, borderRadius: 20, padding: 8, backgroundColor: c.surface, borderWidth: 1, borderColor: c.gold + '66', shadowColor: '#000', shadowOpacity: 0.5, shadowRadius: 14, elevation: 10 }}>
+    {!locked && picked.length && mode === 'board' ? <Animated.View entering={FadeIn} style={{ position: 'absolute', left: 12, right: 12, bottom: 24, borderRadius: 20, padding: 8, backgroundColor: c.surface, borderWidth: 1, borderColor: c.gold + '66', shadowColor: '#000', shadowOpacity: 0.5, shadowRadius: 14, elevation: 10 }}>
       <Text style={{ color: c.gold, fontFamily: f.semibold, fontSize: 11, paddingHorizontal: 8, paddingBottom: 4 }}>{picked.length} SELECTED</Text>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 2 }}>
         <BarButton icon="play-skip-back-outline" label="To start" onPress={() => move('start')} />
