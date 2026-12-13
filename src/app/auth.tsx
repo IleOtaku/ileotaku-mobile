@@ -1,3 +1,6 @@
+import { AppleButton } from '@/components/AppleButton';
+import { continueWithApple } from '@/lib/appleAuth';
+import { appleSignInEnabled, storeDistribution } from '@/lib/distribution';
 import { useRef, useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, View } from 'react-native';
 import { router } from 'expo-router';
@@ -27,6 +30,13 @@ export default function Auth() {
     } catch (e) { setError(readableError(e)); }
     finally { operation.current = false; setBusy(false); setGoogleBusy(false); }
   }
+  async function apple() {
+    if (operation.current) return;
+    operation.current = true; setBusy(true); setError(''); setMessage('');
+    try { const result = await continueWithApple(); if (result === 'new-account') router.replace('/(tabs)/profile'); else if (result === 'signed-in') router.back(); }
+    catch (error) { setError(readableError(error)); }
+    finally { operation.current = false; setBusy(false); }
+  }
   async function submit() {
     if (operation.current) return;
     operation.current = true;
@@ -45,7 +55,8 @@ export default function Auth() {
     catch (e) { setError(readableError(e)); } finally { operation.current = false; setBusy(false); }
   }
   return <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}><ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 28, gap: 24, paddingBottom: 50 }}><View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}><BrandMark size={64} /><Label>YOUR WORLD. YOUR PEOPLE.</Label></View><Text style={[type.title, { fontSize: 36, lineHeight: 42 }]}>{mode === 'in' ? 'Welcome\nhome.' : 'Find your\npeople.'}</Text><Text style={type.body}>One IleOtaku account. All your stories, saves and progress, wherever you are.</Text>
-    {googleSignInAvailable && <View style={{ gap: 16 }}><GoogleButton busy={googleBusy} disabled={busy && !googleBusy} onPress={() => { void google(); }} /><Text style={[type.small, { textAlign: 'center' }]}>By continuing with Google, you agree to our <Text accessibilityRole="link" onPress={() => { void openBrowserAsync('https://ileotaku.com/terms'); }} style={{ color: c.gold }}>Terms</Text> and <Text accessibilityRole="link" onPress={() => { void openBrowserAsync('https://ileotaku.com/privacy'); }} style={{ color: c.gold }}>Privacy Policy</Text>.</Text><View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}><View style={{ flex: 1, height: 1, backgroundColor: c.border }} /><Text style={type.small}>or use your account</Text><View style={{ flex: 1, height: 1, backgroundColor: c.border }} /></View></View>}
+    <AppleButton disabled={busy} onPress={() => { void apple(); }} />
+    {googleSignInAvailable && !(Platform.OS === 'ios' && storeDistribution && !appleSignInEnabled) && <View style={{ gap: 16 }}><GoogleButton busy={googleBusy} disabled={busy && !googleBusy} onPress={() => { void google(); }} /><Text style={[type.small, { textAlign: 'center' }]}>By continuing with Google, you agree to our <Text accessibilityRole="link" onPress={() => { void openBrowserAsync('https://ileotaku.com/terms'); }} style={{ color: c.gold }}>Terms</Text> and <Text accessibilityRole="link" onPress={() => { void openBrowserAsync('https://ileotaku.com/privacy'); }} style={{ color: c.gold }}>Privacy Policy</Text>.</Text><View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}><View style={{ flex: 1, height: 1, backgroundColor: c.border }} /><Text style={type.small}>or use your account</Text><View style={{ flex: 1, height: 1, backgroundColor: c.border }} /></View></View>}
     <View style={{ gap: 17 }}>{mode === 'up' && <><Field label="Your name" value={name} onChangeText={setName} textContentType="name" editable={!busy} /><Field label="Username" value={handle} onChangeText={setHandle} autoCapitalize="none" autoCorrect={false} maxLength={20} editable={!busy} /></>}
     <Field label={mode === 'in' ? 'Email or username' : 'Email address'} value={identifier} onChangeText={setIdentifier} autoCapitalize="none" autoCorrect={false} keyboardType={mode === 'up' ? 'email-address' : 'default'} textContentType="username" editable={!busy} />
     <Field label="Password" value={password} onChangeText={setPassword} secureTextEntry textContentType={mode === 'in' ? 'password' : 'newPassword'} editable={!busy} />

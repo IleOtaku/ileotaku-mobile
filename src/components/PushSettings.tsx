@@ -40,6 +40,8 @@ export function PushSettings() {
           void (push.enabled ? push.disable() : push.enable());
         }}
       />
+      <Button secondary title="Test notifications with the app closed" disabled={!push.enabled || push.busy} onPress={() => { void push.test(); }} />
+      {!!push.testResult && <Text accessibilityLiveRegion="polite" style={type.small}>{push.testResult}</Text>}
       <Button secondary title="Test this phone’s notification sound" disabled={push.busy} onPress={() => {
         void (async () => {
           if (!(await Notifications.requestPermissionsAsync()).granted) throw Error('Allow notifications in phone settings first.');

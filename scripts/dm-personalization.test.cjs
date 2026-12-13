@@ -70,7 +70,7 @@ test('A newly loaded voice preview plays without seeking against an unknown dura
   const subscription = () => ({ remove() {} });
   const { VoicePlayer } = load('src/components/messages/VoicePlayer.tsx', {
     react: React, 'react/jsx-runtime': require('react/jsx-runtime'),
-    'react-native': { View: 'View', Text: 'Text', Alert: { alert() {} }, AppState: { addEventListener: subscription }, DeviceEventEmitter: { emit() {}, addListener: subscription } },
+    'react-native': { View: 'View', Text: 'Text', ActivityIndicator: 'Spinner', Alert: { alert() {} }, AppState: { addEventListener: subscription }, DeviceEventEmitter: { emit() {}, addListener: subscription } },
     'expo-audio': { useAudioPlayer: () => player, useAudioPlayerStatus: () => status, setAudioModeAsync: async () => {} },
     'expo-router': { useFocusEffect() {} }, '@react-native-community/slider': 'Slider', '@expo/vector-icons/Ionicons': 'Icon',
     '@/lib/audioActivity': { audioActivity: () => undefined }, '@/lib/voiceMedia': { voicePlaybackUrl: value => value }, '@/lib/messagePresentation': { clock: String },
@@ -83,4 +83,30 @@ test('A newly loaded voice preview plays without seeking against an unknown dura
   status.didJustFinish = true; status.duration = 4; await act(async () => root.update(render())); await act(play); assert.equal(seeks, 1);
   status.error = 'Unavailable'; status.isLoaded = false; await act(async () => root.update(render())); await act(play); assert.equal(replacements, 1);
   await act(async () => root.unmount());
+});
+test('A stalled voice preview offers retry instead of remaining disabled forever, and a retry can play', async () => {
+  let replacements = 0, plays = 0, sequence = 0;
+  const timers = new Map(), status = { isLoaded: false, playing: false, duration: 0, currentTime: 0, error: null };
+  const player = { pause() {}, play() { plays++; }, replace() { replacements++; }, seekTo: async () => {}, setPlaybackRate() {} };
+  const subscription = () => ({ remove() {} });
+  const { VoicePlayer } = load('src/components/messages/VoicePlayer.tsx', {
+    react: React, 'react/jsx-runtime': require('react/jsx-runtime'),
+    'react-native': { View: 'View', Text: 'Text', ActivityIndicator: 'Spinner', Alert: { alert() {} }, AppState: { addEventListener: subscription }, DeviceEventEmitter: { emit() {}, addListener: subscription } },
+    'expo-audio': { useAudioPlayer: () => player, useAudioPlayerStatus: () => status, setAudioModeAsync: async () => {} },
+    'expo-router': { useFocusEffect() {} }, '@react-native-community/slider': 'Slider', '@expo/vector-icons/Ionicons': 'Icon',
+    '@/lib/audioActivity': { audioActivity: () => undefined }, '@/lib/voiceMedia': { voicePlaybackUrl: value => value }, '@/lib/messagePresentation': { clock: String },
+    '@/lib/theme': { useColors: () => ({ gold: '#d4a843' }), fonts: {} }, '../Motion': { MotionPressable: 'Pressable' },
+  }, { setTimeout: fn => { timers.set(++sequence, fn); return sequence; }, clearTimeout: id => timers.delete(id) });
+  let root; const render = () => React.createElement(VoicePlayer, { uri: 'file:///voice.m4a' });
+  await act(async () => { root = create(render()); });
+  const button = () => root.root.findAllByType('Pressable')[0];
+  assert.equal(button().props.disabled, true); assert.equal(root.root.findAllByType('Spinner').length, 1);
+  await act(async () => { for (const fn of [...timers.values()]) fn(); });
+  assert.equal(button().props.disabled, false); assert.equal(button().props.accessibilityLabel, 'Retry voice note');
+  await act(async () => button().props.onPress()); assert.equal(replacements, 1);
+  status.isLoaded = true; status.duration = 3;
+  await act(async () => root.update(render()));
+  await act(async () => button().props.onPress()); assert.equal(plays, 1);
+  assert.equal(root.root.findAllByProps({ accessibilityRole: 'alert' }).length, 0);
+  await act(async () => root.unmount()); assert.equal(timers.size, 0);
 });

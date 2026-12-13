@@ -1,3 +1,6 @@
+import { api } from '@/lib/api';
+import { hasPlatinum } from '@/lib/accountPreferences';
+import { ReportContent } from '@/components/ReportContent';
 import { startConversation } from '@/lib/messages';
 import { VerificationBadge } from '@/components/VerificationBadge';
 import { useEffect, useState } from 'react';
@@ -15,10 +18,10 @@ import { Avatar } from '@/components/Avatar';
 import { MotionPressable, Reveal } from '@/components/Motion';
 import { useColors, fonts as f } from '@/lib/theme';
 import { readableError, safeMediaUrl } from '@/lib/policy';
+import { publicCollections } from '@/lib/collections';
 import { publishedByCreator } from '@/lib/data';
 import { useExperience } from '@/providers/Experience';
 import { useFlair } from '@/lib/flair';
-import { hasPlatinum } from '@/lib/accountPreferences';
 import { canReceiveGifts, subscribeGiftStats, topSupporters, type GiftStats, type GiftSupporter } from '@/lib/gifts';
 import { FlairName } from '@/components/flair/FlairName';
 import { MembershipBadge } from '@/components/flair/MembershipBadge';
@@ -34,7 +37,7 @@ export default function Creator() {
   const { uid } = useLocalSearchParams<{ uid: string }>(), { user, profile } = useSession(), { haptic, reducedMotion } = useExperience();
   const [busy, setBusy] = useState(false), [gifting, setGifting] = useState(false), [entrance, setEntrance] = useState(false), [, setPlayedTick] = useState(0);
   const [stats, setStats] = useState<GiftStats | null>(null), [supporters, setSupporters] = useState<GiftSupporter[]>([]);
-  const load = useLoad(async () => { const result = await creatorProfile(uid, user?.uid); return { ...result, works: result.profile ? await publishedByCreator(uid, profile?.isAdult) : [] }; }, `${uid}:${user?.uid ?? 'guest'}:${profile?.following?.includes(uid)}:${profile?.isAdult}`);
+  const load = useLoad(async () => { const result = await creatorProfile(uid, user?.uid); const [works, collections] = result.profile ? await Promise.all([publishedByCreator(uid, profile?.isAdult), publicCollections(uid).catch(() => [])]) : [[], []]; return { ...result, works, collections }; }, `${uid}:${user?.uid ?? 'guest'}:${profile?.following?.includes(uid)}:${profile?.isAdult}`);
   const creator = load.data?.profile, following = profile?.following?.includes(uid) ?? false;
   const flair = useFlair(uid);
   const scrollY = useSharedValue(0);
@@ -43,6 +46,8 @@ export default function Creator() {
   // Their entrance plays by itself once per session, the first time you open their profile.
   const entranceKey = `profile:${uid}`;
   const showEntrance = entrance || (!!creator && !!flair?.entranceOn && !entrancePlayed(entranceKey));
+  // Counts a profile visit the way the website does (the owner can turn visits off).
+  useEffect(() => { if (user && creator && !load.data?.blocked && user.uid !== uid) void api('/api/profile/visitors', { profileUid: uid }).catch(() => {}); }, [user, uid, creator, load.data?.blocked]);
   useEffect(() => {
     if (!uid || !user) return;
     let alive = true;
@@ -86,8 +91,8 @@ export default function Creator() {
           {flair?.entranceOn && <MotionPressable accessibilityLabel="Replay their entrance" onPress={() => setEntrance(true)} style={{ paddingHorizontal: 14, paddingVertical: 7, borderRadius: 999, borderWidth: 1, borderColor: `${accent}88` }}><Text style={{ color: accent, fontFamily: f.semibold, fontSize: 11 }}>✨ Replay entrance</Text></MotionPressable>}
         </View></Reveal>
         <View style={{ flexDirection: 'row', justifyContent: 'space-around', backgroundColor: c.surface, padding: 20, borderWidth: 1, borderColor: c.border, borderRadius: 22 }}>
-          <Stat value={creator.followers?.length ?? 0} label="Followers" />
-          <Stat value={creator.following?.length ?? 0} label="Following" />
+          <Stat value={creator.followers?.length ?? 0} label="Followers" onPress={() => router.push({ pathname: '/people/[uid]', params: { uid, kind: 'followers' } })} />
+          <Stat value={creator.following?.length ?? 0} label="Following" onPress={() => router.push({ pathname: '/people/[uid]', params: { uid, kind: 'following' } })} />
           {(stats?.receivedCount ?? 0) > 0 && <Stat value={stats?.receivedCount ?? 0} label="Gifts" />}
           {level.level > 0 && <Stat value={`Lv ${level.level}`} label={level.title} />}
         </View>
@@ -99,7 +104,7 @@ export default function Creator() {
           {giftable && <MotionPressable accessibilityLabel={`Send ${creator.displayName} a gift`} onPress={() => { if (!user) { router.push('/auth'); return; } setGifting(true); }} style={{ borderRadius: 16, overflow: 'hidden' }}>
             <LinearGradient colors={['#b8860b', '#ffd76a', '#b8860b']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ minHeight: 50, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 8 }}><Text style={{ fontSize: 18 }}>🎁</Text><Text style={{ fontFamily: f.title, color: '#1a1408', fontSize: 14 }}>Send a gift</Text></LinearGradient>
           </MotionPressable>}
-          {user && <Button secondary title="Block account" disabled={busy} onPress={block} />}
+          {user && <View style={{ flexDirection: 'row', gap: 10, flexWrap: 'wrap' }}><Button secondary title="Block account" disabled={busy} onPress={block} /><ReportContent targetType="user" targetId={uid} targetUserId={uid} title="Report account" /></View>}
         </View> : <Button title="Your profile" onPress={() => router.push('/(tabs)/profile')} />}
         {received.length > 0 && <View style={{ gap: 12 }}><Label>GIFTS RECEIVED</Label><ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10 }}>{received.map(row => <LinearGradient key={row.gift.id} colors={[`${row.gift.colors[0]}aa`, c.surface]} style={{ alignItems: 'center', paddingHorizontal: 16, paddingVertical: 12, borderRadius: 18, gap: 3 }}><Text style={{ fontSize: 30 }}>{row.gift.emoji}</Text><Text style={{ color: c.text, fontFamily: f.title, fontSize: 13 }}>×{row.count}</Text></LinearGradient>)}</ScrollView></View>}
         {supporters.length > 0 && <View style={{ gap: 6 }}><Label>TOP SUPPORTERS</Label>{supporters.map((s, i) => <MotionPressable key={s.id} disabled={!s.uid || s.anonymous} accessibilityLabel={s.anonymous ? 'Anonymous supporter' : `${s.displayName}'s profile`} onPress={() => { if (s.uid && !s.anonymous) router.push({ pathname: '/creator/[uid]', params: { uid: s.uid } }); }} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 8 }}>
@@ -109,6 +114,7 @@ export default function Creator() {
           <Text style={{ color: c.goldLight, fontFamily: f.title, fontSize: 13 }}>🪙 {s.coins.toLocaleString()}</Text>
         </MotionPressable>)}</View>}
         {(load.data?.works.length ?? 0) > 0 && <View style={{ gap: 16 }}><Text style={type.heading}>Worlds they created</Text><ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 16 }}>{load.data?.works.map(work => <WorkCard key={work.id} work={work} width={145} />)}</ScrollView></View>}
+        {!!load.data?.collections.length && <View style={{ gap: 12 }}><Text style={type.heading}>Their public shelves</Text>{load.data.collections.map(shelf => <MotionPressable key={shelf.id} accessibilityLabel={`Open ${shelf.name}`} onPress={() => router.push({ pathname: '/reading-list/[id]', params: { id: shelf.id } })} style={{ padding: 18, borderRadius: 18, backgroundColor: c.surface, gap: 6 }}><Text style={type.heading}>{shelf.name}</Text><Text style={type.small}>{shelf.workIds.length} titles{shelf.description ? ` · ${shelf.description}` : ''}</Text></MotionPressable>)}</View>}
         <ProfilePosts uid={uid} />
         <Text style={[type.small, { textAlign: 'center' }]}>Follow a creator, then visit Following in your feed.</Text>
       </View>
@@ -118,6 +124,7 @@ export default function Creator() {
   </>;
 }
 
-function Stat({ value, label }: { value: number | string; label: string }) {
-  return <View style={{ alignItems: 'center', gap: 5 }}><Text style={type.heading}>{typeof value === 'number' ? value.toLocaleString() : value}</Text><Text style={type.small}>{label}</Text></View>;
+function Stat({ value, label, onPress }: { value: number | string; label: string; onPress?: () => void }) {
+  const body = <><Text style={type.heading}>{typeof value === 'number' ? value.toLocaleString() : value}</Text><Text style={type.small}>{label}</Text></>;
+  return onPress ? <MotionPressable accessibilityRole="button" accessibilityLabel={`${label}: ${value}`} onPress={onPress} style={{ alignItems: 'center', gap: 5, minHeight: 44 }}>{body}</MotionPressable> : <View style={{ alignItems: 'center', gap: 5 }}>{body}</View>;
 }

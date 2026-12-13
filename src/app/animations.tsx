@@ -1,4 +1,6 @@
 import { useMemo, useState, type ReactNode } from 'react';
+import { FilterBar } from '@/components/FilterBar';
+import { FilterChip } from '@/components/FilterChip';
 import {
   FlatList,
   ScrollView,
@@ -16,7 +18,7 @@ import { AnimationCard } from '@/components/animation/AnimationCard';
 import { ScreeningHero } from '@/components/animation/ScreeningHero';
 import { useScreenLibrary } from '@/lib/animationLibrary';
 import type { AnimationSeries } from '@/shared/animationTypes';
-import { MotionPressable, Reveal } from '@/components/Motion';
+import { Reveal } from '@/components/Motion';
 import { Busy, Button, Field, Label, Notice, type } from '@/components/ui';
 
 const filters = [
@@ -101,36 +103,9 @@ export default function Animations() {
             onChangeText={setSearch}
             placeholder="Title, creator or story…"
           />
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={{ gap: 8 }}
-          >
-            {filters.map((value) => (
-              <MotionPressable
-                key={value}
-                accessibilityState={{ selected: filter === value }}
-                onPress={() => setFilter(value)}
-                style={{
-                  paddingVertical: 12,
-                  paddingHorizontal: 16,
-                  borderRadius: 20,
-                  backgroundColor: value === filter ? c.gold : c.surface,
-                  borderWidth: 1,
-                  borderColor: c.border,
-                }}
-              >
-                <Text
-                  style={[
-                    type.small,
-                    { color: value === filter ? c.bg : c.muted },
-                  ]}
-                >
-                  {value}
-                </Text>
-              </MotionPressable>
-            ))}
-          </ScrollView>
+          <FilterBar>
+            {filters.map(value => <FilterChip key={value} label={value} selected={filter === value} onPress={() => setFilter(value)} />)}
+          </FilterBar>
         </View>
       }
       renderItem={({ item, index }) => (

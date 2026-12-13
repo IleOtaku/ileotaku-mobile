@@ -2,11 +2,13 @@ import type { ExpoConfig } from "expo/config";
 import google from "./config/google.public.json";
 import easProject from "./config/eas.public.json";
 const projectId = process.env.EAS_PROJECT_ID || easProject.projectId;
+const distribution = process.env.ILEOTAKU_DISTRIBUTION === 'store' || process.env.EAS_BUILD_PROFILE === 'production' ? 'store' : 'direct';
+const appleSignInEnabled = process.env.EXPO_PUBLIC_APPLE_SIGN_IN_ENABLED === '1';
 
 const config: ExpoConfig = {
   name: "ÍléOtaku",
   slug: "ileotaku-mobile",
-  version: "0.9.0",
+  version: "0.13.0",
   scheme: "ileotaku",
   orientation: "portrait",
   userInterfaceStyle: "dark",
@@ -15,6 +17,8 @@ const config: ExpoConfig = {
   ios: {
     bundleIdentifier: "com.ileotaku.mobile",
     supportsTablet: true,
+    usesAppleSignIn: true,
+    privacyManifests: { NSPrivacyTracking: false },
     config: { usesNonExemptEncryption: false },
   },
   android: {
@@ -57,6 +61,8 @@ const config: ExpoConfig = {
       },
     ],
     "expo-asset",
+    ["expo-splash-screen", { backgroundColor: "#0c0a07", image: "./assets/brand-source.png", imageWidth: 144, resizeMode: "contain" }],
+    "expo-apple-authentication",
     [
       "expo-audio",
       {
@@ -84,7 +90,7 @@ const config: ExpoConfig = {
       {
         photosPermission: "Choose clips to edit and share on IleOtaku.",
         cameraPermission:
-          "Use your camera only for video calls when you choose.",
+          "Take photos and record videos for your conversations, or join a video call.",
         microphonePermission:
           "Record voice notes to share in your IleOtaku conversations.",
       },
@@ -96,6 +102,6 @@ const config: ExpoConfig = {
   ],
   experiments: { typedRoutes: false },
   web: { bundler: "metro", output: "single", favicon: "./assets/favicon.png" },
-  extra: { ...(projectId ? { eas: { projectId } } : {}) },
+  extra: { distribution, appleSignInEnabled, ...(projectId ? { eas: { projectId } } : {}) },
 };
 export default config;

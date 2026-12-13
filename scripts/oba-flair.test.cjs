@@ -14,7 +14,7 @@ test('Oba counts as Platinum everywhere, and nobody is shown as both', () => {
   assert.equal(prefs.membership({ obaUntil: future, isPlatinum: true, platinumUntil: future }), 'oba');
   assert.equal(prefs.membership({ isPlatinum: true, platinumUntil: future }), 'platinum');
   assert.equal(prefs.membership({ obaUntil: past, isPlatinum: false }), null, 'a lapsed Oba is nothing');
-  assert.equal(prefs.hasPlatinum({ isPlatinum: true, platinumUntil: past }), false);
+  assert.equal(prefs.hasPlatinum({ isPlatinum: true, platinumTier: 'hourly', platinumUntil: past }), false, 'only hourly Platinum ends on its own, as on the web');
   assert.equal(prefs.hasPlatinum({ obaUntil: oba.OBA_PERMANENT_UNTIL }), true, 'the founder’s permanent Oba');
 });
 

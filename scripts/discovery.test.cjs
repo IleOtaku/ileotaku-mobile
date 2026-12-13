@@ -67,31 +67,33 @@ test('Credits: the allowance lifts to the tier, and staff get no meter', () => {
 
 function deletion(providers, { googleToken = 'g-token', email = 'r@example.com' } = {}) {
   const steps = [];
-  const user = { email, providerData: providers.map(providerId => ({ providerId })), getIdToken: async force => { steps.push(['token', force]); return 't'; } };
+  const user = { uid: 'u1', email, providerData: providers.map(providerId => ({ providerId })), getIdToken: async force => { steps.push(['token', force]); return 't'; } };
   const lib = load('src/lib/accountDeletion.ts', {
     'firebase/auth': { EmailAuthProvider: { credential: (e, p) => ({ e, p }) }, GoogleAuthProvider: { credential: t => ({ t }) }, reauthenticateWithCredential: async (_u, cred) => steps.push(['reauth', cred]) },
     './api': { api: async (path, body) => { steps.push(['api', path, body]); return { status: 'requested', dueAt: '2027-01-07T00:00:00Z' }; } },
     './firebase': { firebase: () => ({ auth: { currentUser: user } }) },
     './googleIdentity': { googleIdToken: async () => googleToken },
+    './appleAuth': { reauthenticateApple: async uid => { steps.push(['apple', uid]); return 'apple-code'; } },
   });
   return { lib, steps };
 }
 test('Deleting an account proves identity first, then files a native request', async () => {
   const { lib, steps } = deletion(['password']);
-  assert.equal(lib.verificationMethod(), 'password');
-  await assert.rejects(lib.requestDeletion(''), /password/);
-  assert.equal((await lib.requestDeletion('pw')).status, 'requested');
+  await assert.rejects(lib.requestAccountDeletion('u1', ''), /password/);
+  await assert.rejects(lib.requestAccountDeletion('someone-else', 'pw'), /Sign in again/);
+  assert.equal((await lib.requestAccountDeletion('u1', 'pw')).status, 'requested');
   assert.deepEqual(plain(steps.map(s => s[0])), ['reauth', 'token', 'api']);
   assert.deepEqual(plain(steps[0][1]), { e: 'r@example.com', p: 'pw' });
   assert.deepEqual(plain(steps[1]), ['token', true], 'a fresh token carries the new sign-in time');
   assert.deepEqual(plain(steps[2][2]), { confirmation: 'DELETE', source: 'native' });
 });
-test('A cancelled Google check files nothing', async () => {
-  const { lib, steps } = deletion(['google.com'], { googleToken: null });
-  assert.equal(lib.verificationMethod(), 'google');
-  assert.equal(await lib.requestDeletion(), 'cancelled');
-  assert.equal(steps.length, 0);
-  assert.equal(deletion(['apple.com']).lib.verificationMethod(), 'unsupported');
+test('A cancelled Google check files nothing, and Apple sends its authorization code', async () => {
+  const google = deletion(['google.com'], { googleToken: null });
+  await assert.rejects(google.lib.requestAccountDeletion('u1'), /cancelled/);
+  assert.equal(google.steps.length, 0);
+  const apple = deletion(['apple.com']);
+  await apple.lib.requestAccountDeletion('u1');
+  assert.deepEqual(plain(apple.steps.at(-1)[2]), { confirmation: 'DELETE', source: 'native', appleAuthorizationCode: 'apple-code' });
 });
 
 test('Animations resume where you left off, but not at the credits or the first seconds', () => {

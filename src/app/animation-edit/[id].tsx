@@ -1,12 +1,12 @@
 import { useState } from 'react';
-import { ScrollView, Text, View } from 'react-native';
+import { ScrollView, Share, Text, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useSession } from '@/providers/Session';
 import { useLoad } from '@/hooks/useLoad';
 import { creatorCanPublish } from '@/lib/creatorStudio';
 import { animationEpisodes, myAnimations } from '@/lib/animation';
 import { safeMediaUrl } from '@/lib/policy';
-import { useColors } from '@/lib/theme';
+import { useColors, fonts as f } from '@/lib/theme';
 import { EpisodeUpload } from '@/components/animation/AnimationForms';
 import { AnimationStatusPill } from '@/components/animation/AnimationCard';
 import { AnimationPlayer } from '@/components/animation/AnimationPlayer';
@@ -16,10 +16,8 @@ import { Busy, Button, Label, Notice, type } from '@/components/ui';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { Share } from 'react-native';
 import { projectStats, runtimeLabel } from '@/lib/animationChecks';
 import { clock } from '@/lib/studio';
-import { fonts as f } from '@/lib/theme';
 
 export default function AnimationEdit() {
   const c = useColors();

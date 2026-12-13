@@ -15,7 +15,7 @@ function setup() {
   };
   const lib = load('src/lib/membership.ts', {
     '@react-native-async-storage/async-storage': { getItem: async key => saved.get(key) || null, setItem: async (key, value) => { saved.set(key, value); }, removeItem: async key => { saved.delete(key); } },
-    'expo-web-browser': { openBrowserAsync: async () => closeBrowser() }, './firebase': { firebase }, './api': { api },
+    'expo-web-browser': { openBrowserAsync: async () => closeBrowser() }, './firebase': { firebase }, './api': { api }, './distribution': { requireDirectCommerce() {} },
   });
   return { lib, calls, saved, switch: value => { uid = value; }, browser: fn => { closeBrowser = fn; }, settle: fn => { settle = fn; } };
 }

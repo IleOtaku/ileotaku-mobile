@@ -1,7 +1,7 @@
 import { audioActivity } from "@/lib/audioActivity";
 import { voicePlaybackUrl } from "@/lib/voiceMedia";
 import { useCallback, useEffect, useState } from "react";
-import { Alert, AppState, DeviceEventEmitter, Text, View } from "react-native";
+import { ActivityIndicator, Alert, AppState, DeviceEventEmitter, Text, View } from "react-native";
 import {
   setAudioModeAsync,
   useAudioPlayer,
@@ -28,7 +28,15 @@ export function VoicePlayer({
 
   const player = useAudioPlayer(voicePlaybackUrl(uri), { updateInterval: 100 }),
     status = useAudioPlayerStatus(player),
-    [speed, setSpeed] = useState(1);
+    [speed, setSpeed] = useState(1),
+    [failedSource, setFailedSource] = useState<string | null>(null),
+    [attempt, setAttempt] = useState(0);
+  const failed = !!status.error || (failedSource === uri && !status.isLoaded);
+  useEffect(() => {
+    if (status.isLoaded || status.error) return;
+    const timer = setTimeout(() => setFailedSource(uri), 8000);
+    return () => clearTimeout(timer);
+  }, [uri, status.isLoaded, status.error, attempt]);
   useEffect(() => {
     if (!active) player.pause();
   }, [active, player]);
@@ -60,15 +68,15 @@ export function VoicePlayer({
   }, [player, uri]);
   return (
     <View style={{ width: 225, gap: 4 }}>
-      {!!status.error && <Text accessibilityRole="alert" style={{ color: c.danger, fontSize: 11 }}>Couldn’t load this recording. Tap to retry.</Text>}
+      {failed && <Text accessibilityRole="alert" style={{ color: c.danger, fontSize: 11 }}>{uri.startsWith('file:') ? 'Couldn’t open this recording. Tap to retry, or record it again.' : 'Couldn’t load this voice note. Check your connection and tap to retry.'}</Text>}
       <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
         <MotionPressable
           accessibilityLabel={
-            status.playing ? "Pause voice note" : "Play voice note"
+            failed ? "Retry voice note" : status.playing ? "Pause voice note" : "Play voice note"
           }
-          disabled={!active || (!status.isLoaded && !status.error)}
+          disabled={!active || (!status.isLoaded && !failed)}
           onPress={async () => {
-            if (status.error) { player.replace(voicePlaybackUrl(uri)); return; }
+            if (failed) { setFailedSource(null); setAttempt(value => value + 1); player.replace(voicePlaybackUrl(uri)); return; }
             if (audioActivity()) { Alert.alert('Audio is busy', 'Finish your recording or call before playing a voice note.'); return; }
             try {
             DeviceEventEmitter.emit("ileotaku:voice-focus", uri);
@@ -99,11 +107,11 @@ export function VoicePlayer({
             justifyContent: "center",
           }}
         >
-          <Ionicons
-            name={status.error ? 'refresh' : !status.isLoaded ? 'hourglass-outline' : status.playing ? 'pause' : 'play'}
+          {!status.isLoaded && !failed ? <ActivityIndicator color={c.goldLight} accessibilityLabel="Loading voice note" /> : <Ionicons
+            name={failed ? 'refresh' : status.playing ? 'pause' : 'play'}
             color={c.goldLight}
             size={23}
-          />
+          />}
         </MotionPressable>
         <View
           pointerEvents="none"
@@ -137,6 +145,7 @@ export function VoicePlayer({
       </View>
       <Slider
         accessibilityLabel="Seek voice note"
+        disabled={!active || !status.isLoaded}
         style={{ height: 26 }}
         minimumValue={0}
         maximumValue={status.duration || duration || 1}
@@ -156,6 +165,7 @@ export function VoicePlayer({
         </Text>
         <MotionPressable
           accessibilityLabel={`Voice playback ${speed} times speed`}
+          disabled={!active || !status.isLoaded}
           onPress={() => {
             const next = speed === 1 ? 1.5 : speed === 1.5 ? 2 : 1;
             player.setPlaybackRate(next);

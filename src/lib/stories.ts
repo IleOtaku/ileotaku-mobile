@@ -1,3 +1,4 @@
+import { hasPlatinum } from '@/lib/accountPreferences';
 import {
   arrayUnion,
   collection,
@@ -103,13 +104,13 @@ export async function createNativeStory(
     media?.kind === "video" &&
     (!Number.isFinite(media.duration) ||
       media.duration! <= 0 ||
-      media.duration! > (profile.isPlatinum ? 90 : 30))
+      media.duration! > (hasPlatinum(profile) ? 90 : 30))
   )
     throw Error(
-      `Choose a video up to ${profile.isPlatinum ? 90 : 30} seconds.`,
+      `Choose a video up to ${hasPlatinum(profile) ? 90 : 30} seconds.`,
     );
   const duration =
-    profile.isPlatinum &&
+    hasPlatinum(profile) &&
     STORY_DURATIONS.some((option) => option.ms === content.duration)
       ? content.duration
       : 86400000;

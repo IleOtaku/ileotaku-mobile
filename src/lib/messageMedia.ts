@@ -45,7 +45,11 @@ export async function uploadMessageAttachment(
       : attachment.kind === 'video'
         ? 75 * 1024 ** 2
         : 25 * 1024 ** 2;
-  if (!file.exists || size <= 0 || size > maximum)
+  if (!file.exists || size <= 0)
+    throw Error(attachment.kind === 'voice'
+      ? 'This recording is missing or empty. Please record the voice note again.'
+      : 'This file is missing or empty. Choose it again.');
+  if (size > maximum)
     throw Error(`Choose a file under ${maximum / 1024 ** 2} MB.`);
   if (privateOnce && !['image', 'video', 'voice'].includes(attachment.kind))
     throw Error('View controls are available for photos, videos and voice notes.');

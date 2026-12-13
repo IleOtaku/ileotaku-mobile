@@ -17,6 +17,7 @@ import {
   type ChapterDraft,
   type CreatorWork,
   type PublishedSeries,
+  type PublishedChapter,
   type UserProfile,
 } from '@/shared/webTypes';
 export async function creatorWorks(uid: string) {
@@ -106,7 +107,7 @@ export async function writingRoom(workId: string, uid: string) {
       !(await getDoc(doc(db, 'users', uid))).data()?.isAdmin)
   )
     throw Error('This writing room isn’t available to this account.');
-  const [drafts, published] = await Promise.all([
+  const [drafts, published, chapters] = await Promise.all([
     getDocs(
       query(
         collection(db, 'series', workId, 'draftChapters'),
@@ -114,12 +115,14 @@ export async function writingRoom(workId: string, uid: string) {
       ),
     ),
     getDoc(doc(db, 'publishedSeries', workId)),
+    work.data().status === 'published' ? getDocs(query(collection(db, 'series', workId, 'chapters'), orderBy('chapterNumber', 'asc'))) : Promise.resolve(null),
   ]);
   return {
     work: { ...work.data(), id: work.id } as CreatorWork,
     drafts: drafts.docs.map(
       (row) => ({ ...row.data(), id: row.id }) as ChapterDraft,
     ),
+    chapters: chapters?.docs.map(row => ({ ...row.data(), id: row.id }) as PublishedChapter) ?? [],
     published: published.exists()
       ? ({ ...published.data(), id: published.id } as PublishedSeries)
       : null,
@@ -275,4 +278,20 @@ export async function publishWritingDraft(
       followers,
     );
   }
+}
+
+/** Edit a live chapter in place; never create a duplicate or increase chapterCount. */
+export async function updateWritingChapter(uid: string, workId: string, id: string, input: ChapterInput) {
+  validateChapter(input, true);
+  const { db, auth } = firebase();
+  if (auth.currentUser?.uid !== uid) throw Error('Sign in again before saving.');
+  await runTransaction(db, async tx => {
+    const ref = doc(db, 'series', workId, 'chapters', id), summary = doc(db, 'publishedSeries', workId);
+    const [chapter, series, work, user] = await Promise.all([tx.get(ref), tx.get(summary), tx.get(doc(db, 'creatorWorks', workId)), tx.get(doc(db, 'users', uid))]);
+    if (!chapter.exists() || !series.exists() || series.data().authorId !== uid || !work.exists() || work.data().creatorId !== uid || !user.exists() || !creatorCanPublish(user.data() as UserProfile)) throw Error('This chapter is unavailable to edit.');
+    const words = input.content?.trim().split(/\s+/).filter(Boolean).length ?? 0;
+    tx.update(ref, { ...input, coinPrice: effectiveCreatorChapterPrice(input.chapterNumber, input.coinPrice, user.data()), ...(input.content !== undefined ? { wordCount: words, estimatedReadTime: Math.max(1, Math.round(words / 200)) } : {}) });
+    if (input.content !== undefined) tx.update(summary, { totalWordCount: increment(words - (chapter.data().wordCount ?? 0)) });
+    tx.update(doc(db, 'creatorWorks', workId), { updatedAt: new Date().toISOString() });
+  });
 }

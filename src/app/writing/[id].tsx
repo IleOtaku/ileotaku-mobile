@@ -10,6 +10,7 @@ import { useSession } from '@/providers/Session';
 import { useLoad } from '@/hooks/useLoad';
 import { writingRoom } from '@/lib/creatorStudio';
 import { dayKey, readGoals, streak, type WritingGoals } from '@/lib/writingTools';
+import { localWritingDrafts } from '@/lib/writingRecovery';
 import { useColors, fonts as f } from '@/lib/theme';
 import { MotionPressable } from '@/components/Motion';
 import { Busy, Button, Label, Notice, type } from '@/components/ui';
@@ -18,7 +19,12 @@ import { Busy, Button, Label, Notice, type } from '@/components/ui';
 export default function WritingRoom() {
   const c = useColors();
   const { id } = useLocalSearchParams<{ id: string }>(), { user, profile } = useSession();
-  const load = useLoad(() => (user ? writingRoom(id, user.uid) : Promise.resolve(null)), `${id}:${user?.uid}`);
+  const load = useLoad(async () => {
+    if (!user) return null;
+    // Chapters kept only on this phone (never saved to the writing room) show up here too.
+    const [room, local] = await Promise.all([writingRoom(id, user.uid), localWritingDrafts(user.uid, id).catch(() => [])]);
+    return { ...room, local };
+  }, `${id}:${user?.uid}`);
   const [goals, setGoals] = useState<WritingGoals | null>(null);
   const reload = load.reload;
   useFocusEffect(useCallback(() => { void reload(); }, [reload]));
@@ -26,10 +32,11 @@ export default function WritingRoom() {
   if (!user || !profile) return <Notice title="Your writing room is waiting." action="Sign in" onAction={() => router.push('/auth')} />;
   if (load.loading && !load.data) return <Busy />;
   if (load.error || !load.data) return <Notice title="This writing room couldn’t open." detail={load.error} action="Try again" onAction={() => { void load.reload(); }} />;
-  const { work, drafts, published } = load.data, readOnly = work.creatorId !== user.uid;
+  const { work, drafts: cloud, published, local, chapters: liveChapters } = load.data, readOnly = work.creatorId !== user.uid;
+  const drafts = [...cloud, ...local.filter(row => !cloud.some(d => d.id === row.id) && !liveChapters.some(ch => ch.id === row.id))];
   const prose = work.format === 'prose' || published?.format === 'prose';
   const open = (draftId: string, number?: number) => router.push({ pathname: '/chapter-editor', params: { workId: id, draftId, ...(number ? { number: String(number) } : {}) } });
-  const next = Math.max(published?.chapterCount ?? 0, ...drafts.map(d => d.chapterNumber), 0) + 1;
+  const next = Math.max(published?.chapterCount ?? 0, ...drafts.map(d => d.chapterNumber), ...liveChapters.map(ch => ch.chapterNumber), 0) + 1;
   const sorted = [...drafts].sort((a, b) => a.chapterNumber - b.chapterNumber);
   const draftWords = drafts.reduce((n, d) => n + (d.wordCount ?? 0), 0);
   const today = goals?.days[dayKey()] ?? 0;
@@ -58,11 +65,17 @@ export default function WritingRoom() {
           {!prose && d.images?.[0] ? <Image source={d.images[0]} contentFit="cover" contentPosition="top" style={{ width: 44, height: 60, borderRadius: 8 }} /> : <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: `${c.gold}22`, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: c.gold, fontFamily: f.title }}>{d.chapterNumber}</Text></View>}
           <View style={{ flex: 1, gap: 3 }}>
             <Text numberOfLines={1} style={{ color: c.text, fontFamily: f.title, fontSize: 15 }}>{d.title || 'Untitled'}</Text>
-            <Text style={type.small}>{d.content !== undefined ? `${(d.wordCount ?? 0).toLocaleString()} words · ${d.estimatedReadTime ?? 1} min read` : `${d.images?.length ?? 0} pages`} · saved {new Date(d.savedAt).toLocaleDateString()}</Text>
+            <Text style={type.small}>{d.content !== undefined ? `${(d.wordCount ?? 0).toLocaleString()} words · ${d.estimatedReadTime ?? 1} min read` : `${d.images?.length ?? 0} pages`} · {cloud.some(row => row.id === d.id) ? 'saved' : 'on this phone ·'} {new Date(d.savedAt).toLocaleDateString()}</Text>
           </View>
           <Ionicons name={readOnly ? 'eye-outline' : 'create-outline'} size={20} color={c.gold} />
         </MotionPressable>
       </Animated.View>)}
+      {liveChapters.length ? <Text style={[type.heading, { marginTop: 10 }]}>Published chapters</Text> : null}
+      {liveChapters.map(ch => <MotionPressable key={ch.id} accessibilityRole="button" accessibilityLabel={`${readOnly ? 'Preview' : 'Edit'} published chapter ${ch.chapterNumber}, ${ch.title}`} onPress={() => router.push({ pathname: '/chapter-edit/[workId]/[draftId]', params: { workId: id, draftId: ch.id, published: '1' } })} style={{ flexDirection: 'row', alignItems: 'center', gap: 14, padding: 16, borderRadius: 18, backgroundColor: c.surface }}>
+        <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: `${c.green}22`, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: c.green, fontFamily: f.title }}>{ch.chapterNumber}</Text></View>
+        <View style={{ flex: 1, gap: 3 }}><Text numberOfLines={1} style={{ color: c.text, fontFamily: f.title, fontSize: 15 }}>{ch.title}</Text><Text style={type.small}>{(ch.status || 'published').replace(/^\w/, l => l.toUpperCase())} · {ch.content ? `${(ch.wordCount || ch.content.trim().split(/\s+/).length).toLocaleString()} words` : `${ch.images.length} pages`}</Text></View>
+        <Ionicons name={readOnly ? 'eye-outline' : 'pencil-outline'} size={20} color={c.green} />
+      </MotionPressable>)}
       {published ? <Button secondary title="Open the public work" onPress={() => router.push({ pathname: '/work/[id]', params: { id } })} /> : null}
       <View style={{ marginTop: 8, padding: 16, borderRadius: 18, borderWidth: 1, borderColor: c.border, gap: 8 }}>
         <Text style={{ color: c.text, fontFamily: f.title }}>{prose ? 'In the writing desk' : 'In the page studio'}</Text>
