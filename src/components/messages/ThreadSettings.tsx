@@ -1,3 +1,4 @@
+import { hasPlatinum } from '@/lib/accountPreferences';
 import { ConversationAppearance } from './ConversationAppearance';
 import { ThreadIdentity } from './ThreadIdentity';
 import { useClock } from '@/hooks/useClock';
@@ -62,10 +63,11 @@ export function ThreadSettings({
       <Button secondary title="Shared media, voice notes, files & kept messages" onPress={() => { close(); router.push(`/chat-media/${chat.id}`); }} />
       <Label>MAKE THIS SPACE YOURS</Label>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-        <Text style={[type.body, { flex: 1 }]}>Send read receipts</Text>
+        <Text style={[type.body, { flex: 1 }]}>Send read receipts{!hasPlatinum(profile) ? ' · Platinum' : ''}</Text>
         <Switch
           accessibilityLabel="Send read receipts"
-          value={profile?.dmPreferences?.sendReadReceipts !== false}
+          value={!hasPlatinum(profile) || profile?.dmPreferences?.sendReadReceipts !== false}
+          disabled={!hasPlatinum(profile) || busy}
           onValueChange={(value) => {
             void act(() => setUserDmPreference(uid, 'sendReadReceipts', value));
           }}

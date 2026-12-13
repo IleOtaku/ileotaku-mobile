@@ -3,9 +3,13 @@ import { firebase } from './firebase';
 import { obaActiveNow } from '@/shared/oba';
 import type { UserProfile, NotificationCategoryPreferences } from '@/shared/webTypes';
 /** Platinum perks: a live Platinum membership, or Oba, which includes everything in Platinum. */
-export function hasPlatinum(profile: Pick<UserProfile, 'isPlatinum' | 'platinumUntil' | 'obaUntil'> | null | undefined, now = Date.now()) {
+export function hasPlatinum(profile: Pick<UserProfile, 'isPlatinum' | 'platinumUntil' | 'platinumTier' | 'isAdmin' | 'isFounder' | 'obaUntil'> | null | undefined, now = Date.now()) {
   if (obaActiveNow(profile, now)) return true;
-  return profile?.isPlatinum === true && (!profile.platinumUntil || Date.parse(profile.platinumUntil) > now);
+  // Match web's authoritative profile flag and enforcePlatinumExpiry policy.
+  // Monthly/annual/gifted membership is managed by the backend, not a second mobile subscription.
+  if (profile?.isPlatinum !== true) return false;
+  const expiry = Date.parse(profile.platinumUntil ?? '');
+  return profile.platinumTier !== 'hourly' || profile.isAdmin || profile.isFounder || !Number.isFinite(expiry) || expiry > now;
 }
 /** The one membership to show: Oba outranks Platinum, and nobody is shown as both. */
 export function membership(profile: Pick<UserProfile, 'isPlatinum' | 'platinumUntil' | 'obaUntil'> | null | undefined, now = Date.now()): 'oba' | 'platinum' | null {

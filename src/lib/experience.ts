@@ -13,10 +13,11 @@ export type ExperiencePreferences = {
   chatTextSize: number;
   compactChats: boolean;
   readerTheme: ReaderTheme;
+  readerHD: boolean;
   fontSize: number;
   lineHeight: number;
 };
-export const defaultPreferences: ExperiencePreferences = { motion: 'system', haptics: true, autoplay: true, feedSound: true, volumeUnmutes: true, interfaceSounds: true, soundVolume: 0.7, microphoneInput: 'automatic', chatTextSize: 15, compactChats: false, readerTheme: 'night', fontSize: 18, lineHeight: 1.85 };
+export const defaultPreferences: ExperiencePreferences = { motion: 'system', haptics: true, autoplay: true, feedSound: true, volumeUnmutes: true, interfaceSounds: true, soundVolume: 0.7, microphoneInput: 'automatic', chatTextSize: 15, compactChats: false, readerTheme: 'night', readerHD: false, fontSize: 18, lineHeight: 1.85 };
 export function normalizePreferences(value: Partial<ExperiencePreferences> | null): ExperiencePreferences {
   return {
     motion: value?.motion === 'reduced' ? 'reduced' : 'system',
@@ -30,6 +31,7 @@ export function normalizePreferences(value: Partial<ExperiencePreferences> | nul
     chatTextSize: Number.isFinite(value?.chatTextSize) ? Math.max(13, Math.min(22, value!.chatTextSize!)) : 15,
     compactChats: value?.compactChats === true,
     readerTheme: ['paper', 'sepia', 'midnight', 'sakura', 'matrix'].includes(value?.readerTheme || '') ? value!.readerTheme! : 'night',
+    readerHD: value?.readerHD === true,
     fontSize: Number.isFinite(value?.fontSize) ? Math.max(14, Math.min(28, value!.fontSize!)) : 18,
     lineHeight: Number.isFinite(value?.lineHeight) ? Math.max(1.5, Math.min(2.2, value!.lineHeight!)) : 1.85,
   };

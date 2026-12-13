@@ -190,22 +190,26 @@ export interface SendDMOptions {
  * re-applies once the two of them have actually talked). Never applies to groups, and never
  * restricts the recipient of an unsolicited first message from replying freely.
  */
+const establishedReplies = new Set<string>();
 export async function isAwaitingFirstReply(
   conversationId: string,
   senderId: string,
   recipientId: string,
 ): Promise<boolean> {
+  const key = JSON.stringify([conversationId, senderId, recipientId]);
+  // A confirmed reply permanently lifts the opener limit. Never cache a missing reply.
+  if (establishedReplies.has(key)) return false;
   const messages = collection(db, CONVERSATIONS, conversationId, 'messages');
-  const firstSnap = await getDocs(
-    query(messages, orderBy('createdAt', 'asc'), limit(1)),
-  );
-  if (firstSnap.empty) return false; // nothing sent yet — this send would BE the opener
-  if ((firstSnap.docs[0]!.data() as DMMessage).senderId !== senderId)
-    return false; // they messaged first
-  const recipientReplied = await getDocs(
-    query(messages, where('senderId', '==', recipientId), limit(1)),
-  );
-  return recipientReplied.empty;
+  const [first, reply] = await Promise.all([
+    getDocs(query(messages, orderBy('createdAt', 'asc'), limit(1))),
+    getDocs(query(messages, where('senderId', '==', recipientId), limit(1))),
+  ]);
+  if (!reply.empty) {
+    if (establishedReplies.size >= 500) establishedReplies.delete(establishedReplies.values().next().value!);
+    establishedReplies.add(key);
+    return false;
+  }
+  return !first.empty && (first.docs[0]!.data() as DMMessage).senderId === senderId;
 }
 
 export async function sendDM(
@@ -231,34 +235,6 @@ export async function sendDM(
 
   try {
     const convoRef = doc(db, CONVERSATIONS, conversationId);
-    if (clientMessageId) {
-      const existing = await getDoc(doc(convoRef, 'messages', clientMessageId));
-      if (existing.exists() && existing.data().senderId === senderId) return;
-    }
-    const convoSnap = await getDoc(convoRef);
-    if (!convoSnap.exists()) throw new Error('Conversation not found.');
-    let convo = convoSnap.data() as Conversation;
-    // Every OTHER participant is a "recipient" here — a 1:1 has exactly one, a group has
-    // however many members besides the sender. Bumping only the first one (the original,
-    // 1:1-only implementation) silently left every other group member's unread count frozen.
-    if (!convo.participants.includes(senderId))
-      throw new Error('You are no longer in this conversation.');
-    let recipientIds = convo.participants.filter((id) => id !== senderId);
-    await assertCanMessage(
-      senderId,
-      convo.type === 'group' ? [] : recipientIds,
-    );
-
-    if (convo.type !== 'group' && recipientIds.length === 1) {
-      if (
-        await isAwaitingFirstReply(conversationId, senderId, recipientIds[0]!)
-      ) {
-        throw new Error(
-          'Wait for them to reply before sending another message.',
-        );
-      }
-    }
-
     // DM overhaul: disappearing messages — stamped at send-time from the conversation's current
     // setting, so toggling it later never retroactively changes an already-sent message's fate.
     const { replyTo, ...media } = options ?? {};
@@ -272,9 +248,8 @@ export async function sendDM(
       ? doc(convoRef, 'messages', clientMessageId)
       : doc(collection(convoRef, 'messages'));
     const created = await runTransaction(db, async (tx) => {
-      const [existing, current] = await Promise.all([
-        tx.get(message),
-        tx.get(convoRef),
+      const [existing, current, own] = await Promise.all([
+        tx.get(message), tx.get(convoRef), tx.get(doc(db, 'users', senderId)),
       ]);
       if (existing.exists()) {
         if (existing.data().senderId !== senderId)
@@ -289,18 +264,26 @@ export async function sendDM(
       )
         throw new Error('This conversation is no longer available.');
       const latest = current.data() as Conversation;
-      if (
-        latest.type !== 'group' &&
-        !convo.lastMessage &&
-        latest.lastMessage &&
-        latest.lastSenderId === senderId
-      )
-        throw new Error(
-          'Wait for them to reply before sending another message.',
-        );
-      const currentRecipients = latest.participants.filter(
-        (uid) => uid !== senderId,
-      );
+      if (!own.exists() || own.data().isBanned || own.data().isDeleted || Date.parse(own.data().suspendedUntil ?? '') > Date.now())
+        throw new Error('This account cannot send messages right now.');
+      const currentRecipients = latest.participants.filter(uid => uid !== senderId);
+      if (latest.type !== 'group') {
+        // Fresh restriction/block reads share one round trip, inside the commit transaction.
+        // A block or suspension changing concurrently forces Firestore to retry validation.
+        const [checks, awaiting] = await Promise.all([
+          Promise.all(currentRecipients.map(async uid => {
+            const [person, blocked, inverse] = await Promise.all([
+              tx.get(doc(db, 'users', uid)),
+              tx.get(doc(db, 'users', senderId, 'blocked', uid)),
+              tx.get(doc(db, 'users', uid, 'blocked', senderId)),
+            ]);
+            return !person.exists() || person.data().isBanned || person.data().isDeleted || blocked.exists() || inverse.exists();
+          })),
+          currentRecipients.length === 1 ? isAwaitingFirstReply(conversationId, senderId, currentRecipients[0]!) : Promise.resolve(false),
+        ]);
+        if (checks.some(Boolean)) throw new Error('You can’t message this account.');
+        if (awaiting) throw new Error('Wait for them to reply before sending another message.');
+      }
       const disappearing = latest.disappearingMessages;
       const expiresAt =
         disappearing?.enabled && disappearing.duration > 0
@@ -330,16 +313,14 @@ export async function sendDM(
       return { conversation: latest, recipients: currentRecipients };
     });
     if (!created) return;
-    convo = created.conversation;
-    recipientIds = created.recipients;
+    const convo = created.conversation, recipientIds = created.recipients;
     // Presence is best-effort after delivery; it cannot turn a committed send into a failed draft.
     void updateLastActive(senderId).catch(() => {});
 
     // Beta feedback: "I called a friend and she didn't know till she opened the app. It should push
     // notifications to devices like WhatsApp." A DM used to notify nobody unless the app was open.
-    // Push-only (no bell entry, which would double up with the unread badge), and only when the
-    // recipient was fully caught up: their FIRST unread message is what pings them, so a burst of
-    // ten messages is one notification, not ten. A conversation they've muted stays silent.
+    // Each committed message can notify, even when an older message remains unread.
+    // Android groups the tray entry by conversation; explicit mute is still respected.
     const senderLabel = convo.participantNames?.[senderId] ?? 'New message';
     const pushTitle =
       convo.type === 'group'
@@ -347,7 +328,6 @@ export async function sendDM(
         : senderLabel;
     const pushBody = trimmed ? trimmed.slice(0, 120) : previewText;
     for (const uid of recipientIds) {
-      if ((convo.unreadCounts?.[uid] ?? 0) > 0) continue;
       const mute = convo.mutedBy?.[uid];
       if (
         mute &&
@@ -361,7 +341,7 @@ export async function sendDM(
         pushTitle,
         pushBody,
         '/messages',
-        { conversationId },
+        { conversationId, messageId: clientMessageId ?? message.id },
       ).catch(() => {});
     }
 
@@ -390,7 +370,7 @@ export async function sendDM(
       }
     }
   } catch (error) {
-    await logError(error, { operation: 'sendDM', conversationId, senderId });
+    void logError(error, { operation: 'sendDM', conversationId, senderId }).catch(() => {});
     throw error;
   }
 }

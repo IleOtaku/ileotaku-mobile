@@ -125,3 +125,10 @@ export async function submitStickerPack(uid: string, creatorName: string, input:
   await Promise.all(urls.map((url, order) => addDoc(collection(db, 'stickerPacks', ref.id, 'stickers'), { url, keywords: [], order })));
   return ref.id;
 }
+
+/** Stickers you saved from posts and chats (users/{uid}/savedStickers), newest first. */
+export async function savedStickers(uid: string) {
+  const { limit } = await import('firebase/firestore');
+  const rows = await getDocs(query(collection(firebase().db, 'users', uid, 'savedStickers'), orderBy('savedAt', 'desc'), limit(24)));
+  return rows.docs.map(row => ({ id: row.id, url: row.data().url as string }));
+}

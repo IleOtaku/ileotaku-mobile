@@ -1,7 +1,8 @@
+import { router } from 'expo-router';
 import { useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 import { Image } from 'expo-image';
-import { availableStickers } from '@/lib/stickers';
+import { availableStickers, savedStickers } from '@/lib/stickers';
 import { useLoad } from '@/hooks/useLoad';
 import { safeMediaUrl } from '@/lib/policy';
 import { useColors } from '@/lib/theme';
@@ -16,7 +17,7 @@ export function StickerPicker({
 }) {
   const c = useColors();
 
-  const load = useLoad(() => availableStickers(uid), uid),
+  const load = useLoad(async () => { const [packs, saved] = await Promise.all([availableStickers(uid), savedStickers(uid)]); return [...(saved.length ? [{ pack: { id: 'saved', name: 'Saved stickers' }, stickers: saved.map((item, index) => ({ ...item, keywords: ['saved sticker'], order: index })) }] : []), ...packs]; }, uid),
     [packIndex, setPackIndex] = useState(0),
     packs = load.data ?? [],
     selected = packs[packIndex] ?? packs[0];
@@ -34,13 +35,14 @@ export function StickerPicker({
     );
   if (!selected)
     return (
-      <Text style={type.body}>
+      <View style={{ gap: 14 }}><Button secondary title="Browse sticker packs" onPress={() => router.push('/stickers')} /><Text style={type.body}>
         Your free and owned sticker packs will appear here when they’re
         available.
-      </Text>
+      </Text></View>
     );
   return (
     <View style={{ gap: 18 }}>
+      <Button secondary title="Browse sticker packs" onPress={() => router.push('/stickers')} />
       <ScrollView horizontal contentContainerStyle={{ gap: 8 }}>
         {packs.map(({ pack }, index) => (
           <Button
