@@ -1347,6 +1347,7 @@ export interface CreatorPost {
   aiGenerated?: boolean;
   /** AI Shorts series this post is a part of, and its 1-based position. */
   seriesId?: string;
+  seriesTitle?: string;
   seriesPart?: number;
   /** Paid series part: the video is private and `videoUrl` is removed (server-owned). */
   paidMedia?: boolean;

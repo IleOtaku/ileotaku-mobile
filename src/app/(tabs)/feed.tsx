@@ -14,6 +14,7 @@ import type { CreatorPost } from '@/shared/webTypes';
 import { useOwnBlocks } from '@/hooks/useOwnBlocks';
 import { usePaged } from '@/hooks/usePaged';
 import { FeedPager } from '@/components/FeedPager';
+import { ContinueWatchingChip } from '@/components/ContinueWatching';
 import { StatusBar } from 'expo-status-bar';
 import { useFeedModes } from '@/lib/feedModes';
 import { MotionPressable } from '@/components/Motion';
@@ -68,6 +69,7 @@ export default function Feed() {
         <MotionPressable accessibilityLabel={muted ? 'Turn sound on' : 'Mute sound'} onPress={toggle} style={actionStyle}><Ionicons name={muted ? 'volume-mute-outline' : 'volume-high-outline'} size={22} color={c.text} /></MotionPressable>
       </View>
     </View>
+    {mode === 'ai' && !pending.length && <View style={{ position: 'absolute', top: insets.top + 60, left: 0, right: 0 }}><ContinueWatchingChip uid={user?.uid} /></View>}
     {pending.length > 0 && <MotionPressable accessibilityLabel={pending.length === 1 ? 'Show 1 new post' : `Show ${pending.length} new posts`} onPress={() => { setShownFirst(previous => [...pending, ...previous.filter(post => !pending.some(p => p.id === post.id))]); setPending([]); setToTop(n => n + 1); }} style={{ position: 'absolute', top: insets.top + 60, alignSelf: 'center', flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 16, paddingVertical: 8, borderRadius: 20, backgroundColor: c.gold }}><Ionicons name="arrow-up" size={14} color={c.bg} /><Text style={{ fontFamily: f.semibold, fontSize: 12, color: c.bg }}>{pending.length === 1 ? '1 new post' : `${pending.length} new posts`}</Text></MotionPressable>}</>}
     {tuning && <FeedTune uid={user?.uid} filter={filter} setFilter={setFilter} close={() => setTuning(false)} onReset={() => { setResets(n => n + 1); }} />}
   </SafeAreaView>;

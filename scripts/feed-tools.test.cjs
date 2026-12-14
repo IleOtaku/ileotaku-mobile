@@ -119,3 +119,34 @@ test('“Your For You” lists learned topics strongest first, and “show less�
   assert.equal((await lib.topInterests('me', 6)).tags.includes('anime'), false);
   await lib.forgetInterest('me', 'not a key');
 });
+
+test('AI Shorts series: parts in order, signed-out viewing, progress only when signed in', async () => {
+  const calls = [];
+  let currentUser = null;
+  const series = load('src/lib/shortSeries.ts', {
+    './api': { api: async (path, body, authenticated = true) => { calls.push({ path, body, authenticated }); if (path.endsWith('/continue')) return { items: [{ seriesId: 's1', nextPart: 2 }] }; if (body?.action === 'progress') return { viewer: { watched: [body.part] } }; if (body?.action) return { following: body.action === 'follow' }; return { series: [] }; } },
+    './config': { firebaseReady: true },
+    './firebase': { firebase: () => ({ auth: { currentUser } }) },
+  });
+  assert.equal(series.partLabel(3, 7), 'Part 3 of 7');
+  assert.equal(series.partLabel(3, 2), 'Part 3', 'a stale total never reads "Part 3 of 2"');
+  assert.equal(series.partLabel(null), '');
+  assert.equal(series.partDuration(75), '1:15');
+  const ordered = series.seriesPosts({ parts: [{ postId: 'b', part: 1 }, { postId: 'gone', part: 2 }, { postId: 'a', part: 3 }], posts: [{ id: 'a' }, { id: 'b' }] });
+  assert.deepEqual(plain(ordered), [{ id: 'b', seriesPart: 1 }, { id: 'a', seriesPart: 3 }], 'player follows the server order and skips parts it did not send');
+
+  await series.seriesDetail('s1');
+  assert.deepEqual(plain(calls.at(-1)), { path: '/api/series/s1', authenticated: false }, 'signed out viewers can still watch');
+  assert.equal(await series.markPartWatched('s1', 2), null);
+  assert.deepEqual(plain(await series.continueWatching()), []);
+  assert.equal(calls.length, 1, 'no progress or continue calls signed out');
+  await assert.rejects(series.seriesDetail('../admin'), /isn’t valid/, 'a bad link rejects instead of throwing inside a render effect');
+
+  currentUser = { uid: 'viewer' };
+  await series.seriesDetail('s1');
+  assert.equal(calls.at(-1).authenticated, true, 'signed in: the server returns your progress and follow state');
+  assert.deepEqual(plain(await series.markPartWatched('s1', 2)), { watched: [2] });
+  assert.equal(await series.markPartWatched('s1', 0), null);
+  assert.equal(await series.followSeries('s1', true), true);
+  assert.equal((await series.continueWatching())[0].nextPart, 2);
+});

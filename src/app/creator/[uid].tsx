@@ -27,6 +27,7 @@ import { FlairName } from '@/components/flair/FlairName';
 import { MembershipBadge } from '@/components/flair/MembershipBadge';
 import { Entrance, entrancePlayed, markEntrancePlayed } from '@/components/flair/Entrance';
 import { ProfilePosts } from '@/components/discovery/ProfilePosts';
+import { SeriesShelf } from '@/components/ContinueWatching';
 import { GiftSheet } from '@/components/gifts/GiftSheet';
 import { GIFTS, gifterLevel } from '@/shared/gifts';
 
@@ -115,7 +116,8 @@ export default function Creator() {
         </MotionPressable>)}</View>}
         {(load.data?.works.length ?? 0) > 0 && <View style={{ gap: 16 }}><Text style={type.heading}>Worlds they created</Text><ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 16 }}>{load.data?.works.map(work => <WorkCard key={work.id} work={work} width={145} />)}</ScrollView></View>}
         {!!load.data?.collections.length && <View style={{ gap: 12 }}><Text style={type.heading}>Their public shelves</Text>{load.data.collections.map(shelf => <MotionPressable key={shelf.id} accessibilityLabel={`Open ${shelf.name}`} onPress={() => router.push({ pathname: '/reading-list/[id]', params: { id: shelf.id } })} style={{ padding: 18, borderRadius: 18, backgroundColor: c.surface, gap: 6 }}><Text style={type.heading}>{shelf.name}</Text><Text style={type.small}>{shelf.workIds.length} titles{shelf.description ? ` · ${shelf.description}` : ''}</Text></MotionPressable>)}</View>}
-        <ProfilePosts uid={uid} />
+        <SeriesShelf uid={uid} />
+        <ProfilePosts uid={uid} pinned={creator.pinnedPosts} />
         <Text style={[type.small, { textAlign: 'center' }]}>Follow a creator, then visit Following in your feed.</Text>
       </View>
     </Animated.ScrollView>
