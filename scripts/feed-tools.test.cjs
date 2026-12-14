@@ -103,3 +103,19 @@ test('Feed gestures: hold for options, hold an edge of a video for 2×, swipe le
   hook({ onTap() {}, onDoubleTap() {}, onHold() {}, onSwipeLeft() {}, swipe: false });
   assert.equal(made.pan.enabled, false, 'photo carousels keep horizontal swipes for photos');
 });
+
+test('“Your For You” lists learned topics strongest first, and “show less” drops one', async () => {
+  const disk = new Map();
+  const storage = { getItem: async (k) => disk.get(k) ?? null, setItem: async (k, v) => { disk.set(k, v); } };
+  const lib = load('src/lib/feedPreferences.ts', { '@react-native-async-storage/async-storage': { default: storage, __esModule: true }, '@/shared/feedFeatures': load('src/shared/feedFeatures.ts') });
+  const clip = { id: 'v1', uid: 'maker', hashtags: ['afrobeats', 'dance'], soundId: 's1', mediaType: 'video' };
+  for (let i = 0; i < 3; i++) lib.recordFeedSignal('me', { ...clip, id: `v${i}` }, 'like');
+  lib.recordFeedSignal('me', { id: 'x', uid: 'other', hashtags: ['anime'] }, 'like');
+  const top = await lib.topInterests('me', 6);
+  assert.equal(top.tags[0], 'afrobeats');
+  assert.ok(top.tags.includes('anime'));
+  assert.equal(top.creators[0], 'maker', 'the creator you liked most comes first');
+  await lib.forgetInterest('me', 't:anime');
+  assert.equal((await lib.topInterests('me', 6)).tags.includes('anime'), false);
+  await lib.forgetInterest('me', 'not a key');
+});
