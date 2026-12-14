@@ -5,6 +5,7 @@ import { firebase } from './firebase';
 import { api } from './api';
 import { isPublicContent } from './policy';
 import { blockedAuthors, normalizePost } from './social';
+import { feedRequestContext, recordFeedSignal } from './feedPreferences';
 
 export type Cursor = QueryDocumentSnapshot<DocumentData> | null;
 /** Load searchable metadata, never chapter bodies. Rendering can page independently of search. */
@@ -61,8 +62,10 @@ const RANKED_PAGE = 12;
 /** For You and AI Shorts are ranked on the server (web app/api/feed/for-you), signed in or out. */
 async function rankedFeedPage(profile: UserProfile | null, shown: string[], feed: 'forYou' | 'ai') {
   const { auth } = firebase();
+  // The device's interest model rides along (lib/feedPreferences.ts); the server never stores it.
+  const context = await feedRequestContext(auth.currentUser?.uid);
   const result = await api<{ posts?: CreatorPost[]; exhausted?: boolean }>('/api/feed/for-you', {
-    pageSize: RANKED_PAGE, exclude: shown.slice(-400), ...(feed === 'ai' ? { feed: 'ai' } : {}),
+    pageSize: RANKED_PAGE, exclude: shown.slice(-400), ...context, ...(feed === 'ai' ? { feed: 'ai' } : {}),
   }, false);
   const rows = Array.isArray(result.posts) ? result.posts.filter(row => row && typeof row.id === 'string' && typeof row.uid === 'string') : [];
   const blocked = await blockedAuthors(auth.currentUser?.uid, rows.map(row => row.uid));
@@ -111,6 +114,7 @@ export async function toggleLike(uid: string, post: CreatorPost) {
     // Only the like changes: ranking fields are server-owned (Firestore rules reject anything else).
     tx.update(ref, { likes });
   });
+  if (desired) recordFeedSignal(uid, post, 'like');
 }
 export function subscribeSaved(uid: string, callback: (ids: Set<string>) => void, error: (error: Error) => void) {
   return onSnapshot(collection(firebase().db, 'users', uid, 'savedPosts'), s => callback(new Set(s.docs.map(d => d.id))), error);

@@ -4,6 +4,8 @@ import * as Clipboard from 'expo-clipboard';
 import { router } from 'expo-router';
 import { useSession } from '@/providers/Session';
 import { blockCreator, followCreator } from '@/lib/social';
+import { recordFeedSignal } from '@/lib/feedPreferences';
+import { reportEngagement } from '@/lib/feedEngage';
 import {
   editFeedPost,
   hideFeedPost,
@@ -35,6 +37,11 @@ export function FeedActions({
     [details, setDetails] = useState(''),
     [caption, setCaption] = useState(post.content),
     [busy, setBusy] = useState(false);
+  // A completed share teaches the For You model and counts once toward the post's ranking.
+  function shared() {
+    recordFeedSignal(user?.uid, post, 'share');
+    reportEngagement(post.id, 'share');
+  }
   async function act(operation: () => Promise<unknown>) {
     if (busy) return;
     setBusy(true);
@@ -65,7 +72,7 @@ export function FeedActions({
           onPress={() => {
             void Share.share({
               message: `https://ileotaku.com/feed/${encodeURIComponent(post.id)}`,
-            });
+            }).then((result) => { if (result.action === Share.sharedAction) shared(); });
           }}
         />
       </NativeSheet>
@@ -96,7 +103,7 @@ export function FeedActions({
             onPress={() => {
               void Share.share({
                 message: `Discover this on IleOtaku: https://ileotaku.com/feed/${encodeURIComponent(post.id)}`,
-              }).catch((e) => Alert.alert('Couldn’t share', readableError(e)));
+              }).then((result) => { if (result.action === Share.sharedAction) shared(); }).catch((e) => Alert.alert('Couldn’t share', readableError(e)));
             }}
           />
           <Button
@@ -121,6 +128,7 @@ export function FeedActions({
                 }
                 disabled={busy}
                 onPress={() => {
+                  if (!profile?.following?.includes(post.uid)) recordFeedSignal(user.uid, post, 'follow');
                   void act(() =>
                     followCreator(
                       user.uid,
@@ -135,6 +143,7 @@ export function FeedActions({
                 title="Not interested in this moment"
                 disabled={busy}
                 onPress={() => {
+                  recordFeedSignal(user.uid, post, 'notInterested');
                   void act(() => hideFeedPost(user.uid, post.id));
                 }}
               />

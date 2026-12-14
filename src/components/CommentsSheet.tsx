@@ -15,6 +15,7 @@ import { readableError } from '@/lib/policy';
 import { Busy, Button, type } from './ui';
 import { Avatar } from './Avatar';
 import { MotionPressable } from './Motion';
+import { recordFeedSignal } from '@/lib/feedPreferences';
 import type { CreatorPost, FeedComment } from '@/shared/webTypes';
 export function CommentsSheet({ post, close }: { post: CreatorPost; close: () => void }) {
   const c = useColors();
@@ -34,7 +35,7 @@ export function CommentsSheet({ post, close }: { post: CreatorPost; close: () =>
   async function send() {
     if (!user || !profile || submitting.current || !text.trim()) return;
     submitting.current = true; setSending(true);
-    try { await addComment(post.id, profile, text, reply?.parentId || reply?.id || null); setText(''); setReply(null); haptic('success'); input.current?.blur(); }
+    try { await addComment(post.id, profile, text, reply?.parentId || reply?.id || null); recordFeedSignal(profile.uid, post, 'comment'); setText(''); setReply(null); haptic('success'); input.current?.blur(); }
     catch (e) { Alert.alert('Couldn’t post your comment', readableError(e)); }
     finally { submitting.current = false; setSending(false); }
   }
