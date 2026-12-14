@@ -92,11 +92,13 @@ export function captionParts(text: string): CaptionPart[] {
 }
 
 /** A still for a post tile: the first photo, or a frame Cloudinary cuts from the video. */
-export function postThumbnail(post: Pick<CreatorPost, 'attachments' | 'videoUrl'>): string | undefined {
+export function postThumbnail(post: Pick<CreatorPost, 'attachments' | 'videoUrl'> & Partial<Pick<CreatorPost, 'videoCoverUrl' | 'videoPosterUrl'>>): string | undefined {
   const photo = (post.attachments ?? []).map(safeMediaUrl).find(Boolean);
   if (photo) return photo;
   const video = safeMediaUrl(post.videoUrl);
-  if (!video || !video.includes('res.cloudinary.com') || !video.includes('/video/upload/')) return undefined;
+  // Paid series parts have no public video, only the cover still the server saved.
+  if (!video) return safeMediaUrl(post.videoCoverUrl) ?? safeMediaUrl(post.videoPosterUrl);
+  if (!video.includes('res.cloudinary.com') || !video.includes('/video/upload/')) return undefined;
   return video.replace('/video/upload/', '/video/upload/so_0.5,w_360,h_640,c_fill,q_auto/').replace(/\.(mp4|webm|mov|m3u8)(\?.*)?$/i, '.jpg$2');
 }
 
