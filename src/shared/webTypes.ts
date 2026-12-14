@@ -1343,6 +1343,12 @@ export interface CreatorPost {
   videoCoverUrl?: string;
   /** Seconds. */
   videoDuration?: number;
+  /** AI Shorts series this post is a part of, and its 1-based position. */
+  seriesId?: string;
+  seriesPart?: number;
+  /** Paid series part: the video is private and `videoUrl` is removed (server-owned). */
+  paidMedia?: boolean;
+  paidCoins?: number;
   /** Native source short-edge dimensions (used to avoid advertising artificial 4K). */
   videoSourceShortEdge?: number;
   videoResolution?: "480p" | "720p" | "1080p" | "2k" | "4k";

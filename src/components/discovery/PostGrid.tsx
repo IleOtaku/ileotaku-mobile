@@ -4,6 +4,7 @@ import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { postThumbnail } from '@/lib/discovery';
+import { paidPart } from '@/lib/paidParts';
 import { useColors, fonts as f } from '@/lib/theme';
 import { useExperience } from '@/providers/Experience';
 import type { CreatorPost } from '@/shared/webTypes';
@@ -38,7 +39,7 @@ export function PostGrid({ posts, gap = 3, inset = 0, empty }: { posts: CreatorP
         <MotionPressable accessibilityLabel={`Open ${post.displayName}'s post${post.content ? `: ${post.content.slice(0, 60)}` : ''}`} onPress={() => router.push({ pathname: '/moment/[id]', params: { id: post.id } })} style={{ width: size, height: Math.round(size * 1.42), borderRadius: 10, overflow: 'hidden', backgroundColor: c.raised }}>
           {thumb ? <Image source={thumb} contentFit="cover" style={{ width: '100%', height: '100%' }} transition={reducedMotion ? 0 : 220} recyclingKey={post.id} />
             : <View style={{ flex: 1, padding: 10, justifyContent: 'center' }}><Text style={{ color: c.text, fontFamily: f.body, fontSize: 11, lineHeight: 16 }} numberOfLines={6}>{post.content}</Text></View>}
-          {!!post.videoUrl && <Ionicons name="play" size={14} color="#fff" style={{ position: 'absolute', top: 7, right: 7, textShadowColor: '#000', textShadowRadius: 6 }} />}
+          {paidPart(post) ? <Ionicons name="lock-closed" accessibilityLabel="Paid part" size={13} color="#fff" style={{ position: 'absolute', top: 7, right: 7, textShadowColor: '#000', textShadowRadius: 6 }} /> : !!post.videoUrl && <Ionicons name="play" size={14} color="#fff" style={{ position: 'absolute', top: 7, right: 7, textShadowColor: '#000', textShadowRadius: 6 }} />}
           <View style={{ position: 'absolute', left: 7, bottom: 6, flexDirection: 'row', alignItems: 'center', gap: 3 }}><Ionicons name="play-outline" size={11} color="#fff" /><Text style={{ color: '#fff', fontFamily: f.semibold, fontSize: 10, textShadowColor: '#000', textShadowRadius: 6 }}>{compact(views)}</Text></View>
         </MotionPressable>
       </Animated.View>;
