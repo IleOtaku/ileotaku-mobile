@@ -120,7 +120,7 @@ test('Following includes followed creators whose posts do not qualify for For yo
     },
     './firebase': { firebase: () => ({ db: {}, auth: { currentUser: { uid: 'reader' } } }) }, './api': {}, './policy': policy,
     './social': { blockedAuthors: async () => new Set(), normalizePost: (raw, id) => ({ ...raw, id }) },
-    '@/shared/feedAlgorithm': { viewerSees: (post, uid, following) => following, interleaveFeedAuthors: rows => rows },
+    '@/shared/feedAlgorithm': { viewerSees: (post, uid, following) => following, interleaveFeedAuthors: rows => rows }, './feedPreferences': {},
   });
   const page = await data.feedPage({ following: ['creator'] }, null, 'following');
   assert.deepEqual(Array.from(page.items, item => item.id), ['followed']); assert.equal(reads, 1);
@@ -137,11 +137,14 @@ test('For you and AI Shorts come from the server ranker and page by excluding wh
     './policy': policy,
     './social': { blockedAuthors: async () => new Set(['blocked']), normalizePost: (raw, id) => ({ ...raw, id }) },
     '@/shared/feedAlgorithm': { viewerSees: () => true, interleaveFeedAuthors: rows => rows },
+    './feedPreferences': { feedRequestContext: async () => ({ seen: ['old'], hiddenPosts: [], interests: { features: { 't:anime': 20 }, recent: ['a0'] } }), recordFeedSignal: () => {} },
   });
   const first = await data.feedPage(null, null, 'forYou');
   assert.deepEqual(Array.from(first.items, p => p.id), ['a'], 'blocked authors are still removed on the device');
   assert.equal(calls[0].path, '/api/feed/for-you'); assert.equal(calls[0].authenticated, false, 'signed-out viewers get a feed too');
   assert.equal(calls[0].body.feed, undefined);
+  assert.deepEqual(JSON.parse(JSON.stringify(calls[0].body.interests)), { features: { 't:anime': 20 }, recent: ['a0'] }, 'the device taste rides along');
+  assert.deepEqual(JSON.parse(JSON.stringify(calls[0].body.seen)), ['old']);
   const second = await data.feedPage(null, first.cursor, 'ai');
   assert.deepEqual(JSON.parse(JSON.stringify(calls[1].body.exclude)), ['a', 'b']); assert.equal(calls[1].body.feed, 'ai');
   assert.equal(second.hasMore, true);

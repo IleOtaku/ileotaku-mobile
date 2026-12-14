@@ -14,7 +14,7 @@ function catalogHarness(rows, onRead = () => {}) {
       const docs = rows.filter(row => !query.after || row.id > query.after).slice(0, query.limit).map(row => ({ id: row.id, data: () => row }));
       return { docs, size: docs.length };
     } },
-    './firebase': { firebase: () => ({ db: {} }) }, './api': {}, './policy': policy, './social': {}, '@/shared/feedAlgorithm': {}, '@/shared/forYouScore': {},
+    './firebase': { firebase: () => ({ db: {} }) }, './api': {}, './policy': policy, './social': {}, '@/shared/feedAlgorithm': {}, './feedPreferences': {},
   });
   return { ...data, reads: () => reads };
 }

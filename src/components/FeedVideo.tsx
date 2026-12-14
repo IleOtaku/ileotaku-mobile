@@ -9,15 +9,16 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { clock } from '@/lib/messagePresentation';
 import { type Colors, useColors, fonts as f } from '@/lib/theme';
 import { MotionPressable } from './Motion';
-export function FeedVideo({ url, active, muted, onDoubleTap, onSeeking }: { url: string; active: boolean; muted: boolean; onDoubleTap?: () => void; onSeeking?: (value: boolean) => void }) {
+export function FeedVideo({ url, active, muted, onDoubleTap, onSeeking, onProgress }: { url: string; active: boolean; muted: boolean; onDoubleTap?: () => void; onSeeking?: (value: boolean) => void; onProgress?: (time: number, duration: number) => void }) {
   const c = useColors();
   const styles = useMemo(() => createStyles(c), [c]);
 
   const { preferences, haptic } = useExperience(), insets = useSafeAreaInsets();
   const [intent, setIntent] = useState<boolean | null>(null), [time, setTime] = useState(0), [duration, setDuration] = useState(0), [error, setError] = useState(''), [loading, setLoading] = useState(true);
   const [seeking, setSeeking] = useState(false), [speed, setSpeed] = useState(1), [fit, setFit] = useState<'contain' | 'cover'>('contain'), [tools, setTools] = useState(false), [boosting, setBoosting] = useState(false);
-  const dragging = useRef(false), currentActive = useRef(active);
+  const dragging = useRef(false), currentActive = useRef(active), progressRef = useRef(onProgress);
   useEffect(() => { currentActive.current = active; }, [active]);
+  useEffect(() => { progressRef.current = onProgress; }, [onProgress]);
   const paused = intent ?? !preferences.autoplay;
   const player = useVideoPlayer(url, instance => { instance.loop = true; instance.muted = muted || !active; instance.timeUpdateEventInterval = 0.2; });
   useEffect(() => { const listener = DeviceEventEmitter.addListener('ileotaku:media-interruption', () => { player.pause(); setIntent(true); }); return () => listener.remove(); }, [player]);
@@ -30,7 +31,7 @@ export function FeedVideo({ url, active, muted, onDoubleTap, onSeeking }: { url:
   useEffect(() => { if (!active) { dragging.current = false; onSeeking?.(false); void Promise.resolve().then(() => { setSeeking(false); setBoosting(false); }); } }, [active, onSeeking]);
   useEffect(() => () => { onSeeking?.(false); }, [onSeeking]);
   useEffect(() => {
-    const progress = player.addListener('timeUpdate', event => { if (!dragging.current) setTime(event.currentTime); if (player.duration > 0) setDuration(Number.isFinite(player.duration) ? player.duration : 0); });
+    const progress = player.addListener('timeUpdate', event => { if (!dragging.current) setTime(event.currentTime); if (player.duration > 0) setDuration(Number.isFinite(player.duration) ? player.duration : 0); if (!dragging.current && currentActive.current && Number.isFinite(player.duration) && player.duration > 0) progressRef.current?.(event.currentTime, player.duration); });
     const status = player.addListener('statusChange', event => { setLoading(event.status === 'loading'); if (event.status === 'readyToPlay') { setDuration(Number.isFinite(player.duration) ? player.duration : 0); setError(''); } if (event.status === 'error') { setError('This clip couldn’t play.'); setLoading(false); } });
     return () => { progress.remove(); status.remove(); };
   }, [player]);

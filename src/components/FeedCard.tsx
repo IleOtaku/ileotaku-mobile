@@ -27,6 +27,8 @@ import { Notice, type } from './ui';
 import { MotionPressable } from './Motion';
 import { ProfileAvatar } from './ProfileAvatar';
 import { FeedVideo } from './FeedVideo';
+import { markSeen, recordDwell, recordFeedSignal } from '@/lib/feedPreferences';
+import { reportEngagement } from '@/lib/feedEngage';
 import { PaidPartCard } from './PaidPartCard';
 import { paidPart } from '@/lib/paidParts';
 import { postThumbnail } from '@/lib/discovery';
@@ -44,6 +46,52 @@ export function FeedCard({ post: initialPost, active, muted, saved, openComments
   const [giftable, setGiftable] = useState<{ uid: string; ok: boolean } | null>(null), [gifting, setGifting] = useState(false);
   const [bursts, setBursts] = useState(0), [reposted, setReposted] = useState<{ key: string; on: boolean } | null>(null), [reposting, setReposting] = useState(false);
   const repostKey = `${initialPost.id}:${user?.uid ?? ''}`;
+  // For You learning (lib/feedPreferences.ts) and ranking counters (/api/feed/engage): how long this
+  // card stayed on screen, how far its video got, finishes and rewatches, and watch time.
+  const watch = useRef({ shownAt: 0, furthest: 0, last: 0, seconds: 0, completed: false, replayed: false, viewed: false });
+  const viewerRef = useRef(user?.uid);
+  useEffect(() => { viewerRef.current = user?.uid; }, [user?.uid]);
+  const own = !!user && user.uid === initialPost.uid;
+  const isVideo = !!safeMediaUrl(initialPost.videoUrl);
+  function flushWatch() {
+    const seconds = Math.min(60, Math.round(watch.current.seconds * 10) / 10);
+    watch.current.seconds = 0;
+    if (seconds >= 1 && !own) reportEngagement(initialPost.id, 'watch', seconds);
+  }
+  useEffect(() => {
+    if (!active) return;
+    const w = watch.current;
+    w.shownAt = Date.now(); w.furthest = 0; w.last = 0;
+    markSeen(viewerRef.current, initialPost.id);
+    const view = setTimeout(() => { if (!own && !w.viewed) { w.viewed = true; reportEngagement(initialPost.id, 'view'); } }, 1000);
+    return () => {
+      clearTimeout(view);
+      if (!own && w.shownAt) recordDwell(viewerRef.current, initialPost, Date.now() - w.shownAt, { video: isVideo, fraction: w.furthest });
+      w.shownAt = 0;
+      flushWatch();
+    };
+    // Runs per activation; the post and viewer are read through refs and the stable initial post.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [active]);
+  function onProgress(time: number, duration: number) {
+    const w = watch.current;
+    const delta = time - w.last;
+    if (delta > 0 && delta < 1.5) w.seconds += delta;
+    // Back to the start after most of it: a rewatch.
+    if (w.completed && w.last > duration * 0.65 && time < 0.5 && !w.replayed && !own) {
+      w.replayed = true;
+      recordFeedSignal(viewerRef.current, initialPost, 'replay');
+      reportEngagement(initialPost.id, 'replay');
+    }
+    w.last = time;
+    w.furthest = Math.max(w.furthest, Math.min(1, time / duration));
+    if (!w.completed && time / duration >= 0.8 && !own) {
+      w.completed = true;
+      recordFeedSignal(viewerRef.current, initialPost, 'completion');
+      reportEngagement(initialPost.id, 'complete');
+    }
+    if (w.seconds >= 15) flushWatch();
+  }
   useEffect(() => {
     if (!active || !user || user.uid === initialPost.uid) return;
     let alive = true;
@@ -56,7 +104,7 @@ export function FeedCard({ post: initialPost, active, muted, saved, openComments
     if (reposting) return;
     const next = !isReposted;
     setReposting(true); setReposted({ key: repostKey, on: next }); haptic(next ? 'success' : 'selection');
-    try { await setRepost(post.id, next); } catch (e) { setReposted({ key: repostKey, on: !next }); Alert.alert(next ? 'Couldn’t repost this' : 'Couldn’t undo your repost', readableError(e)); } finally { setReposting(false); }
+    try { await setRepost(post.id, next); if (next) recordFeedSignal(user.uid, post, 'share'); } catch (e) { setReposted({ key: repostKey, on: !next }); Alert.alert(next ? 'Couldn’t repost this' : 'Couldn’t undo your repost', readableError(e)); } finally { setReposting(false); }
   }
   useEffect(() => {
     if (!active || !user || user.uid === initialPost.uid) return;
@@ -91,18 +139,18 @@ export function FeedCard({ post: initialPost, active, muted, saved, openComments
     if (!user) { router.push('/auth'); return; }
     if (saveLock.current) return;
     saveLock.current = true; setSaving(true);
-    try { await saveFeedPost(user.uid, post, saved); haptic('success'); }
+    try { await saveFeedPost(user.uid, post, saved); if (!saved) recordFeedSignal(user.uid, post, 'save'); haptic('success'); }
     catch (e) { Alert.alert('Couldn’t save this post', readableError(e)); } finally { saveLock.current = false; setSaving(false); }
   }
   if ((live && !live.post) || !isPublicContent(post, profile?.isAdult) || (respectReach && !viewerSees(post, user?.uid, profile?.following?.includes(post.uid) ?? false))) return <Notice title={live?.error ? 'This moment couldn’t refresh.' : 'This moment has moved on.'} detail="Swipe for another discovery, or pull down to refresh." />;
   const video = safeMediaUrl(post.videoUrl), locked = paidPart(post), images = locked ? [] : post.attachments.map(safeMediaUrl).filter((url): url is string => !!url);
   return <View onLayout={e => setMediaWidth(e.nativeEvent.layout.width)} style={{ flex: 1, backgroundColor: '#080705' }}>
-    {locked ? <PaidPartCard part={locked} cover={postThumbnail(post)} bottom={bottom} /> : video ? <FeedVideo onSeeking={onSeeking} url={video} active={active && !actions} muted={muted} onDoubleTap={() => { void like(true); }} /> : images.length ? <ScrollView horizontal pagingEnabled showsHorizontalScrollIndicator={false} onMomentumScrollEnd={event => setImageIndex(Math.round(event.nativeEvent.contentOffset.x / mediaWidth))} contentContainerStyle={{ flexGrow: 1 }} style={{ flex: 1 }}>{images.map((url, index) => <Image key={`${url}:${index}`} source={url} accessibilityLabel={`Post image ${index + 1} of ${images.length}`} style={{ width: mediaWidth, height: '100%' }} contentFit="contain" />)}</ScrollView> : <View style={{ flex: 1, padding: 35, paddingRight: 78, justifyContent: 'center' }}><View style={{ maxHeight: '70%' }}>{post.type === 'poll' && post.options?.length ? <FeedPoll post={post} /> : <><Ionicons name="sparkles-outline" size={28} color={c.gold} /><RichCaption text={post.content} style={[type.title, { fontSize: 27, marginTop: 24 }]} numberOfLines={expanded ? undefined : 8} /></>}</View></View>}
+    {locked ? <PaidPartCard part={locked} cover={postThumbnail(post)} bottom={bottom} /> : video ? <FeedVideo onSeeking={onSeeking} onProgress={onProgress} url={video} active={active && !actions} muted={muted} onDoubleTap={() => { void like(true); }} /> : images.length ? <ScrollView horizontal pagingEnabled showsHorizontalScrollIndicator={false} onMomentumScrollEnd={event => setImageIndex(Math.round(event.nativeEvent.contentOffset.x / mediaWidth))} contentContainerStyle={{ flexGrow: 1 }} style={{ flex: 1 }}>{images.map((url, index) => <Image key={`${url}:${index}`} source={url} accessibilityLabel={`Post image ${index + 1} of ${images.length}`} style={{ width: mediaWidth, height: '100%' }} contentFit="contain" />)}</ScrollView> : <View style={{ flex: 1, padding: 35, paddingRight: 78, justifyContent: 'center' }}><View style={{ maxHeight: '70%' }}>{post.type === 'poll' && post.options?.length ? <FeedPoll post={post} /> : <><Ionicons name="sparkles-outline" size={28} color={c.gold} /><RichCaption text={post.content} style={[type.title, { fontSize: 27, marginTop: 24 }]} numberOfLines={expanded ? undefined : 8} /></>}</View></View>}
     {(video || images.length > 0) && <LinearGradient pointerEvents="none" colors={['transparent', '#08070520', '#080705ee']} style={{ position: 'absolute', left: 0, right: 0, bottom: 24, height: '47%' }} />}
     {bursts > 0 && <View key={bursts} pointerEvents="none" style={{ position: 'absolute', top: '40%', alignSelf: 'center', marginTop: -10 }}><HeartBurst size={120} /></View>}<Animated.View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={[{ position: 'absolute', top: '40%', alignSelf: 'center' }, animated]}><Ionicons name="heart" size={100} color={c.goldLight} /></Animated.View>
     {post.aiGenerated === true && <View pointerEvents="none" accessibilityLabel="AI-generated video" style={{ position: 'absolute', top: 18, left: 18, flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 10, paddingVertical: 5, backgroundColor: '#000a', borderRadius: 20 }}><Ionicons name="sparkles" size={11} color={c.goldLight} /><Text style={{ color: c.text, fontFamily: f.semibold, fontSize: 10 }}>AI-generated</Text></View>}
     {images.length > 1 && <View pointerEvents="none" style={{ position: 'absolute', top: 18, right: 18, paddingHorizontal: 11, paddingVertical: 6, backgroundColor: '#0009', borderRadius: 20 }}><Text style={{ color: c.text, fontFamily: f.semibold, fontSize: 11 }}>{imageIndex + 1}/{images.length}</Text></View>}
-    <View pointerEvents="box-none" style={{ position: 'absolute', bottom, left: 20, right: 78, gap: 9 }}><MotionPressable accessibilityLabel={`View ${post.displayName}'s profile`} onPress={() => router.push({ pathname: '/creator/[uid]', params: { uid: post.uid } })} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44 }}><ProfileAvatar uid={post.uid} name={post.displayName} uri={post.photoURL} size={34} /><FlairName uid={post.uid} style={{ fontFamily: f.title, color: c.text, fontSize: 15, flexShrink: 1 }}>{post.displayName}</FlairName><VerificationBadge user={post} size={16} /></MotionPressable>{(video || images.length > 0 || locked) && <MotionPressable feedback={false} accessibilityLabel={expanded ? 'Show less caption' : 'Expand caption'} onPress={() => setExpanded(!expanded)}><RichCaption text={post.content} style={{ color: c.text, fontFamily: f.body, fontSize: 13, lineHeight: 21, textShadowColor: '#000', textShadowRadius: 8 }} numberOfLines={expanded ? 10 : 3} />{post.content.length > 120 && <Text style={{ color: c.goldLight, fontFamily: f.semibold, fontSize: 10, marginTop: 5 }}>{expanded ? 'Less' : 'Read more'}</Text>}</MotionPressable>}{!!post.soundId && <SoundRow id={post.soundId} title={post.soundTitle} artist={post.soundArtist} playing={active && !muted && !!video} />}</View>
+    <View pointerEvents="box-none" style={{ position: 'absolute', bottom, left: 20, right: 78, gap: 9 }}><MotionPressable accessibilityLabel={`View ${post.displayName}'s profile`} onPress={() => { if (!own) { recordFeedSignal(user?.uid, post, 'profileVisit'); reportEngagement(post.id, 'profileVisit'); } router.push({ pathname: '/creator/[uid]', params: { uid: post.uid } }); }} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44 }}><ProfileAvatar uid={post.uid} name={post.displayName} uri={post.photoURL} size={34} /><FlairName uid={post.uid} style={{ fontFamily: f.title, color: c.text, fontSize: 15, flexShrink: 1 }}>{post.displayName}</FlairName><VerificationBadge user={post} size={16} /></MotionPressable>{(video || images.length > 0 || locked) && <MotionPressable feedback={false} accessibilityLabel={expanded ? 'Show less caption' : 'Expand caption'} onPress={() => setExpanded(!expanded)}><RichCaption text={post.content} style={{ color: c.text, fontFamily: f.body, fontSize: 13, lineHeight: 21, textShadowColor: '#000', textShadowRadius: 8 }} numberOfLines={expanded ? 10 : 3} />{post.content.length > 120 && <Text style={{ color: c.goldLight, fontFamily: f.semibold, fontSize: 10, marginTop: 5 }}>{expanded ? 'Less' : 'Read more'}</Text>}</MotionPressable>}{!!post.soundId && <SoundRow id={post.soundId} title={post.soundTitle} artist={post.soundArtist} playing={active && !muted && !!video} />}</View>
     <View style={{ position: 'absolute', right: 12, bottom: bottom - 6, gap: 14, alignItems: 'center' }}><MotionPressable feedback={false} accessibilityLabel={liked ? 'Unlike post' : 'Like post'} accessibilityState={{ selected: liked }} onPress={() => { void like(); }} disabled={busy} style={{ alignItems: 'center', minWidth: 48, minHeight: 48, gap: 3 }}><Ionicons name={liked ? 'heart' : 'heart-outline'} color={liked ? '#f18273' : c.text} size={30} /><Text style={{ fontFamily: f.semibold, color: c.text, fontSize: 10 }}>{post.likes.length + (liked ? 1 : 0) - (post.likes.includes(user?.uid ?? '') ? 1 : 0)}</Text></MotionPressable><MotionPressable accessibilityLabel="Open comments" onPress={openComments} style={{ minWidth: 48, minHeight: 48, alignItems: 'center', gap: 3 }}><Ionicons name="chatbubble-ellipses-outline" color={c.text} size={27} /><Text style={{ fontFamily: f.semibold, color: c.text, fontSize: 10 }}>{post.commentCount}</Text></MotionPressable><MotionPressable feedback={false} accessibilityLabel={saved ? 'Unsave post' : 'Save post'} accessibilityState={{ selected: saved }} onPress={() => { void save(); }} disabled={saving} style={{ padding: 11 }}><Ionicons name={saved ? 'bookmark' : 'bookmark-outline'} color={saved ? c.gold : c.text} size={26} /></MotionPressable>{canGift && <MotionPressable accessibilityLabel={`Send ${post.displayName} a gift`} onPress={() => setGifting(true)} style={{ minWidth: 48, minHeight: 48, alignItems: 'center', gap: 3 }}><Text style={{ fontSize: 27 }}>🎁</Text>{(post.giftCoins ?? 0) > 0 && <Text style={{ fontFamily: f.semibold, color: c.goldLight, fontSize: 10 }}>{compactCoins(post.giftCoins ?? 0)}</Text>}</MotionPressable>}{user?.uid !== post.uid && <MotionPressable feedback={false} accessibilityLabel={isReposted ? 'Undo repost' : 'Repost to your followers'} accessibilityState={{ selected: isReposted }} disabled={reposting} onPress={() => { void repost(); }} style={{ minWidth: 48, minHeight: 48, alignItems: 'center', gap: 3 }}><Ionicons name="repeat" color={isReposted ? c.green : c.text} size={28} /><Text style={{ fontFamily: f.semibold, color: isReposted ? c.green : c.text, fontSize: 10 }}>{post.repostCount ?? 0}</Text></MotionPressable>}<MotionPressable accessibilityLabel="Share post with your people" style={{ padding: 11 }} onPress={() => setActions('share')}><Ionicons name="paper-plane-outline" color={c.text} size={25} /></MotionPressable><MotionPressable accessibilityLabel="More post actions" style={{ padding: 11 }} onPress={() => setActions('menu')}><Ionicons name="ellipsis-horizontal" color={c.text} size={25} /></MotionPressable>{!!post.soundId && <MotionPressable feedback={false} accessibilityLabel="Open this sound" onPress={() => router.push({ pathname: '/sound/[id]', params: { id: post.soundId! } })} style={{ marginTop: 4, padding: 3, borderRadius: 30, backgroundColor: '#0008' }}><Vinyl size={40} art={post.photoURL} spinning={active && !!video} /></MotionPressable>}</View>
     {actions && <FeedActions post={post} shareFirst={actions === 'share'} close={() => setActions(null)} />}
     {gifting && <GiftSheet recipient={{ uid: post.uid, name: post.displayName }} context={{ type: 'post', postId: post.id }} close={() => setGifting(false)} />}
