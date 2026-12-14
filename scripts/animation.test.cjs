@@ -276,6 +276,7 @@ function media() {
           uploadPreset: 'preset',
         },
         './studio': load('src/lib/studio.ts'),
+        './uploadGrant': { signedUpload: async (folder, resourceType, cloud) => ({ cloud, parameters: { api_key: 'k', timestamp: '1', signature: 'sig', folder } }) },
         './animation': h,
         '@/shared/animationTypes': contract,
       },
@@ -315,6 +316,7 @@ test('Native animation uploads enforce the real file size and the exact creator/
   );
   assert.equal(uploaded.durationSeconds, 70);
   assert.equal(h.options().parameters.folder, 'animations/me/series');
+  assert.equal(h.options().parameters.signature, 'sig');
   assert.equal(h.options().mimeType, 'video/mp4');
   assert.equal(h.options().signal, signal);
   h.options().onProgress({ bytesSent: 512, totalBytes: 1024 });

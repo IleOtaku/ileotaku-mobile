@@ -29,6 +29,7 @@ function fixture() {
     'expo-file-system': { File, UploadType: { MULTIPART: 1 } },
     '../../config/media.public.json': { cloudName: 'test', uploadPreset: 'test' },
     './api': { api() { throw Error('Unexpected private upload'); } }, './policy': { safeMediaUrl: value => value },
+    './uploadGrant': { signedUpload: async (folder, resourceType, cloud) => ({ cloud, parameters: { api_key: 'k', timestamp: '1', signature: 'sig', folder } }) },
   });
   return { File, files, get copies() { return copies; }, get uploads() { return uploads; }, delay: fn => copying = fn, truncate: () => truncate = true,
     upload: (uri, kind = 'voice') => uploadMessageAttachment('reader', 'room', { uri, kind, name: 'voice.m4a', mimeType: 'audio/mp4' }, false, new AbortController().signal, () => {}) };
