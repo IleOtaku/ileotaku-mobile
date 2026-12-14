@@ -3,7 +3,7 @@ import { firebase } from './firebase';
 import { isPublicContent } from './policy';
 import { viewerSees } from '@/shared/feedAlgorithm';
 import type { Cursor } from './data';
-import type { CreatorPost, FeedComment, UserProfile } from '@/shared/webTypes';
+import type { CreatorPost, FeedComment, FeedCommentMedia, UserProfile } from '@/shared/webTypes';
 
 export async function blockedAuthors(uid: string | undefined, authors: string[]) {
   const blocked = new Set<string>();
@@ -63,12 +63,14 @@ export async function savedFeedPage(profile: UserProfile, cursor: Cursor = null)
 export function subscribeComments(postId: string, callback: (comments: FeedComment[]) => void, error: (error: Error) => void) {
   return onSnapshot(query(collection(firebase().db, 'creatorFeed', postId, 'comments'), orderBy('createdAt', 'desc'), limit(100)), snap => callback(snap.docs.map(row => ({ ...row.data(), id: row.id } as FeedComment))), error);
 }
-export async function addComment(postId: string, profile: UserProfile, text: string, parentId: string | null) {
+export async function addComment(postId: string, profile: UserProfile, text: string, parentId: string | null, media?: FeedCommentMedia) {
   const { db, auth } = firebase();
   const uid = auth.currentUser?.uid;
   if (!uid || uid !== profile.uid) throw Error('Sign in again to comment.');
   const trimmed = text.trim();
-  if (!trimmed || trimmed.length > 1500) throw Error('Use between 1 and 1,500 characters.');
+  // The same limits as the website and the Firestore rules: up to 500 characters, or a GIF/sticker alone.
+  if ((!trimmed && !media) || trimmed.length > 500) throw Error('Use up to 500 characters.');
+  if (media && !(media.kind === 'gif' ? /^https:\/\/media\d*\.tenor\.com\//.test(media.url) : /^https:\/\/res\.cloudinary\.com\//.test(media.url))) throw Error('That attachment can’t be added to a comment.');
   const postRef = doc(db, 'creatorFeed', postId), commentRef = doc(collection(postRef, 'comments'));
   const initial = await getDoc(postRef);
   if (!initial.exists() || (await blockedAuthors(uid, [(initial.data() as CreatorPost).uid])).size) throw Error('This conversation is no longer available.');
@@ -80,7 +82,7 @@ export async function addComment(postId: string, profile: UserProfile, text: str
       if (!parent.exists() || parent.data().isDeleted || parent.data().parentId) throw Error('This comment can no longer receive replies.');
     }
     const next = normalizePost(post.data() as CreatorPost, post.id), count = next.commentCount + 1;
-    tx.set(commentRef, { uid, displayName: profile.displayName, photoURL: profile.photoURL ?? '', isVerified: profile.isVerified ?? false, verifiedType: profile.verifiedType ?? null, isPlatinum: profile.isPlatinum ?? false, isPublisher: profile.isPublisher ?? false, isFounder: profile.isFounder ?? false, isAdmin: profile.isAdmin ?? false, text: trimmed, parentId, likes: [], createdAt: new Date().toISOString() });
+    tx.set(commentRef, { uid, displayName: profile.displayName, photoURL: profile.photoURL ?? '', isVerified: profile.isVerified ?? false, verifiedType: profile.verifiedType ?? null, isPlatinum: profile.isPlatinum ?? false, isPublisher: profile.isPublisher ?? false, isFounder: profile.isFounder ?? false, isAdmin: profile.isAdmin ?? false, text: trimmed, ...(media ? { media } : {}), parentId, likes: [], createdAt: new Date().toISOString() });
     tx.update(postRef, { commentCount: count });
   });
 }

@@ -91,7 +91,12 @@ test('Comment creation commits the text and engagement score in one transaction 
   assert.equal(writes[0].value.parentId, null); assert.equal(writes[1].value.commentCount, 5); assert.deepEqual(Object.keys(writes[1].value), ['commentCount'], 'only the counter moves: ranking fields are server-owned');
   await assert.rejects(social.addComment('post', { uid: 'other' }, 'A comment', null));
   await assert.rejects(social.addComment('post', { uid: 'reader' }, ' '.repeat(3), null));
+  await assert.rejects(social.addComment('post', { uid: 'reader' }, 'x'.repeat(501), null), /500/, 'the rules cap comments at 500 characters');
+  await assert.rejects(social.addComment('post', { uid: 'reader' }, '', null, { kind: 'gif', url: 'https://evil.example/a.gif' }), 'GIFs only from Tenor');
+  await assert.rejects(social.addComment('post', { uid: 'reader' }, '', null, { kind: 'sticker', url: 'https://media.tenor.com/a.gif' }), 'stickers only from Cloudinary');
   assert.equal(writes.length, 2);
+  await social.addComment('post', { uid: 'reader', displayName: 'Reader' }, '', null, { kind: 'gif', url: 'https://media1.tenor.com/x.gif', width: 220, height: 160 });
+  assert.equal(writes[2].value.text, ''); assert.equal(writes[2].value.media.kind, 'gif', 'a GIF can be the whole comment, like on the website');
 });
 
 test('Saved feed views use current originals and cannot resurrect deleted, hidden, adult or blocked posts', async () => {
