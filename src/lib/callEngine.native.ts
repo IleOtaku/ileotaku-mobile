@@ -49,6 +49,9 @@ export async function callPermission(video = false) {
 }
 class NativeCall implements CallEngine {
   private pc?: RTCPeerConnection;
+  // The website's call engine (web lib/webrtc.ts) shares camera/mute state over a negotiated data
+  // channel ("control", id 0) and only shows the other person's video once they say the camera is on.
+  private control?: { readyState: string; send(data: string): void; close(): void; onopen: unknown; onmessage: unknown };
   private local?: MediaStream;
   private remote = new MediaStream();
   private room?: Room;
@@ -106,6 +109,7 @@ class NativeCall implements CallEngine {
       iceServers: config.iceServers,
       iceCandidatePoolSize: 4,
     });
+    this.openControl();
     this.pc.addEventListener("icecandidate", (event) => {
       if (!event.candidate) return;
       const candidate = (event.candidate as RTCIceCandidate).toJSON();
@@ -113,7 +117,8 @@ class NativeCall implements CallEngine {
       else this.localPending.push(candidate);
     });
     this.pc.addEventListener("track", (event) => {
-      for (const track of event.streams[0]?.getTracks() ?? [event.track])
+      const tracks = event.streams[0]?.getTracks() ?? [];
+      for (const track of tracks.length ? tracks : [event.track])
         if (
           track &&
           !this.remote.getTracks().some((existing) => existing.id === track.id)
@@ -229,6 +234,8 @@ class NativeCall implements CallEngine {
     await this.pc!.setLocalDescription(offer);
     this.check();
     await setDoc(this.ref, {
+      // The website reads `kind` ("voice" | "video"); the app reads `mode`. Write both.
+      kind: this.options.mode === "video" ? "video" : "voice",
       callId: this.options.id,
       callerUid: this.options.uid,
       calleeUid: this.options.other,
@@ -368,6 +375,7 @@ class NativeCall implements CallEngine {
       this.local?.getAudioTracks().forEach((track) => {
         track.enabled = !value;
       });
+    this.sendState();
   }
   async routes() {
     return AudioSession.getAudioOutputs();
@@ -379,6 +387,40 @@ class NativeCall implements CallEngine {
     this.local?.getVideoTracks().forEach((track) => {
       track.enabled = value;
     });
+    this.sendState();
+  }
+  private openControl() {
+    try {
+      const channel = (this.pc as unknown as { createDataChannel?: (label: string, init: object) => NonNullable<NativeCall["control"]> })
+        .createDataChannel?.("control", { negotiated: true, id: 0 });
+      if (!channel) return;
+      this.control = channel;
+      channel.onopen = () => this.sendState();
+      channel.onmessage = (event: { data?: unknown }) => {
+        try {
+          const data = JSON.parse(String(event.data)) as { t?: string; camera?: unknown };
+          if (data.t === "state") this.options.changed({ remoteCameraOff: data.camera !== true });
+        } catch {
+          // Ignore malformed control messages.
+        }
+      };
+    } catch {
+      // Calls still work without the control channel; the website then can't tell the camera is on.
+    }
+  }
+  private sendState() {
+    if (this.control?.readyState !== "open") return;
+    const video = this.local?.getVideoTracks() ?? [];
+    const audio = this.local?.getAudioTracks() ?? [];
+    try {
+      this.control.send(JSON.stringify({
+        t: "state",
+        camera: video.some((track) => track.enabled),
+        muted: audio.length > 0 && audio.every((track) => !track.enabled),
+      }));
+    } catch {
+      // Channel closing.
+    }
   }
   flip() {
     this.local?.getVideoTracks().forEach((track) => track._switchCamera());
@@ -422,6 +464,7 @@ class NativeCall implements CallEngine {
       for (const track of [...(this.local?.getTracks() || []), ...this.remote.getTracks()]) {
         try { track.stop(); } catch {}
       }
+      try { this.control?.close(); } catch {}
       try { this.pc?.close(); } catch {}
       await this.room?.disconnect().catch(() => {});
     } finally {

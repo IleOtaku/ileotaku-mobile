@@ -12,6 +12,8 @@ export interface DirectCall {
   callerName?: string;
   callerPhoto?: string;
   mode?: "audio" | "video";
+  /** What the website writes (web lib/webrtc.ts). Read through callMode(). */
+  kind?: "voice" | "video";
   offer?: { type: "offer"; sdp: string };
   answer?: { type: "answer"; sdp: string };
 }
@@ -25,6 +27,8 @@ export interface CallUpdate {
     | "ended";
   localVideo?: string;
   remoteVideo?: string;
+  /** The other side said its camera is off (website control channel). */
+  remoteCameraOff?: boolean;
   speaking?: string[];
   error?: string;
 }
@@ -57,4 +61,9 @@ export function freshDirectCall(call: DirectCall, now = Date.now()) {
     age >= -30000 &&
     age < 60000
   );
+}
+
+/** A direct call's media type, whichever app wrote it: the app writes `mode`, the website `kind`. */
+export function callMode(call: Pick<DirectCall, "mode" | "kind"> | null | undefined): "audio" | "video" {
+  return call?.mode === "video" || call?.kind === "video" ? "video" : "audio";
 }
