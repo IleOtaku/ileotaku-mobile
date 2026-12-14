@@ -1,4 +1,5 @@
-import { api } from './api';
+import media from '../../config/media.public.json';
+import { api, ApiError } from './api';
 
 export type UploadResource = 'image' | 'video' | 'raw';
 interface Grant {
@@ -22,12 +23,23 @@ export async function signedUpload(
   expectedCloud: string,
   signal?: AbortSignal,
 ): Promise<{ cloud: string; parameters: Record<string, string> }> {
-  const grant = await api<Grant>(
-    '/api/cloudinary/sign',
-    { folder, resourceType },
-    true,
-    signal,
-  );
+  let grant: Grant;
+  try {
+    grant = await api<Grant>(
+      '/api/cloudinary/sign',
+      { folder, resourceType },
+      true,
+      signal,
+    );
+  } catch (error) {
+    // The website hasn't been configured to sign (503): keep the old preset working until it is.
+    // Once the preset is switched to Signed in Cloudinary, this stops working on its own.
+    const preset =
+      process.env.EXPO_PUBLIC_CLOUDINARY_UPLOAD_PRESET || media.uploadPreset;
+    if (error instanceof ApiError && error.status === 503 && preset)
+      return { cloud: expectedCloud, parameters: { upload_preset: preset, folder } };
+    throw error;
+  }
   if (
     !grant ||
     grant.folder !== folder ||
