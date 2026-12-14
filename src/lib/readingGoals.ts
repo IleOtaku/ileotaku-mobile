@@ -29,8 +29,10 @@ export async function challengeLeaderboard(id: string) {
   return rows.docs.map(row => ({ ...row.data(), uid: row.id }) as { uid: string; displayName: string; chapters: number });
 }
 /** Count each native chapter once per month; retries never increment progress twice. */
-export async function recordChapterRead(uid: string, workId: string, chapterId: string, chapterIndex: number, chapterCount: number) {
+/** Resolves whether this chapter is the one that finished the series for the first time (for "You're all caught up!"). */
+export async function recordChapterRead(uid: string, workId: string, chapterId: string, chapterIndex: number, chapterCount: number): Promise<{ justCompleted: boolean }> {
   own(uid);
+  let justCompleted = false;
   const { db } = firebase(), user = doc(db, 'users', uid), progress = doc(user, 'seriesProgress', workId), challenge = monthly(uid);
   const displayName = await runTransaction(db, async tx => {
     const [userSnap, progressSnap, challengeSnap] = await Promise.all([tx.get(user), tx.get(progress), tx.get(challenge)]);
@@ -44,6 +46,7 @@ export async function recordChapterRead(uid: string, workId: string, chapterId: 
     const count = Math.max(0, Number(current.current) || 0) + (newChapter ? 1 : 0);
     tx.set(challenge, { ...current, target, reward: target === 50 ? 200 : 50, current: count, completed: current.completed || count >= target, ...(count >= target && !current.completed ? { completedAt: new Date().toISOString() } : {}), ...(newChapter ? { nativeChapters: [...recorded, key] } : {}) }, { merge: true });
     const old = progressSnap.data(), chaptersRead = Math.max(Number(old?.chaptersRead) || 0, chapterIndex + 1), completed = old?.completed || chaptersRead >= chapterCount;
+    justCompleted = !old?.completed && completed;
     tx.set(progress, { chaptersRead, completed, ...(completed ? { completedAt: old?.completedAt || new Date().toISOString() } : {}) }, { merge: true });
     const updated = { ...profile, chaptersRead: (profile.chaptersRead ?? 0) + (newChapter ? 1 : 0) };
     const unlocked = achievements.filter(item => achievementUnlocked(updated, item.id)).map(item => item.id);
@@ -57,6 +60,7 @@ export async function recordChapterRead(uid: string, workId: string, chapterId: 
     api('/api/coins/reading-reward', { action: 'series_completion', workId }),
     api('/api/coins/daily', { action: 'streak' }),
   ]);
+  return { justCompleted };
 }
 async function recordCommunityChapter(uid: string, displayName: string, key: string) {
   own(uid);
