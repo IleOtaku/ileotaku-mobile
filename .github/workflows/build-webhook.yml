@@ -1,0 +1,61 @@
+name: Register build webhook
+# Manual only. Connects EAS builds to the website's /download-app page (web docs/ANDROID_DOWNLOADS.md)
+# without needing a computer: run it once, or again after changing the secret or domain.
+# Needs two repository secrets: EXPO_TOKEN and EAS_BUILD_WEBHOOK_SECRET (the same value as the
+# website's EAS_BUILD_WEBHOOK_SECRET in Vercel). The secret is never printed.
+on:
+  workflow_dispatch:
+    inputs:
+      domain:
+        type: choice
+        description: The website's main domain (Vercel → Settings → Domains, the one that doesn't redirect)
+        default: www.ileotaku.com
+        options: [www.ileotaku.com, ileotaku.com]
+permissions:
+  contents: read
+jobs:
+  webhook:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      EXPO_NO_TELEMETRY: '1'
+      WEBHOOK_SECRET: ${{ secrets.EAS_BUILD_WEBHOOK_SECRET }}
+      WEBHOOK_URL: https://${{ inputs.domain }}/api/app/build
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: '.nvmrc'
+          cache: npm
+      - run: npm ci
+      - name: Check secrets
+        env:
+          HAS_TOKEN: ${{ secrets.EXPO_TOKEN != '' }}
+        run: |
+          [ "$HAS_TOKEN" = "true" ] || { echo "::error::Add the EXPO_TOKEN repository secret first."; exit 1; }
+          [ "${#WEBHOOK_SECRET}" -ge 16 ] || { echo "::error::Add the EAS_BUILD_WEBHOOK_SECRET repository secret (at least 16 characters, same value as in Vercel)."; exit 1; }
+      - uses: expo/expo-github-action@v8
+        with:
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
+      - name: Create or update the BUILD webhook
+        run: |
+          eas webhook:list --event BUILD --json > hooks.json
+          # Reuse an existing hook for this site's build endpoint (either domain) instead of adding a duplicate.
+          ID=$(node -e '
+            const hooks = JSON.parse(require("fs").readFileSync("hooks.json", "utf8") || "[]");
+            const mine = (Array.isArray(hooks) ? hooks : []).find((h) => /^https:\/\/(www\.)?ileotaku\.com\/api\/app\/build$/.test(h.url || ""));
+            process.stdout.write(mine ? String(mine.id) : "");
+          ')
+          if [ -n "$ID" ]; then
+            eas webhook:update --id "$ID" --event BUILD --url "$WEBHOOK_URL" --secret "$WEBHOOK_SECRET" --non-interactive
+            echo "Updated the existing build webhook to $WEBHOOK_URL"
+          else
+            eas webhook:create --event BUILD --url "$WEBHOOK_URL" --secret "$WEBHOOK_SECRET" --non-interactive
+            echo "Created a build webhook for $WEBHOOK_URL"
+          fi
+          eas webhook:list --event BUILD --json | node -e '
+            let s = ""; process.stdin.on("data", (d) => (s += d)).on("end", () => {
+              for (const h of JSON.parse(s || "[]")) console.log(`BUILD webhook ${h.id}: ${h.url}`);
+            });
+          '
