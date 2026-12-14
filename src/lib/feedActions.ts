@@ -18,7 +18,6 @@ import { firebase } from './firebase';
 import { api } from './api';
 import { normalizePost, blockedAuthors } from './social';
 import { isPublicContent } from './policy';
-import { calculateForYouScore } from '@/shared/forYouScore';
 import { isConsistentPoster, reachTierOf } from '@/shared/feedAlgorithm';
 import type { CreatorPost, ReportReason, UserProfile } from '@/shared/webTypes';
 export const FEED_HIDDEN = 'ileotaku:feed-hidden';
@@ -255,7 +254,7 @@ export async function publishMoment(uid: string, draft: MomentDraft) {
             }
           : {}),
       };
-    tx.set(ref, { ...post, forYouScore: calculateForYouScore(post) });
+    tx.set(ref, { ...post, forYouScore: 0 });
   });
   return draft.id;
 }

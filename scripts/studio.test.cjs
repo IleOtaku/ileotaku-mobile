@@ -99,7 +99,7 @@ test('Publishing writes edited shared-feed fields with fresh profile badges and 
   assert.equal(id, draft().id); assert.equal(api.writes.length, 1);
   const post = api.writes[0]; assert.equal(post.content, 'A new world #Story #Story'); assert.deepEqual(Array.from(post.hashtags), ['story']);
   assert.equal(post.verifiedType, 'creator'); assert.equal(post.isFoundingCreator, true); assert.equal(post.videoDuration, 3); assert.match(post.videoUrl, /ac_none/);
-  assert.equal(post.boostLevel, 0); assert.equal(post.boostExpiresAt, null); assert.equal(post.isDraft, false); assert.equal(post.forYouEligible, true); assert.ok(Number.isFinite(post.forYouScore));
+  assert.equal(post.boostLevel, 0); assert.equal(post.boostExpiresAt, null); assert.equal(post.isDraft, false); assert.equal(post.forYouEligible, true); assert.equal(post.forYouScore, 0, 'Firestore rules require new posts to start unranked');
   api.person.isVerified = false; api.person.verifiedType = null; api.person.foundingCreator = false;
   await api.publishClip('alice', draft('aDifferentDraft12'));
   assert.equal(api.writes[1].isVerified, false); assert.equal(api.writes[1].verifiedType, null); assert.equal(api.writes[1].isFoundingCreator, false);

@@ -88,7 +88,7 @@ test('Comment creation commits the text and engagement score in one transaction 
   await social.addComment('post', { uid: 'reader', displayName: 'Reader', isVerified: true, verifiedType: 'creator' }, '  A lovely chapter.  ', null);
   assert.equal(writes.length, 2); assert.equal(writes[0].value.text, 'A lovely chapter.');
   assert.equal(writes[0].value.uid, 'reader'); assert.equal(writes[0].value.verifiedType, 'creator');
-  assert.equal(writes[0].value.parentId, null); assert.equal(writes[1].value.commentCount, 5); assert.equal(writes[1].value.forYouScore, 50);
+  assert.equal(writes[0].value.parentId, null); assert.equal(writes[1].value.commentCount, 5); assert.deepEqual(Object.keys(writes[1].value), ['commentCount'], 'only the counter moves: ranking fields are server-owned');
   await assert.rejects(social.addComment('post', { uid: 'other' }, 'A comment', null));
   await assert.rejects(social.addComment('post', { uid: 'reader' }, ' '.repeat(3), null));
   assert.equal(writes.length, 2);
@@ -120,9 +120,29 @@ test('Following includes followed creators whose posts do not qualify for For yo
     },
     './firebase': { firebase: () => ({ db: {}, auth: { currentUser: { uid: 'reader' } } }) }, './api': {}, './policy': policy,
     './social': { blockedAuthors: async () => new Set(), normalizePost: (raw, id) => ({ ...raw, id }) },
-    '@/shared/feedAlgorithm': { viewerSees: (post, uid, following) => following, interleaveFeedAuthors: rows => rows }, '@/shared/forYouScore': {},
+    '@/shared/feedAlgorithm': { viewerSees: (post, uid, following) => following, interleaveFeedAuthors: rows => rows },
   });
   const page = await data.feedPage({ following: ['creator'] }, null, 'following');
   assert.deepEqual(Array.from(page.items, item => item.id), ['followed']); assert.equal(reads, 1);
   const empty = await data.feedPage({ following: [] }, null, 'following'); assert.equal(empty.items.length, 0); assert.equal(reads, 1);
+});
+
+test('For you and AI Shorts come from the server ranker and page by excluding what was shown', async () => {
+  const calls = [];
+  const posts = [{ id: 'a', uid: 'c1', likes: [], attachments: [] }, { id: 'b', uid: 'blocked', likes: [], attachments: [] }];
+  const data = load('src/lib/data.ts', {
+    'firebase/firestore': {},
+    './firebase': { firebase: () => ({ db: {}, auth: { currentUser: null } }) },
+    './api': { api: async (path, body, authenticated) => { calls.push({ path, body, authenticated }); return { posts, exhausted: false }; } },
+    './policy': policy,
+    './social': { blockedAuthors: async () => new Set(['blocked']), normalizePost: (raw, id) => ({ ...raw, id }) },
+    '@/shared/feedAlgorithm': { viewerSees: () => true, interleaveFeedAuthors: rows => rows },
+  });
+  const first = await data.feedPage(null, null, 'forYou');
+  assert.deepEqual(Array.from(first.items, p => p.id), ['a'], 'blocked authors are still removed on the device');
+  assert.equal(calls[0].path, '/api/feed/for-you'); assert.equal(calls[0].authenticated, false, 'signed-out viewers get a feed too');
+  assert.equal(calls[0].body.feed, undefined);
+  const second = await data.feedPage(null, first.cursor, 'ai');
+  assert.deepEqual(JSON.parse(JSON.stringify(calls[1].body.exclude)), ['a', 'b']); assert.equal(calls[1].body.feed, 'ai');
+  assert.equal(second.hasMore, true);
 });

@@ -1,7 +1,6 @@
 import { arrayRemove, arrayUnion, collection, deleteDoc, doc, getDoc, getDocs, limit, onSnapshot, orderBy, query, runTransaction, serverTimestamp, setDoc, startAfter, updateDoc, writeBatch } from 'firebase/firestore';
 import { firebase } from './firebase';
 import { isPublicContent } from './policy';
-import { calculateForYouScore } from '@/shared/forYouScore';
 import { viewerSees } from '@/shared/feedAlgorithm';
 import type { Cursor } from './data';
 import type { CreatorPost, FeedComment, UserProfile } from '@/shared/webTypes';
@@ -82,7 +81,7 @@ export async function addComment(postId: string, profile: UserProfile, text: str
     }
     const next = normalizePost(post.data() as CreatorPost, post.id), count = next.commentCount + 1;
     tx.set(commentRef, { uid, displayName: profile.displayName, photoURL: profile.photoURL ?? '', isVerified: profile.isVerified ?? false, verifiedType: profile.verifiedType ?? null, isPlatinum: profile.isPlatinum ?? false, isPublisher: profile.isPublisher ?? false, isFounder: profile.isFounder ?? false, isAdmin: profile.isAdmin ?? false, text: trimmed, parentId, likes: [], createdAt: new Date().toISOString() });
-    tx.update(postRef, { commentCount: count, forYouScore: calculateForYouScore({ ...next, commentCount: count }) });
+    tx.update(postRef, { commentCount: count });
   });
 }
 export async function removeComment(postId: string, commentId: string) {
@@ -91,7 +90,7 @@ export async function removeComment(postId: string, commentId: string) {
     const [comment, post] = await Promise.all([tx.get(commentRef), tx.get(postRef)]);
     if (!comment.exists() || comment.data().isDeleted) return;
     tx.update(commentRef, { text: '', isDeleted: true, deletedAt: new Date().toISOString() });
-    if (post.exists()) { const value = normalizePost(post.data() as CreatorPost, post.id), count = Math.max(0, value.commentCount - 1); tx.update(postRef, { commentCount: count, forYouScore: calculateForYouScore({ ...value, commentCount: count }) }); }
+    if (post.exists()) { const value = normalizePost(post.data() as CreatorPost, post.id), count = Math.max(0, value.commentCount - 1); tx.update(postRef, { commentCount: count }); }
   });
 }
 

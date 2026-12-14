@@ -1,7 +1,6 @@
 import { arrayRemove, arrayUnion, collection, doc, documentId, FieldPath, getDoc, getDocs, getDocsFromServer, limit, onSnapshot, orderBy, query, runTransaction, startAfter, updateDoc, where, type DocumentData, type QueryDocumentSnapshot, type QuerySnapshot } from 'firebase/firestore';
 import type { CreatorPost, PublishedChapter, PublishedSeries, ReadingProgressEntry, UserProfile } from '@/shared/webTypes';
 import { viewerSees, interleaveFeedAuthors } from '@/shared/feedAlgorithm';
-import { calculateForYouScore } from '@/shared/forYouScore';
 import { firebase } from './firebase';
 import { api } from './api';
 import { isPublicContent } from './policy';
@@ -54,11 +53,33 @@ export async function libraryWorks(ids: string[], isAdult = false) {
 export function saveProgress(uid: string, workId: string, progress: ReadingProgressEntry) {
   return updateDoc(doc(firebase().db, 'users', uid), new FieldPath('readingProgress', workId), progress);
 }
-export async function feedPage(profile: UserProfile | null, cursor: Cursor = null, mode: 'forYou' | 'following' = 'forYou') {
+export type FeedMode = 'forYou' | 'following' | 'ai';
+/** For You and AI Shorts pages continue by excluding what is already on screen, like the web. */
+export type FeedCursor = Cursor | { shown: string[] };
+const RANKED_PAGE = 12;
+
+/** For You and AI Shorts are ranked on the server (web app/api/feed/for-you), signed in or out. */
+async function rankedFeedPage(profile: UserProfile | null, shown: string[], feed: 'forYou' | 'ai') {
+  const { auth } = firebase();
+  const result = await api<{ posts?: CreatorPost[]; exhausted?: boolean }>('/api/feed/for-you', {
+    pageSize: RANKED_PAGE, exclude: shown.slice(-400), ...(feed === 'ai' ? { feed: 'ai' } : {}),
+  }, false);
+  const rows = Array.isArray(result.posts) ? result.posts.filter(row => row && typeof row.id === 'string' && typeof row.uid === 'string') : [];
+  const blocked = await blockedAuthors(auth.currentUser?.uid, rows.map(row => row.uid));
+  const items = rows.map(row => normalizePost(row, row.id)).filter(post => {
+    const follows = profile?.following?.includes(post.uid) ?? false;
+    return !blocked.has(post.uid) && isPublicContent(post, profile?.isAdult) && viewerSees(post, auth.currentUser?.uid, follows);
+  });
+  const next = [...shown, ...rows.map(row => row.id)];
+  return { items: interleaveFeedAuthors(items), cursor: { shown: next } as FeedCursor, hasMore: result.exhausted !== true && rows.length > 0 };
+}
+
+export async function feedPage(profile: UserProfile | null, cursor: FeedCursor = null, mode: FeedMode = 'forYou'): Promise<{ items: CreatorPost[]; cursor: FeedCursor; hasMore: boolean }> {
+  if (mode !== 'following') return rankedFeedPage(profile, cursor && 'shown' in cursor ? cursor.shown : [], mode);
   const { db, auth } = firebase();
-  if (mode === 'following' && !profile?.following?.length) return { items: [], cursor: null, hasMore: false };
-  const base = mode === 'following' ? query(collection(db, 'creatorFeed'), orderBy('createdAt', 'desc')) : query(collection(db, 'creatorFeed'), where('forYouEligible', '==', true), orderBy('forYouScore', 'desc'));
-  let next = cursor, hasMore = true;
+  if (!profile?.following?.length) return { items: [], cursor: null, hasMore: false };
+  const base = query(collection(db, 'creatorFeed'), orderBy('createdAt', 'desc'));
+  let next: Cursor = cursor && !('shown' in cursor) ? cursor : null, hasMore = true;
   const items: CreatorPost[] = [];
   // Match the web's reach rules and scan past ineligible candidates without dropping a cursor.
   for (let round = 0; round < 4 && items.length < 12 && hasMore; round++) {
@@ -71,8 +92,8 @@ export async function feedPage(profile: UserProfile | null, cursor: Cursor = nul
       next = d;
       const raw = d.data() as CreatorPost;
       const post = normalizePost(raw, d.id);
-      const follows = profile?.following?.includes(post.uid) ?? false;
-      if (!blocked.has(post.uid) && (mode !== 'following' || follows) && isPublicContent(raw, profile?.isAdult) && viewerSees(post, auth.currentUser?.uid, follows)) items.push(post);
+      const follows = profile.following.includes(post.uid);
+      if (!blocked.has(post.uid) && follows && isPublicContent(raw, profile.isAdult) && viewerSees(post, auth.currentUser?.uid, follows)) items.push(post);
       if (items.length >= 12) { hasMore = true; break; }
     }
   }
@@ -87,7 +108,8 @@ export async function toggleLike(uid: string, post: CreatorPost) {
     if (!snapshot.exists()) throw Error('This moment is no longer available.');
     const current = normalizePost(snapshot.data() as CreatorPost, snapshot.id);
     const likes = desired ? [...new Set([...current.likes, uid])] : current.likes.filter(person => person !== uid);
-    tx.update(ref, { likes, forYouScore: calculateForYouScore({ ...current, likes }) });
+    // Only the like changes: ranking fields are server-owned (Firestore rules reject anything else).
+    tx.update(ref, { likes });
   });
 }
 export function subscribeSaved(uid: string, callback: (ids: Set<string>) => void, error: (error: Error) => void) {

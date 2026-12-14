@@ -1343,6 +1343,8 @@ export interface CreatorPost {
   videoCoverUrl?: string;
   /** Seconds. */
   videoDuration?: number;
+  /** Creator marked the video "Made with AI": it shows in AI Shorts and always carries the label. */
+  aiGenerated?: boolean;
   /** AI Shorts series this post is a part of, and its 1-based position. */
   seriesId?: string;
   seriesPart?: number;
