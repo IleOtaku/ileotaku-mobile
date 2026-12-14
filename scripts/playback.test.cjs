@@ -51,6 +51,16 @@ function harness(autoplay = true) {
       },
       useExclusiveGestures: (...items) => items,
     },
+    '@/hooks/useFeedGestures': load('src/hooks/useFeedGestures.ts', {
+      react: React,
+      'react-native-gesture-handler': {
+        useTapGesture: (config) => { gestures.push(config); return config; },
+        useLongPressGesture: (config) => { gestures.push(config); return config; },
+        usePanGesture: (config) => { gestures.push(config); return config; },
+        useExclusiveGestures: (...items) => items,
+        useCompetingGestures: (...items) => items,
+      },
+    }),
     '@/providers/Experience': {
       useExperience: () => ({ preferences: { autoplay }, haptic: () => {} }),
     },

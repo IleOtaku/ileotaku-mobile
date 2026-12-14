@@ -97,7 +97,7 @@ const config: ExpoConfig = {
     ],
     [
       "expo-video",
-      { supportsBackgroundPlayback: false, supportsPictureInPicture: false },
+      { supportsBackgroundPlayback: false, supportsPictureInPicture: true },
     ],
   ],
   experiments: { typedRoutes: false },

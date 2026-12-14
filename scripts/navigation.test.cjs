@@ -6,7 +6,7 @@ const { load } = require('./test-support.cjs');
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 
 function harness(reducedMotion = false) {
-  const listeners = {}, visibility = [], navigated = [], pushed = [], emitted = [];
+  const feedModes = { clear: false, autoScroll: false }, listeners = {}, visibility = [], navigated = [], pushed = [], emitted = [];
   let prevented = false;
   const on = (name, callback) => { listeners[name] = callback; return { remove: () => delete listeners[name] }; };
   const native = { View: 'View', Text: 'Text', ScrollView: 'ScrollView', Modal: ({ visible, ...props }) => visible ? React.createElement('Modal', props, props.children) : null, StyleSheet: { create: value => value, absoluteFill: {} }, AppState: { addEventListener: on }, Keyboard: { addListener: on, dismiss: () => {} }, useWindowDimensions: () => ({ height: 844, width: 390 }) };
@@ -15,7 +15,7 @@ function harness(reducedMotion = false) {
     'react-native-safe-area-context': { useSafeAreaInsets: () => ({ top: 24, right: 0, bottom: 24, left: 0 }), SafeAreaView: 'SafeAreaView' },
     'expo-router': { router: { push: value => pushed.push(value) } },
     'expo-linear-gradient': { LinearGradient: 'Gradient' }, '@expo/vector-icons/Ionicons': { __esModule: true, default: 'Icon' },
-    '@/providers/Experience': { useExperience: () => ({ reducedMotion }) }, '@/lib/worlds': { setWorldsOpen: value => visibility.push(value) },
+    '@/providers/Experience': { useExperience: () => ({ reducedMotion }) }, '@/lib/worlds': { setWorldsOpen: value => visibility.push(value) }, '@/lib/feedModes': { useFeedModes: () => feedModes },
     '@/lib/theme': load('src/lib/theme.ts'), './BrandMark': { BrandMark: 'BrandMark' }, './AmbientOrbits': { AmbientOrbits: 'AmbientOrbits' }, './Motion': { MotionPressable: 'Button', Reveal: 'Reveal' }, './ui': { Label: 'Label', type: { small: {} } },
   };
   mocks['@/providers/Social'] = { useSocial: () => ({ unread: 4, alerts: 2 }) };

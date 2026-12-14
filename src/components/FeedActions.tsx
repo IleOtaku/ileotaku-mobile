@@ -22,16 +22,18 @@ export function FeedActions({
   post,
   close,
   shareFirst = false,
+  initialPanel,
 }: {
   post: CreatorPost;
   close: () => void;
   shareFirst?: boolean;
+  initialPanel?: 'menu' | 'share' | 'report' | 'edit';
 }) {
   const c = useColors();
 
   const { user, profile } = useSession(),
     [panel, setPanel] = useState<'menu' | 'share' | 'report' | 'edit'>(
-      shareFirst ? 'share' : 'menu',
+      initialPanel ?? (shareFirst ? 'share' : 'menu'),
     ),
     [reason, setReason] = useState<ReportReason>('spam'),
     [details, setDetails] = useState(''),
