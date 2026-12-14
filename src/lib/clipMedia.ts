@@ -1,14 +1,15 @@
 import { Directory, File, Paths, UploadType } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
 import publicMedia from '../../config/media.public.json';
+import { signedUpload } from './uploadGrant';
 import { clipDelivery, cloudinaryParts, validDraftId, validateClip, type ClipSource, type ClipEdits, type UploadedClip } from './studio';
 export const cloudName = process.env.EXPO_PUBLIC_CLOUDINARY_CLOUD_NAME || publicMedia.cloudName;
-const preset = process.env.EXPO_PUBLIC_CLOUDINARY_UPLOAD_PRESET || publicMedia.uploadPreset;
 export async function uploadClip(uid: string, source: ClipSource, signal: AbortSignal, progress: (percent: number) => void): Promise<UploadedClip> {
-  if (!uid || !/^[\w-]+$/.test(cloudName) || !preset) throw Error('Media uploads aren’t configured.');
+  if (!uid || !/^[\w-]+$/.test(cloudName)) throw Error('Media uploads aren’t configured.');
   const file = new File(source.uri);
   const mimeType = validateClip(source.name, source.mimeType, file.size);
-  const task = file.createUploadTask(`https://api.cloudinary.com/v1_1/${cloudName}/video/upload`, { uploadType: UploadType.MULTIPART, fieldName: 'file', mimeType, parameters: { upload_preset: preset, folder: `feed/videos/${uid}` }, sessionType: 'foreground', signal, onProgress: ({ bytesSent, totalBytes }) => { if (totalBytes > 0) progress(Math.min(100, Math.round(bytesSent / totalBytes * 100))); } });
+  const { parameters } = await signedUpload(`feed/videos/${uid}`, 'video', cloudName, signal);
+  const task = file.createUploadTask(`https://api.cloudinary.com/v1_1/${cloudName}/video/upload`, { uploadType: UploadType.MULTIPART, fieldName: 'file', mimeType, parameters, sessionType: 'foreground', signal, onProgress: ({ bytesSent, totalBytes }) => { if (totalBytes > 0) progress(Math.min(100, Math.round(bytesSent / totalBytes * 100))); } });
   try {
     const response = await task.uploadAsync();
     let data;

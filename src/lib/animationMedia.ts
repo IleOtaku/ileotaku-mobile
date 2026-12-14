@@ -1,13 +1,12 @@
 import { File, UploadType } from 'expo-file-system';
 import publicMedia from '../../config/media.public.json';
 import { cloudinaryParts } from './studio';
+import { signedUpload } from './uploadGrant';
 import { assertAnimationAccount } from './animation';
 import { animationIdIsSafe } from '@/shared/animationTypes';
 
 const cloud =
   process.env.EXPO_PUBLIC_CLOUDINARY_CLOUD_NAME || publicMedia.cloudName;
-const preset =
-  process.env.EXPO_PUBLIC_CLOUDINARY_UPLOAD_PRESET || publicMedia.uploadPreset;
 export type AnimationSource = {
   uri: string;
   name: string;
@@ -52,8 +51,7 @@ export async function uploadAnimationEpisode(
   if (
     !animationIdIsSafe(uid) ||
     !animationIdIsSafe(seriesId) ||
-    !/^[\w-]+$/.test(cloud) ||
-    !preset
+    !/^[\w-]+$/.test(cloud)
   )
     throw Error('Animation uploads are unavailable.');
   if (signal.aborted) throw Error('Upload cancelled.');
@@ -64,6 +62,7 @@ export async function uploadAnimationEpisode(
     file.size,
   );
   const folder = `animations/${uid}/${seriesId}`;
+  const { parameters } = await signedUpload(folder, 'video', cloud, signal);
   const task = file.createUploadTask(
     `https://api.cloudinary.com/v1_1/${cloud}/video/upload`,
     {
@@ -72,7 +71,7 @@ export async function uploadAnimationEpisode(
       mimeType,
       sessionType: 'foreground',
       signal,
-      parameters: { upload_preset: preset, folder },
+      parameters,
       onProgress: ({ bytesSent, totalBytes }) => {
         if (!signal.aborted && totalBytes > 0)
           progress(Math.min(100, Math.round((bytesSent / totalBytes) * 100)));
