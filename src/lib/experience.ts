@@ -16,8 +16,10 @@ export type ExperiencePreferences = {
   readerHD: boolean;
   fontSize: number;
   lineHeight: number;
+  /** Comics one page at a time, swiping sideways (the website's paged mode), instead of a vertical scroll. */
+  comicPaged: boolean;
 };
-export const defaultPreferences: ExperiencePreferences = { motion: 'system', haptics: true, autoplay: true, feedSound: true, volumeUnmutes: true, interfaceSounds: true, soundVolume: 0.7, microphoneInput: 'automatic', chatTextSize: 15, compactChats: false, readerTheme: 'night', readerHD: false, fontSize: 18, lineHeight: 1.85 };
+export const defaultPreferences: ExperiencePreferences = { motion: 'system', haptics: true, autoplay: true, feedSound: true, volumeUnmutes: true, interfaceSounds: true, soundVolume: 0.7, microphoneInput: 'automatic', chatTextSize: 15, compactChats: false, readerTheme: 'night', readerHD: false, fontSize: 18, lineHeight: 1.85, comicPaged: false };
 export function normalizePreferences(value: Partial<ExperiencePreferences> | null): ExperiencePreferences {
   return {
     motion: value?.motion === 'reduced' ? 'reduced' : 'system',
@@ -34,6 +36,7 @@ export function normalizePreferences(value: Partial<ExperiencePreferences> | nul
     readerHD: value?.readerHD === true,
     fontSize: Number.isFinite(value?.fontSize) ? Math.max(14, Math.min(28, value!.fontSize!)) : 18,
     lineHeight: Number.isFinite(value?.lineHeight) ? Math.max(1.5, Math.min(2.2, value!.lineHeight!)) : 1.85,
+    comicPaged: value?.comicPaged === true,
   };
 }
 export const readerPalettes = {

@@ -20,7 +20,7 @@ function fixture() {
 test('Reading retries preserve web progress and count each native chapter once for personal and community goals', async () => {
   const f = fixture(), monthly = 'challenges/reader/entries/monthly_' + new Date().toISOString().slice(0, 7);
   f.docs.set(monthly, { current: 19, target: 20, reward: 50, completed: false });
-  await f.recordChapterRead('reader', 'book', 'first', 0, 3);
+  assert.equal((await f.recordChapterRead('reader', 'book', 'first', 0, 3)).justCompleted, false);
   await f.recordChapterRead('reader', 'book', 'first', 0, 3);
   assert.equal(f.docs.get(monthly).current, 20); assert.equal(f.docs.get(monthly).target, 50);
   assert.equal(f.docs.get('users/reader').chaptersRead, 8);
@@ -32,9 +32,10 @@ test('Reading retries preserve web progress and count each native chapter once f
 test('Completed goals do not change target when membership changes; switching accounts cannot write', async () => {
   const f = fixture(), monthly = 'challenges/reader/entries/monthly_' + new Date().toISOString().slice(0, 7);
   f.docs.set(monthly, { current: 20, target: 20, reward: 50, completed: true });
-  await f.recordChapterRead('reader', 'book', 'last', 2, 3);
+  assert.equal((await f.recordChapterRead('reader', 'book', 'last', 2, 3)).justCompleted, true, 'finishing the series shows "all caught up"');
   assert.equal(f.docs.get(monthly).target, 20); assert.equal(f.docs.get(monthly).reward, 50);
   assert.equal(f.docs.get('users/reader/seriesProgress/book').completed, true);
+  assert.equal((await f.recordChapterRead('reader', 'book', 'last', 2, 3)).justCompleted, false, 'only the first time');
   f.setUid('other'); const before = f.writes.length;
   await assert.rejects(f.recordChapterRead('reader', 'book', 'new', 0, 3), /Sign in/); assert.equal(f.writes.length, before);
 });

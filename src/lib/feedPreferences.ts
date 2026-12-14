@@ -144,3 +144,17 @@ export async function resetFeedInterests(uid?: string | null) {
   const state = await loadFeedInterests(uid);
   update(uid, () => ({ ...blank(), hiddenPostIds: state.hiddenPostIds }));
 }
+
+export type TopInterests = { tags: string[]; creators: string[]; sounds: string[]; works: string[] };
+/** What the feed has learned this person is into (on this device only), strongest first. */
+export async function topInterests(uid?: string | null, max = 6): Promise<TopInterests> {
+  const state = await loadFeedInterests(uid), features = decayed(state.features, state.at, Date.now());
+  const top = (prefix: string) => Object.entries(features).filter(([k, v]) => k.startsWith(prefix) && v >= 3).sort((a, b) => b[1] - a[1]).slice(0, max).map(([k]) => k.slice(prefix.length));
+  return { tags: top('t:'), creators: top('c:'), sounds: top('s:'), works: top('w:') };
+}
+/** "Show less of this": drop one learned interest. */
+export async function forgetInterest(uid: string | null | undefined, key: string) {
+  if (!/^(t|c|s|w):.{1,120}$/.test(key)) return;
+  await loadFeedInterests(uid);
+  update(uid, state => { const features = decayed(state.features, state.at, Date.now()); features[key] = Math.min(features[key] ?? 0, -10); return { ...state, at: Date.now(), features }; });
+}

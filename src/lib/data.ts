@@ -125,6 +125,12 @@ export async function publishedByCreator(uid: string, isAdult = false) {
   return snap.docs.filter(row => isPublicContent(row.data(), isAdult)).map(row => ({ ...row.data(), id: row.id } as PublishedSeries)).sort((a, b) => (Date.parse(b.publishedAt) || 0) - (Date.parse(a.publishedAt) || 0));
 }
 
+/** The newest posts as they are published, for the feed's "new posts" button (web FeedClient). */
+export function subscribeLatestPosts(callback: (posts: CreatorPost[]) => void, error: (error: Error) => void, size = 10) {
+  return onSnapshot(query(collection(firebase().db, 'creatorFeed'), orderBy('createdAt', 'desc'), limit(size)), snapshot => {
+    callback(snapshot.docs.map(row => normalizePost(row.data() as CreatorPost, row.id)));
+  }, error);
+}
 export function subscribePost(id: string, callback: (post: CreatorPost | null) => void, error: (error: Error) => void) {
   return onSnapshot(doc(firebase().db, 'creatorFeed', id), snapshot => {
     if (!snapshot.exists() && snapshot.metadata.fromCache) return;

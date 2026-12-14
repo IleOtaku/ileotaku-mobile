@@ -9,6 +9,7 @@ import { useCalling } from '@/providers/Calling';
 import { useClock } from '@/hooks/useClock';
 import { Image } from 'expo-image';
 import { useLoad } from '@/hooks/useLoad';
+import { GifPicker } from '@/components/GifPicker';
 import { StickerPicker } from '@/components/messages/StickerPicker';
 import {
   Alert,
@@ -159,7 +160,8 @@ function ConversationScreen() {
   const voice = useRef<VoiceRecorderHandle>(null);
   const closeViewer = useCallback(() => setViewer(null), []);
   const [searchTerm, setSearchTerm] = useState(''),
-    [sticker, setSticker] = useState<string | null>(null),
+    [sticker, setSticker] = useState<{ kind: 'sticker' | 'gif'; url: string; width?: number; height?: number } | null>(null),
+    [gifs, setGifs] = useState(false),
     [pickerTab, setPickerTab] = useState<'emoji' | 'stickers'>('emoji');
   useEffect(() => {
     const timer = setTimeout(
@@ -332,7 +334,7 @@ function ConversationScreen() {
         await editMessage(id, editing.id, text);
       } else {
         const options: SendDMOptions = {
-          ...(sticker ? { mediaType: 'sticker' as const, mediaUrl: sticker } : {}),
+          ...(sticker ? { mediaType: sticker.kind, mediaUrl: sticker.url, ...(sticker.width && sticker.height ? { mediaWidth: sticker.width, mediaHeight: sticker.height } : {}) } : {}),
           ...(viewChoice ? { viewSettings: viewChoice } : {}),
           ...(reply ? { replyTo: { messageId: reply.id, senderName: chat?.participantNames?.[reply.senderId] || 'Reader', preview: reply.text.slice(0, 150) || reply.mediaType || 'Shared moment' } } : {}),
         };
@@ -894,12 +896,20 @@ function ConversationScreen() {
               title="Stickers"
               onPress={() => setPickerTab('stickers')}
             />
+            <Button
+              secondary
+              title="GIFs"
+              onPress={() => {
+                setEmoji(false);
+                setGifs(true);
+              }}
+            />
           </View>
           {pickerTab === 'stickers' ? (
             <StickerPicker
               uid={uid}
               pick={(url) => {
-                setSticker(url);
+                setSticker({ kind: 'sticker', url });
                 setEmoji(false);
                         }}
             />
@@ -1008,7 +1018,7 @@ function ConversationScreen() {
       )}
       {sticker && (
         <NativeSheet
-          title="A little more expression"
+          title={sticker.kind === 'gif' ? 'Send a GIF' : 'A little more expression'}
           close={
             busy
               ? () => {}
@@ -1018,12 +1028,12 @@ function ConversationScreen() {
           }
         >
           <Image
-            source={sticker}
+            source={sticker.url}
             style={{ height: 230 }}
             contentFit="contain"
           />
           <Button
-            title="Send sticker"
+            title={sticker.kind === 'gif' ? 'Send GIF' : 'Send sticker'}
             loading={busy}
             onPress={() => {
               void send();
@@ -1032,6 +1042,7 @@ function ConversationScreen() {
           {sendError && <Text style={{ color: c.danger }}>{sendError}</Text>}
         </NativeSheet>
       )}
+      {gifs && <GifPicker close={() => setGifs(false)} pick={(gif) => setSticker({ kind: 'gif', ...gif })} />}
       {viewer && <MediaViewer message={viewer} uid={uid} close={closeViewer} />}
       {settings && (
         <ThreadSettings conversation={chat} close={() => setSettings(false)} />

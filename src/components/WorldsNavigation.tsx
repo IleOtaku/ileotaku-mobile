@@ -11,6 +11,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useExperience } from '@/providers/Experience';
 import { setWorldsOpen } from '@/lib/worlds';
+import { useFeedModes } from '@/lib/feedModes';
 import { type Colors, useColors, fonts as f } from '@/lib/theme';
 import { MotionPressable, Reveal } from './Motion';
 import { Label, type } from './ui';
@@ -30,7 +31,7 @@ export function WorldsNavigation({ state, descriptors, emitter, navigateToTab }:
   const worlds = useMemo(() => createWorlds(c), [c]);
   const styles = useMemo(() => createStyles(c), [c]);
 
-  const [open, setOpen] = useState(false), [keyboard, setKeyboard] = useState(false);
+  const [open, setOpen] = useState(false), [keyboard, setKeyboard] = useState(false), { clear } = useFeedModes();
   const { reducedMotion } = useExperience(), insets = useSafeAreaInsets(), { height } = useWindowDimensions();
   const current = state.routes[state.index]?.name;
   const navigation = descriptors[state.routes[state.index]?.key ?? '']?.navigation;
@@ -52,7 +53,7 @@ export function WorldsNavigation({ state, descriptors, emitter, navigateToTab }:
   }
   const compact = height < 760;
   return <>
-    {!keyboard && <View pointerEvents="box-none" style={[styles.launcherPosition, { bottom: Math.max(insets.bottom, 12) + 14, right: Math.max(insets.right, 0) + 20 }]}>
+    {!keyboard && !clear && <View pointerEvents="box-none" style={[styles.launcherPosition, { bottom: Math.max(insets.bottom, 12) + 14, right: Math.max(insets.right, 0) + 20 }]}>
       <MotionPressable accessibilityLabel="Open IleOtaku worlds" accessibilityHint="Switch between Discover, Watch, Library and You, or open Clip Studio." accessibilityState={{ expanded: open }} aria-expanded={open} onPress={() => { Keyboard.dismiss(); setOpen(true); }} style={styles.launcher}>
         <LinearGradient pointerEvents="none" colors={['#352918', '#17120d', '#0c0a07']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
         <View pointerEvents="none" style={styles.launcherRing} /><BrandMark size={34} /><Text style={styles.launcherLabel}>Worlds</Text>
