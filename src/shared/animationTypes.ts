@@ -42,7 +42,15 @@ export interface AnimationEpisode {
   attribution: string;
   createdAt: string;
   reviewNote?: string;
+  /** What viewers play (the website strips videoUrl for them). Null for a paid, protected
+   * episode: ask /api/animation/playback for a signed, expiring link. */
+  playback?: { hls: string | null; file: string } | null;
+  /** Paid episodes: the price for this viewer and whether they may watch it. */
+  price?: number;
+  access?: PaidAccess;
+  protected?: boolean;
 }
+export type PaidAccess = 'free' | 'owner' | 'unlocked' | 'complimentary' | 'locked';
 export const VALID_RIGHTS: RightsBasis[] = [
   'original',
   'licensed',

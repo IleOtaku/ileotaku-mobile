@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Alert, ScrollView, Text, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { openBrowserAsync } from 'expo-web-browser';
@@ -15,6 +15,8 @@ import { useColors } from '@/lib/theme';
 import { MotionPressable, Reveal } from '@/components/Motion';
 import { NativeSheet } from '@/components/NativeSheet';
 import { AnimationPlayer } from '@/components/animation/AnimationPlayer';
+import { EpisodeUnlock } from '@/components/animation/EpisodeUnlock';
+import { coinsLabel, episodeLocked, episodeSource, needsSignedLink, paidEpisodeLink } from '@/lib/paidEpisodes';
 import { resumeAt, setInMyList, useScreenLibrary } from '@/lib/animationLibrary';
 import { useExperience } from '@/providers/Experience';
 import { Busy, Button, Field, Label, Notice, type } from '@/components/ui';
@@ -37,7 +39,19 @@ export default function AnimationDetail() {
     [reporting, setReporting] = useState(false),
     [reason, setReason] = useState(''),
     [busy, setBusy] = useState(false),
-    [error, setError] = useState('');
+    [error, setError] = useState(''),
+    [signed, setSigned] = useState<{ key: string; url?: string; error?: string }>({ key: '' });
+  // Paid episodes have a private video: fetch a signed link for the one on screen.
+  const current = load.data?.episodes.find((item) => item.id === (selected.scope === scope ? selected.id : library.progress[id]?.episodeId ?? '')) ?? load.data?.episodes[0];
+  const signedKey = current && needsSignedLink(current) ? `${scope}:${current.id}` : '';
+  useEffect(() => {
+    if (!signedKey || !current) return;
+    const controller = new AbortController();
+    paidEpisodeLink(id, current.id, controller.signal)
+      .then((url) => setSigned({ key: signedKey, url }))
+      .catch((e) => { if (!controller.signal.aborted) setSigned({ key: signedKey, error: readableError(e) }); });
+    return () => controller.abort();
+  }, [signedKey, id, current]);
   if (load.loading && !load.data) return <Busy />;
   if (!load.data)
     return (
@@ -63,8 +77,10 @@ export default function AnimationDetail() {
     setListBusy(true); haptic(inList ? undefined : 'success');
     try { await setInMyList(user.uid, id, !inList); } catch (e) { Alert.alert('Couldn’t update My List', readableError(e)); } finally { setListBusy(false); }
   }
-  const video = safeMediaUrl(episode?.videoUrl),
+  const locked = episodeLocked(episode);
+  const video = locked ? undefined : needsSignedLink(episode) ? (signed.key === `${scope}:${episode?.id}` ? signed.url : undefined) : episodeSource(episode),
     official = safeMediaUrl(episode?.officialUrl);
+  const waitingForLink = !!episode && needsSignedLink(episode) && !video;
   const openLink = (url: string) => {
     void openBrowserAsync(url).catch((e) =>
       Alert.alert('Link couldn’t open', readableError(e)),
@@ -100,9 +116,15 @@ export default function AnimationDetail() {
           By {series.creatorName}
         </Text>
       </Reveal>
-      {video && episode ? (
+      {locked && episode ? (
+        <EpisodeUnlock seriesId={id} episodeId={episode.id} price={episode.price ?? 0} unlocked={() => { void load.reload(); }} />
+      ) : waitingForLink ? (
+        signed.key === `${scope}:${episode?.id}` && signed.error
+          ? <Notice title="This episode couldn’t start." detail={signed.error} action="Try again" onAction={() => { setSigned({ key: '' }); void load.reload(); }} />
+          : <Busy />
+      ) : video && episode ? (
         <AnimationPlayer
-          key={`${scope}:${episode.id}`}
+          key={`${scope}:${episode.id}:${video}`}
           url={video}
           visible={!reporting}
           progress={user ? { uid: user.uid, seriesId: id, episodeId: episode.id, episodeNumber: episode.episodeNumber, startAt: resumeAt(seen?.episodes?.[episode.id]) } : undefined}
@@ -147,7 +169,7 @@ export default function AnimationDetail() {
               : `Episode ${episode.episodeNumber} · ${episode.title}`}
           </Text>
           <Text style={type.small}>
-            {episode.externalPlaylist ? 'Official playlist' : 'Free to watch'}
+            {episode.externalPlaylist ? 'Official playlist' : (episode.price ?? 0) > 0 ? (locked ? `${coinsLabel(episode.price ?? 0)} to unlock` : episode.access === 'owner' ? `Your paid episode · ${coinsLabel(episode.price ?? 0)}` : 'Unlocked') : 'Free to watch'}
           </Text>
         </View>
       )}
@@ -186,6 +208,7 @@ export default function AnimationDetail() {
               {item.episodeNumber > 0 ? `${item.episodeNumber}. ` : ''}
               {item.title}
             </Text>
+            {episodeLocked(item) && <Text testID="episode-price" style={[type.small, { color: c.gold }]}>🔒 {coinsLabel(item.price ?? 0)}</Text>}
             {seen?.episodes?.[item.id]?.done ? <Ionicons name="checkmark-circle" size={18} color={c.green} accessibilityLabel="Watched" /> : item.durationSeconds > 0 && (
               <Text style={type.small}>
                 {Math.ceil(item.durationSeconds / 60)}m
