@@ -22,6 +22,8 @@ function tools(store = new Map()) {
       'react-native': { Platform: { OS: 'android', Version: 34 } },
       './firebase': { firebase: () => ({ db: {} }) },
       './policy': { safeMediaUrl },
+      './api': { api: async () => ({}) },
+      '@/shared/boostConfig': load('src/shared/boostConfig.ts'),
     }),
   };
 }

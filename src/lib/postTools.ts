@@ -4,6 +4,8 @@ import { Asset, requestPermissionsAsync } from 'expo-media-library';
 import * as Sharing from 'expo-sharing';
 import { Platform } from 'react-native';
 import { firebase } from './firebase';
+import { api } from './api';
+import { BOOST_TIERS } from '@/shared/boostConfig';
 import { safeMediaUrl } from './policy';
 import type { CreatorPost } from '@/shared/webTypes';
 
@@ -81,4 +83,18 @@ export async function savePostMedia(post: CreatorPost, uid: string | undefined, 
     await Sharing.shareAsync(file.uri, { dialogTitle: 'Save or share this post' });
     return 'share';
   } finally { if (file.exists) file.delete(); }
+}
+
+export type BoostLevel = 1 | 2 | 3;
+/** Whether a post is being promoted right now (a boost with no expiry never ran out). */
+export function activeBoost(post: { boostLevel?: number; boostExpiresAt?: string | null }, now = Date.now()): { level: BoostLevel; until: string | null } | null {
+  const level = post.boostLevel;
+  if (level !== 1 && level !== 2 && level !== 3) return null;
+  if (post.boostExpiresAt && !(Date.parse(post.boostExpiresAt) > now)) return null;
+  return { level, until: post.boostExpiresAt ?? null };
+}
+/** The website's /api/coins/boost: spends Purchased Coins on the server, owner's posts only. */
+export async function boostPost(postId: string, level: BoostLevel) {
+  if (!BOOST_TIERS[level]) throw Error('Choose a boost.');
+  return api<{ success: true; balance: number }>('/api/coins/boost', { postId, level });
 }

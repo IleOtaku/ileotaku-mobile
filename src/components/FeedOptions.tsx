@@ -8,7 +8,8 @@ import { useExperience } from '@/providers/Experience';
 import { recordFeedSignal } from '@/lib/feedPreferences';
 import { hideFeedPost } from '@/lib/feedActions';
 import { saveSticker } from '@/lib/stickers';
-import { canDownloadPost, pinPost, postAnalytics, savePostMedia, unpinPost } from '@/lib/postTools';
+import { activeBoost, boostPost, canDownloadPost, pinPost, postAnalytics, savePostMedia, unpinPost, type BoostLevel } from '@/lib/postTools';
+import { BOOST_TIERS } from '@/shared/boostConfig';
 import { getFeedModes, setFeedModes, useFeedModes } from '@/lib/feedModes';
 import { gifStickerFromVideoUrl, stickerFromImageUrl, stillStickerFromVideoUrl } from '@/shared/postStickers';
 import { readableError, safeMediaUrl } from '@/lib/policy';
@@ -40,7 +41,7 @@ export function FeedOptions({ post, close, saved, onSave, speed, onSpeed, onFull
 }) {
   const c = useColors(), { haptic } = useExperience();
   const { user, profile } = useSession(), modes = useFeedModes();
-  const [busy, setBusy] = useState(''), [stats, setStats] = useState(false);
+  const [busy, setBusy] = useState(''), [stats, setStats] = useState(false), [boosting, setBoosting] = useState(false);
   const own = !!user && user.uid === post.uid, video = !!safeMediaUrl(post.videoUrl);
   const pinned = profile?.pinnedPosts?.includes(post.id) ?? false;
   const link = `https://ileotaku.com/feed/${encodeURIComponent(post.id)}`;
@@ -71,6 +72,23 @@ export function FeedOptions({ post, close, saved, onSave, speed, onSpeed, onFull
     });
   }
 
+
+  if (boosting) {
+    const balance = profile?.coins ?? 0, current = activeBoost(post);
+    return <NativeSheet title="Boost this post" close={busy ? () => {} : close}>
+      <Text style={type.body}>Spend Purchased Coins to lift this post in For You for a while. Your balance: {balance.toLocaleString()} coins.</Text>
+      {current && <Text style={type.small}>Already promoted ({BOOST_TIERS[current.level].label}){current.until ? ` until ${new Date(current.until).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}` : ''}. A new boost replaces it.</Text>}
+      {([1, 2, 3] as BoostLevel[]).map(level => {
+        const tier = BOOST_TIERS[level], affordable = balance >= tier.cost;
+        return <Pressable key={level} accessibilityRole="button" accessibilityLabel={`${tier.label}, ${tier.cost} coins`} disabled={!affordable || !!busy} onPress={() => { void run(tier.label, async () => { await boostPost(post.id, level); return `${tier.label} is on. This post gets ${tier.multiplier}× reach for ${tier.hours} hours.`; }); }} style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: 16, backgroundColor: pressed ? '#ffffff18' : '#ffffff0d', opacity: affordable ? 1 : 0.45 })}>
+          <Ionicons name="rocket-outline" size={20} color={c.gold} />
+          <View style={{ flex: 1 }}><Text style={{ fontFamily: f.semibold, fontSize: 14, color: c.text }}>{busy === tier.label ? `${tier.label}…` : tier.label}</Text><Text style={type.small}>{tier.multiplier}× reach for {tier.hours} hours</Text></View>
+          <Text style={{ fontFamily: f.semibold, fontSize: 14, color: c.gold }}>{tier.cost} coins</Text>
+        </Pressable>;
+      })}
+      {balance < BOOST_TIERS[1].cost && <Pressable accessibilityRole="button" onPress={() => { close(); router.push('/pricing'); }}><Text style={[type.small, { color: c.gold }]}>Get coins</Text></Pressable>}
+    </NativeSheet>;
+  }
 
   if (stats) {
     const a = postAnalytics(post);
@@ -103,11 +121,14 @@ export function FeedOptions({ post, close, saved, onSave, speed, onSpeed, onFull
     {canDownloadPost(post, user?.uid) && <Row busy={busy} icon="download-outline" title={video ? 'Save video' : 'Save photo'} onPress={() => { void run(video ? 'Save video' : 'Save photo', async () => (await savePostMedia(post, user?.uid, photoIndex)) === 'gallery' ? 'Saved to your gallery.' : undefined); }} />}
     {canDownloadPost(post, user?.uid) && (video || post.attachments.length > 0) && <Row busy={busy} icon="happy-outline" title="Make a sticker" onPress={() => sticker(false)} />}
     {canDownloadPost(post, user?.uid) && video && <Row busy={busy} icon="film-outline" title="Make a GIF sticker" onPress={() => sticker(true)} />}
+    {video && user && (own || post.disableDownloads !== true) && <Row busy={busy} icon="people-outline" title="Duet" onPress={() => { close(); router.push({ pathname: '/remix/[postId]', params: { postId: post.id, mode: 'duet' } }); }} />}
+    {video && user && (own || post.disableDownloads !== true) && <Row busy={busy} icon="cut-outline" title="Stitch" onPress={() => { close(); router.push({ pathname: '/remix/[postId]', params: { postId: post.id, mode: 'stitch' } }); }} />}
     <Row busy={busy} icon={saved ? 'bookmark' : 'bookmark-outline'} title={saved ? 'Remove from favourites' : 'Add to favourites'} onPress={() => { onSave(); close(); }} />
     <Row busy={busy} icon="link-outline" title="Copy link" onPress={() => { void run('Copy link', async () => { await Clipboard.setStringAsync(link); return 'Link copied.'; }); }} />
     <Row busy={busy} icon="paper-plane-outline" title="Share" onPress={() => more('share')} />
     {own ? <>
       <Row busy={busy} icon="bar-chart-outline" title="Post analytics" onPress={() => setStats(true)} />
+      <Row busy={busy} icon="rocket-outline" title={activeBoost(post) ? 'Promoted · boost again' : 'Boost this post'} onPress={() => setBoosting(true)} />
       <Row busy={busy} icon={pinned ? 'remove-circle-outline' : 'pin-outline'} title={pinned ? 'Unpin from profile' : 'Pin to profile'} onPress={() => { void run(pinned ? 'Unpin from profile' : 'Pin to profile', async () => { if (pinned) { await unpinPost(user!.uid, post.id); return 'Unpinned from your profile.'; } await pinPost(user!.uid, post.id); return 'Pinned to your profile.'; }); }} />
       <Row busy={busy} icon="create-outline" title="Edit caption" onPress={() => more('edit')} />
       <Row busy={busy} icon="ellipsis-horizontal-circle-outline" title="More actions" onPress={() => more('menu')} />

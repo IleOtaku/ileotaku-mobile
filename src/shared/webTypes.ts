@@ -250,6 +250,8 @@ export interface UserProfile {
      * reads as true) so a creator who never visits this setting is still protected; an explicit
      * `false` lets people download the clean original. */
     videoWatermark?: boolean;
+    /** Whether others may Duet or Stitch your videos. Unset follows "Prevent downloads". */
+    allowRemix?: boolean;
   };
 
   createdAt: string;
@@ -1426,6 +1428,15 @@ export interface CreatorPost {
   /** Set by the tagged series' creator via "Feature this fan art" — shows a ⭐ badge and sorts to
    * the top of that series' Fan Art tab. */
   isFeaturedFanArt?: boolean;
+  /** Set on a Duet or Stitch: the post it remixes. */
+  remixOf?: RemixOf;
+}
+
+export interface RemixOf {
+  type: "duet" | "stitch";
+  postId: string;
+  uid: string;
+  handle?: string | null;
 }
 
 /* ---------------------------- Feed post comments ---------------------------- */
