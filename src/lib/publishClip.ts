@@ -2,7 +2,6 @@ import { collection, doc, getDocs, limit, orderBy, query, runTransaction, where 
 import { firebase } from './firebase';
 import { clipDelivery, validDraftId, type ClipDraft } from './studio';
 import { cloudName } from './clipMedia';
-import { calculateForYouScore } from '@/shared/forYouScore';
 import { isConsistentPoster, reachTierOf } from '@/shared/feedAlgorithm';
 import type { UserProfile } from '@/shared/webTypes';
 
@@ -53,7 +52,7 @@ export async function publishVideo(uid: string, input: VideoPost) {
       isDraft: false, forYouEligible: true, boostLevel: 0 as const, createdAt,
       reachConsistent: isConsistentPoster(reachTierOf(profile), dates),
     };
-    tx.set(ref, { ...post, boostExpiresAt: null, forYouScore: calculateForYouScore(post) });
+    tx.set(ref, { ...post, boostExpiresAt: null, forYouScore: 0 });
   });
   return draft.id;
 }

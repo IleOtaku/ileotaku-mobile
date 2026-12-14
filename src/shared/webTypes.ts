@@ -1343,6 +1343,8 @@ export interface CreatorPost {
   videoCoverUrl?: string;
   /** Seconds. */
   videoDuration?: number;
+  /** Creator marked the video "Made with AI": it shows in AI Shorts and always carries the label. */
+  aiGenerated?: boolean;
   /** Native source short-edge dimensions (used to avoid advertising artificial 4K). */
   videoSourceShortEdge?: number;
   videoResolution?: "480p" | "720p" | "1080p" | "2k" | "4k";
