@@ -17,6 +17,7 @@ function fixture() {
     async setRemoteDescription(value) { this.remoteDescription = value; }
     async addIceCandidate(value) { assert.ok(this.remoteDescription, 'ICE must wait for the remote description'); this.ice.push(value); }
     addTrack() {} close() { this.closed = true; }
+    createDataChannel(label, init) { this.channel = { label, init, readyState: 'connecting', sent: [], send(value) { this.sent.push(JSON.parse(value)); }, close() { this.readyState = 'closed'; } }; return this.channel; }
   }
   let openMedia = async () => { const stream = new Stream(), track = { id: 'microphone', kind: 'audio', enabled: true, stopped: false, stop() { this.stopped = true; } }; tracks.push(track); stream.addTrack(track); return stream; };
   const firestore = {
@@ -65,3 +66,32 @@ test('Mute and native audio routing work independently and ending disposes all l
   await engine.end(); assert.equal(f.data.get('calls/test-call').status, 'ended'); assert.ok(f.peers[0].closed); assert.ok([...f.listeners.values()].every(listeners => listeners.size === 0)); assert.equal(f.messages.length, 1, 'A local hangup must retain its call summary after listeners are removed');
 });
 test('Recording and calling hold exclusive audio ownership; a stale release cannot clear a newer owner', () => { const { claimAudio, audioActivity } = load('src/lib/audioActivity.ts'); const release = claimAudio('recording'); assert.throws(() => claimAudio('call'), /voice note/); release(); const call = claimAudio('call'); release(); assert.equal(audioActivity(), 'call'); call(); assert.equal(audioActivity(), undefined); });
+
+test('Video calls interoperate with the website: kind is written, camera state is shared, and the remote camera state is followed', async () => {
+  const f = fixture();
+  f.setOpenMedia(async () => {
+    const stream = { tracks: [], getTracks() { return this.tracks; }, getAudioTracks() { return this.tracks.filter(x => x.kind === 'audio'); }, getVideoTracks() { return this.tracks.filter(x => x.kind === 'video'); }, toURL: () => 'stream://local' };
+    for (const kind of ['audio', 'video']) { const track = { id: kind, kind, enabled: true, stopped: false, stop() { this.stopped = true; } }; f.tracks.push(track); stream.tracks.push(track); }
+    return stream;
+  });
+  const engine = f.module.createCallEngine({ ...f.options, mode: 'video' }); await engine.open();
+  const call = f.data.get('calls/test-call');
+  assert.equal(call.kind, 'video', 'the website reads kind'); assert.equal(call.mode, 'video');
+  const channel = f.peers[0].channel;
+  assert.equal(channel.label, 'control'); assert.deepEqual({ ...channel.init }, { negotiated: true, id: 0 }, 'must match the website\'s negotiated channel');
+  channel.readyState = 'open'; channel.onopen();
+  assert.deepEqual({ ...channel.sent.at(-1) }, { t: 'state', camera: true, muted: false });
+  engine.camera(false); assert.deepEqual({ ...channel.sent.at(-1) }, { t: 'state', camera: false, muted: false });
+  await engine.mute(true); assert.deepEqual({ ...channel.sent.at(-1) }, { t: 'state', camera: false, muted: true });
+  channel.onmessage({ data: JSON.stringify({ t: 'state', camera: false, muted: false }) });
+  assert.ok(f.updates.some(update => update.remoteCameraOff === true));
+  channel.onmessage({ data: JSON.stringify({ t: 'state', camera: true }) });
+  assert.equal(f.updates.filter(update => 'remoteCameraOff' in update).at(-1).remoteCameraOff, false);
+  channel.onmessage({ data: 'not json' });
+  await engine.dispose(); assert.equal(channel.readyState, 'closed');
+});
+test('A call placed from the website rings as video in the app', () => {
+  const { callMode } = load('src/lib/callTypes.ts', { '@/shared/webTypes': {} });
+  assert.equal(callMode({ kind: 'video' }), 'video'); assert.equal(callMode({ mode: 'video' }), 'video');
+  assert.equal(callMode({ kind: 'voice' }), 'audio'); assert.equal(callMode({}), 'audio'); assert.equal(callMode(undefined), 'audio');
+});

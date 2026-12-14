@@ -41,6 +41,7 @@ import { conversationTitle, clock } from "@/lib/messagePresentation";
 import { readableError } from "@/lib/policy";
 import { createCallEngine, callPermission } from "@/lib/callEngine";
 import {
+  callMode,
   freshDirectCall,
   type CallEngine,
   type CallUpdate,
@@ -124,6 +125,7 @@ function ScopedCalling({ children }: PropsWithChildren) {
       incoming.some((call) => freshDirectCall(call, now)) ||
       groups.some((call) => isGroupCallLive(call, now));
   }, [session, incoming, groups, now]);
+  const autoPaused = useRef(false);
   const current = useRef<LiveCall | null>(null),
     mounted = useRef(true),
     stopRef = useRef<(leave?: boolean) => Promise<void>>(async () => {});
@@ -139,13 +141,20 @@ function ScopedCalling({ children }: PropsWithChildren) {
       }, 1000),
       app = AppState.addEventListener("change", (value) => {
         setForeground(value === "active");
-        if (value !== "active" && current.current?.session.mode === "video") {
-          current.current.engine?.camera(false);
-          current.current.session = {
-            ...current.current.session,
-            cameraOff: true,
-          };
-          setSession(current.current.session);
+        const live = current.current;
+        if (!live || live.session.mode !== "video") return;
+        // Android briefly backgrounds the app for the camera permission prompt and the notification
+        // shade, so only pause a camera that was on, and switch it back on when the app returns.
+        if (value === "background" && !live.session.cameraOff) {
+          live.engine?.camera(false);
+          autoPaused.current = true;
+          live.session = { ...live.session, cameraOff: true };
+          setSession(live.session);
+        } else if (value === "active" && autoPaused.current) {
+          autoPaused.current = false;
+          live.engine?.camera(true);
+          live.session = { ...live.session, cameraOff: false };
+          setSession(live.session);
         }
       });
     if (!uid)
@@ -355,7 +364,7 @@ function ScopedCalling({ children }: PropsWithChildren) {
         throw Error("This conversation is no longer available.");
       await launch(
         { ...row.data(), id: row.id } as Conversation,
-        ringingDirect?.mode || "audio",
+        ringingDirect ? callMode(ringingDirect) : "audio",
         ringingDirect,
         ringingDirect ? undefined : ringingGroup,
       );
@@ -421,6 +430,8 @@ function ScopedCalling({ children }: PropsWithChildren) {
     }
   }
   const ended = session?.status === "ended";
+  // The website says when its camera is off; hide the black video box and show the avatar then.
+  const showRemoteVideo = !!session?.remoteVideo && !session.remoteCameraOff;
   return (
     <Context.Provider
       value={{ session, groups, start, show: () => setMinimized(false) }}
@@ -436,7 +447,7 @@ function ScopedCalling({ children }: PropsWithChildren) {
             "An IleOtaku member"
           }
           group={!!ringingGroup && !ringingDirect}
-          video={ringingDirect?.mode === "video"}
+          video={callMode(ringingDirect) === "video"}
           answer={() => {
             void answer();
           }}
@@ -509,15 +520,16 @@ function ScopedCalling({ children }: PropsWithChildren) {
                   </Pressable>
                 )}
               </View>
-              {session.remoteVideo && (
+              {showRemoteVideo && (
                 <CallVideo
-                  url={session.remoteVideo}
+                  url={session.remoteVideo!}
+                  zOrder={0}
                   style={{ flex: 1, borderRadius: 24, minHeight: 200 }}
                 />
               )}
               <View
                 style={{
-                  flex: session.remoteVideo ? 0 : 1,
+                  flex: showRemoteVideo ? 0 : 1,
                   alignItems: "center",
                   justifyContent: "center",
                   gap: 18,
@@ -562,10 +574,11 @@ function ScopedCalling({ children }: PropsWithChildren) {
                   </Text>
                 )}
               </View>
-              {session.localVideo && (
+              {session.localVideo && !session.cameraOff && (
                 <CallVideo
                   url={session.localVideo}
                   mirror
+                  zOrder={1}
                   style={{
                     position: "absolute",
                     top: 90,
@@ -573,7 +586,6 @@ function ScopedCalling({ children }: PropsWithChildren) {
                     height: 150,
                     width: 110,
                     borderRadius: 20,
-                    opacity: session.cameraOff ? 0 : 1,
                   }}
                 />
               )}
@@ -651,6 +663,7 @@ function ScopedCalling({ children }: PropsWithChildren) {
                         label={session.cameraOff ? "Camera on" : "Camera off"}
                         icon="videocam"
                         onPress={() => {
+                          autoPaused.current = false;
                           current.current?.engine?.camera(session.cameraOff);
                           patch({ cameraOff: !session.cameraOff });
                         }}
