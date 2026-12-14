@@ -118,10 +118,10 @@ test('Unprepared, banned, switched-account and conflicting-ID publishes never wr
 test('Native uploads send a multipart file with cancellation/progress and reject untrusted or failed responses', async () => {
   const state = { body: { resource_type: 'video', secure_url: uploaded.url, public_id: uploaded.publicId, ...uploaded }, status: 200, released: 0 }; let options, destination;
   class File { get size() { return 5000; } createUploadTask(url, opts) { options = opts; destination = url; return { uploadAsync: async () => { opts.onProgress({ bytesSent: 2500, totalBytes: 5000 }); if (opts.signal.aborted) throw Error('aborted'); return { status: state.status, body: JSON.stringify(state.body) }; }, release: () => state.released++ }; } }
-  const media = load('src/lib/clipMedia.ts', { 'expo-file-system': { File, UploadType: { MULTIPART: 1 } }, 'expo-sharing': {}, '../../config/media.public.json': { cloudName: 'otja4ste', uploadPreset: 'ileotaku_uploads' }, './studio': studio }, { process: { env: {} } });
+  const media = load('src/lib/clipMedia.ts', { 'expo-file-system': { File, UploadType: { MULTIPART: 1 } }, 'expo-sharing': {}, '../../config/media.public.json': { cloudName: 'otja4ste', uploadPreset: 'ileotaku_uploads' }, './studio': studio, './uploadGrant': { signedUpload: async (folder, resourceType, cloud) => ({ cloud, parameters: { api_key: 'k', timestamp: '1', signature: 'sig', folder } }) } }, { process: { env: {} } });
   const controller = new AbortController(), progress = [];
   const result = await media.uploadClip('alice', draft().source, controller.signal, value => progress.push(value));
-  assert.equal(result.publicId, uploaded.publicId); assert.deepEqual(progress, [50]); assert.equal(options.signal, controller.signal); assert.equal(options.parameters.folder, 'feed/videos/alice'); assert.match(destination, /^https:\/\/api.cloudinary.com\//);
+  assert.equal(result.publicId, uploaded.publicId); assert.deepEqual(progress, [50]); assert.equal(options.signal, controller.signal); assert.equal(options.parameters.folder, 'feed/videos/alice'); assert.equal(options.parameters.signature, 'sig'); assert.equal(options.parameters.upload_preset, undefined); assert.match(destination, /^https:\/\/api.cloudinary.com\//);
   state.body.secure_url = 'https://evil.example/clip.mp4'; await assert.rejects(media.uploadClip('alice', draft().source, controller.signal, () => {}));
   state.status = 400; state.body = { error: { message: 'Upload refused' } }; await assert.rejects(media.uploadClip('alice', draft().source, controller.signal, () => {}), /Upload refused/);
   controller.abort(); await assert.rejects(media.uploadClip('alice', draft().source, controller.signal, () => {}), /aborted/); assert.equal(state.released, 4);
@@ -144,7 +144,7 @@ test('Interrupted native renders remove partial files and always release their t
     delete() { files.delete(this.uri); }
     static createDownloadTask(url, file, opts) { destination = file; options = opts; return { downloadAsync: async () => { files.set(file.uri, 50); if (state.fail || opts.signal.aborted) throw Error('Interrupted'); opts.onProgress({ bytesWritten: 50, totalBytes: 50 }); return file; }, release: () => state.released++ }; }
   }
-  const media = load('src/lib/clipMedia.ts', { 'expo-file-system': { File, Directory, Paths: { cache: 'file:///cache' } }, 'expo-sharing': {}, '../../config/media.public.json': { cloudName: 'otja4ste', uploadPreset: 'ileotaku_uploads' }, './studio': studio }, { process: { env: {} } });
+  const media = load('src/lib/clipMedia.ts', { 'expo-file-system': { File, Directory, Paths: { cache: 'file:///cache' } }, 'expo-sharing': {}, '../../config/media.public.json': { cloudName: 'otja4ste', uploadPreset: 'ileotaku_uploads' }, './studio': studio, './uploadGrant': { signedUpload: async (folder, resourceType, cloud) => ({ cloud, parameters: { api_key: 'k', timestamp: '1', signature: 'sig', folder } }) } }, { process: { env: {} } });
   const controller = new AbortController(), progress = [];
   const result = await media.renderClip('alice', draft().id, uploaded, draft().edits, controller.signal, value => progress.push(value));
   assert.ok(result.uri.startsWith('file:///cache/rendered-clips/alice/')); assert.equal(result.duration, 3); assert.deepEqual(progress, [100]); assert.equal(options.signal, controller.signal);

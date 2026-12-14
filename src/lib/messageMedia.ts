@@ -1,6 +1,7 @@
 import { File, UploadType } from 'expo-file-system';
 import media from '../../config/media.public.json';
 import { api } from './api';
+import { signedUpload } from './uploadGrant';
 import { safeMediaUrl } from './policy';
 import type { DMMessage } from '@/shared/webTypes';
 export interface MessageAttachment {
@@ -67,6 +68,21 @@ export async function uploadMessageAttachment(
       !/^[\w-]+$/.test(grant.cloud))
   )
     throw Error('Private media permission was denied.');
+  const folder =
+    conversationId === 'stories'
+      ? `stories/${uid}`
+      : conversationId === 'avatars'
+        ? `avatars/${uid}`
+        : conversationId === 'feed'
+          ? `feed/images/${uid}`
+          : conversationId === 'covers'
+            ? `covers/${uid}`
+            : conversationId === 'stickers'
+              ? `stickers/${uid}`
+              : `dms/${conversationId}/${uid}`;
+  const signed = grant
+    ? null
+    : await signedUpload(folder, resourceType, media.cloudName, signal);
   const parameters: Record<string, string> = grant
     ? {
         api_key: grant.apiKey,
@@ -76,21 +92,7 @@ export async function uploadMessageAttachment(
         type: 'authenticated',
         overwrite: 'false',
       }
-    : {
-        upload_preset: media.uploadPreset,
-        folder:
-          conversationId === 'stories'
-            ? `stories/${uid}`
-            : conversationId === 'avatars'
-              ? `avatars/${uid}`
-              : conversationId === 'feed'
-            ? `feed/images/${uid}`
-            : conversationId === 'covers'
-              ? `covers/${uid}`
-              : conversationId === 'stickers'
-                ? `stickers/${uid}`
-                : `dms/${conversationId}/${uid}`,
-      };
+    : signed!.parameters;
   const task = file.createUploadTask(
     `https://api.cloudinary.com/v1_1/${grant?.cloud ?? media.cloudName}/${resourceType}/upload`,
     {
