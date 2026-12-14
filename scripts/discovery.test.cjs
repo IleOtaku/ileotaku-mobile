@@ -107,3 +107,9 @@ test('Animations resume where you left off, but not at the credits or the first 
   assert.equal(lib.resumeAt({ p: 600, d: 1200, at: 1, done: true }), 0);
   assert.equal(lib.resumeAt(undefined), 0);
 });
+
+test('Paid series parts have no public video, so their tile uses the saved cover', () => {
+  const lib = discovery();
+  assert.equal(lib.postThumbnail({ attachments: [], videoUrl: undefined, videoCoverUrl: 'https://res.cloudinary.com/x/image/upload/paid-covers/u/p.jpg' }), 'https://res.cloudinary.com/x/image/upload/paid-covers/u/p.jpg');
+  assert.equal(lib.postThumbnail({ attachments: [], videoUrl: undefined, videoCoverUrl: 'http://insecure/c.jpg' }), undefined);
+});
