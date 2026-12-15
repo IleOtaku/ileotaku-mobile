@@ -1,12 +1,12 @@
 import { exportableMessage, exportSharedMessage } from '@/lib/messageExport';
-import { Alert , AppState, Modal, Text, View } from 'react-native';
+import { Alert , AppState, Modal, ScrollView, Text, View } from 'react-native';
 import { VoicePlayer } from './VoicePlayer';
 import { useEffect, useState } from 'react';
 import { Image } from 'expo-image';
 import { usePreventScreenCapture } from 'expo-screen-capture';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { openBrowserAsync } from 'expo-web-browser';
-import { openPrivateMessage } from '@/lib/messageMedia';
+import { openPrivateMessage, openPrivateText } from '@/lib/messageMedia';
 import {
   isMessageViewable,
   markViewOnceExpired,
@@ -33,7 +33,8 @@ export function MediaViewer({
   const [urls, setUrls] = useState<string[]>([]),
     [index, setIndex] = useState(0),
     [error, setError] = useState(''),
-    [loading, setLoading] = useState(true);
+    [loading, setLoading] = useState(true),
+    [words, setWords] = useState<string | null>(null);
   useEffect(() => {
     let mounted = true,
       consumed = false,
@@ -50,7 +51,12 @@ export function MediaViewer({
           !isMessageViewable(message, uid)
         )
           throw Error('This moment has expired.');
-        if (message.privateMedia?.length) {
+        if (message.privateText) {
+          const opened = await openPrivateText(message.conversationId, message.id);
+          consumed = true;
+          if (opened.expiresAt) serverDeadline = Date.parse(opened.expiresAt);
+          if (mounted) setWords(opened.text);
+        } else if (message.privateMedia?.length) {
           const opened = await openPrivateMessage(
             message.conversationId,
             message.id,
@@ -150,6 +156,12 @@ export function MediaViewer({
         </View>
         {loading ? (
           <Busy />
+        ) : words !== null && !error ? (
+          <ScrollView contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', padding: 28 }}>
+            <Text selectable={false} style={[type.body, { fontSize: 20, lineHeight: 30, textAlign: 'center' }]}>
+              {words}
+            </Text>
+          </ScrollView>
         ) : error || !uri ? (
           <View style={{ padding: 30 }}>
             <Text style={type.body}>

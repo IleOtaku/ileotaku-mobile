@@ -167,3 +167,11 @@ export function openPrivateMessage(conversationId: string, messageId: string) {
     { conversationId, messageId },
   );
 }
+
+/** View-once text: stored where no client can read it, opened only through the view rule. */
+export function storePrivateText(conversationId: string, messageId: string, text: string) {
+  return api<{ success: true }>('/api/dms/private-text', { conversationId, messageId, text });
+}
+export function openPrivateText(conversationId: string, messageId: string) {
+  return api<{ text: string; expiresAt?: string }>('/api/dms/private-text/open', { conversationId, messageId });
+}

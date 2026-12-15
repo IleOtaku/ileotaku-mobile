@@ -47,9 +47,11 @@ function mediaPreviewLabel(
         sharedMangaId?: string;
         sharedPostId?: string;
         viewSettings?: DMMessage['viewSettings'];
+        privateText?: boolean;
       }
     | undefined,
 ): string {
+  if (options?.privateText) return '👁 Message';
   if (options?.sharedMangaId) return '📖 Shared a manga';
   if (options?.sharedPostId) return '📤 Shared a post';
   // View-once/expiry media never reveals what it is in the conversation list — just that it's
@@ -177,6 +179,8 @@ export interface SendDMOptions {
   /** View-once/timed/multi-view/daily — see ViewSettingsPicker and DMMessage's own doc comment.
    * Media/voice notes only; `viewCount` is always sent as 0 (nobody's opened it yet). */
   viewSettings?: DMMessage['viewSettings'];
+  /** View-once text: the words were stored with storePrivateText first; `text` must be empty. */
+  privateText?: boolean;
   /** Set by ForwardMessageModal — see DMMessage.forwardedFrom's own doc comment. */
   forwardedFrom?: DMMessage['forwardedFrom'];
 }
@@ -226,7 +230,10 @@ export async function sendDM(
     throw new Error('Sign in again to send this message.');
   if (clientMessageId && !/^[A-Za-z0-9_-]{1,100}$/.test(clientMessageId))
     throw new Error('Invalid message draft.');
+  if (options?.privateText && (trimmed || !options.viewSettings || options.mediaType))
+    throw new Error('Invalid view-once message.');
   const hasAttachment = !!(
+    options?.privateText ||
     options?.mediaType ||
     options?.sharedMangaId ||
     options?.sharedPostId

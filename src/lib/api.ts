@@ -4,7 +4,7 @@ import { apiUrl } from './policy';
 export class ApiError extends Error {
   constructor(public status: number, message: string) { super(message); }
 }
-export async function api<T>(path: string, body?: unknown, authenticated = true, signal?: AbortSignal, mutationMethod: 'POST' | 'PATCH' = 'POST'): Promise<T> {
+export async function api<T>(path: string, body?: unknown, authenticated = true, signal?: AbortSignal, mutationMethod: 'POST' | 'PATCH' | 'DELETE' = 'POST'): Promise<T> {
   const url = apiUrl(path, API_ORIGIN);
   const user = firebaseReady ? firebase().auth.currentUser : null;
   if (authenticated && !user) throw new ApiError(401, 'Sign in to continue.');

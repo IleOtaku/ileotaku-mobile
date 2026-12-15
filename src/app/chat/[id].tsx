@@ -78,6 +78,9 @@ import { AttachmentPreview } from '@/components/messages/AttachmentPreview';
 import { MediaViewer } from '@/components/messages/MediaViewer';
 import { ThreadSettings } from '@/components/messages/ThreadSettings';
 import { ShareToChat } from '@/components/messages/ShareToChat';
+import { SendOptions } from '@/components/messages/SendOptions';
+import { cancelScheduled, formatSendTime, listScheduled, releaseScheduled, scheduleMessage, type ScheduledItem } from '@/lib/scheduledMessages';
+import { viewChoiceLabel } from '@/lib/viewControls';
 const EMOJIS = [
   '❤️',
   '🔥',
@@ -150,7 +153,11 @@ function ConversationScreen() {
     [searchOpen, setSearchOpen] = useState(false),
     [search, setSearch] = useState(''),
     [atBottom, setAtBottom] = useState(true),
-    [presence, setPresence] = useState({ online: false, at: 0 });
+    [presence, setPresence] = useState({ online: false, at: 0 }),
+    [sendOptions, setSendOptions] = useState(false),
+    [scheduled, setScheduled] = useState<ScheduledItem[]>([]),
+    [scheduledOpen, setScheduledOpen] = useState(false),
+    [scheduledBusy, setScheduledBusy] = useState('');
   const list = useRef<FlatList<DMMessage>>(null),
     input = useRef<React.ComponentRef<typeof TextInput>>(null),
     typingTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined),
@@ -251,6 +258,15 @@ function ConversationScreen() {
   const other = chat?.participants.find((person) => person !== uid),
     newest = data.messages[0]?.id;
   useEffect(() => { if (other && chat?.type !== 'group') return subscribePresence(other, setPresence); }, [other, chat?.type]);
+  const refreshScheduled = useCallback((signal?: AbortSignal) => {
+    if (!uid) return;
+    void listScheduled(id, signal).then(setScheduled).catch(() => {});
+  }, [id, uid]);
+  useEffect(() => {
+    const controller = new AbortController();
+    refreshScheduled(controller.signal);
+    return () => controller.abort();
+  }, [refreshScheduled]);
   useEffect(() => {
     if (!uid || !other || chat?.type === 'group') {
       return;
@@ -336,7 +352,9 @@ function ConversationScreen() {
         const options: SendDMOptions = {
           ...(sticker ? { mediaType: sticker.kind, mediaUrl: sticker.url, ...(sticker.width && sticker.height ? { mediaWidth: sticker.width, mediaHeight: sticker.height } : {}) } : {}),
           ...(viewChoice ? { viewSettings: viewChoice } : {}),
-          ...(reply ? { replyTo: { messageId: reply.id, senderName: chat?.participantNames?.[reply.senderId] || 'Reader', preview: reply.text.slice(0, 150) || reply.mediaType || 'Shared moment' } } : {}),
+          // View-once text: no attachment, so the words themselves are what's protected.
+          ...(viewChoice && !attachment && !sticker ? { privateText: true } : {}),
+          ...(reply ? { replyTo: { messageId: reply.id, senderName: chat?.participantNames?.[reply.senderId] || 'Reader', preview: reply.privateText ? 'Private message' : reply.text.slice(0, 150) || reply.mediaType || 'Shared moment' } } : {}),
         };
         // Enqueue synchronously; disk persistence, upload and server validation run behind the bubble.
         outbox.enqueue({ id: draftId.current, conversationId: id, senderId: uid, text: text.trim(), options, ...(attachment ? { attachment } : {}), createdAt: new Date().toISOString() });
@@ -350,6 +368,27 @@ function ConversationScreen() {
       void setTyping(id, uid, false).catch(() => {});
     } catch (error) { setSendError(readableError(error)); }
     finally { lock.current = false; setBusy(false); }
+  }
+  async function scheduleText(at: Date) {
+    if (!uid || !text.trim()) return;
+    const item = await scheduleMessage(id, text.trim(), at, viewChoice);
+    setScheduled(items => [...items, item].sort((a, b) => a.sendAt.localeCompare(b.sendAt)));
+    setText(''); setReply(null); setViewChoice(undefined); setSendOptions(false);
+    draftId.current = randomUUID();
+    haptic();
+    void AsyncStorage.removeItem(key).catch(() => {});
+    void setTyping(id, uid, false).catch(() => {});
+  }
+  async function scheduledAction(item: ScheduledItem, action: 'send' | 'cancel') {
+    if (scheduledBusy) return;
+    setScheduledBusy(item.id);
+    try {
+      if (action === 'send') await releaseScheduled(item.id);
+      else await cancelScheduled(item.id);
+      setScheduled(items => items.filter(row => row.id !== item.id));
+      if (action === 'send') DeviceEventEmitter.emit('ileotaku:sound', 'outgoing');
+    } catch (error) { Alert.alert(action === 'send' ? 'Message not sent' : 'Couldn’t cancel', readableError(error)); refreshScheduled(); }
+    finally { setScheduledBusy(''); }
   }
   async function pick(kind: 'gallery' | 'file' | 'camera-photo' | 'camera-video') {
     setAttachMenu(false);
@@ -709,6 +748,23 @@ function ConversationScreen() {
             {sendError || outbox.error || data.error}
           </Text>
         ) : null}
+        {(scheduled.length > 0 || (viewChoice && !attachment)) && !blocked && !unavailable ? (
+          <View style={{ flexDirection: 'row', gap: 8, paddingHorizontal: 16, paddingTop: 6 }}>
+            {scheduled.length > 0 && (
+              <MotionPressable accessibilityLabel={`${scheduled.length} scheduled ${scheduled.length === 1 ? 'message' : 'messages'}. Open to send early or cancel.`} onPress={() => setScheduledOpen(true)} style={s.pill}>
+                <Ionicons name="time-outline" size={14} color={c.gold} />
+                <Text style={s.pillText}>{scheduled.length} scheduled</Text>
+              </MotionPressable>
+            )}
+            {viewChoice && !attachment && (
+              <MotionPressable accessibilityLabel={`Next message: ${viewChoiceLabel(viewChoice)}. Tap to send normally.`} onPress={() => setViewChoice(undefined)} style={s.pill}>
+                <Ionicons name="eye-outline" size={14} color={c.gold} />
+                <Text style={s.pillText}>{viewChoiceLabel(viewChoice)}</Text>
+                <Ionicons name="close" size={13} color={c.muted} />
+              </MotionPressable>
+            )}
+          </View>
+        ) : null}
         {blocked || unavailable || awaiting ? (
           <View style={{ padding: 20 }}>
             <Text style={[type.small, { textAlign: 'center' }]}>
@@ -756,7 +812,7 @@ function ConversationScreen() {
               >
                 <Ionicons name="happy-outline" size={23} color={c.muted} />
               </MotionPressable>
-              {!!text.trim() && <MotionPressable accessibilityLabel="Send message" disabled={busy || capturing} onPress={() => { void send(); }} style={[s.send, { opacity: busy ? .5 : 1 }]}><Ionicons name="arrow-up" color={c.bg} size={23} /></MotionPressable>}
+              {!!text.trim() && <MotionPressable accessibilityLabel={viewChoice ? 'Send view-once message' : 'Send message'} accessibilityHint={editing ? undefined : 'Hold to schedule or send as view once'} disabled={busy || capturing} onPress={() => { void send(); }} onLongPress={editing || sticker ? undefined : () => { haptic(); setSendOptions(true); }} delayLongPress={320} style={[s.send, { opacity: busy ? .5 : 1 }]}><Ionicons name="arrow-up" color={c.bg} size={23} /></MotionPressable>}
               <VoiceRecorder ref={voice} hidden={!!text.trim()} disabled={busy} capturing={setCapturing} ready={value => { setAttachment(value); setViewChoice(undefined); setSendError(''); }} />
             </LinearGradient>
           </View>
@@ -982,6 +1038,36 @@ function ConversationScreen() {
           />
         </NativeSheet>
       )}
+      {sendOptions && (
+        <SendOptions
+          text={text.trim()}
+          platinum={hasPlatinum(profile)}
+          viewChoice={attachment ? undefined : viewChoice}
+          setViewChoice={setViewChoice}
+          busy={busy}
+          sendNow={() => { setSendOptions(false); void send(); }}
+          schedule={scheduleText}
+          close={() => setSendOptions(false)}
+        />
+      )}
+      {scheduledOpen && (
+        <NativeSheet title="Scheduled" close={() => setScheduledOpen(false)}>
+          {scheduled.length === 0 && <Text style={type.small}>Nothing scheduled in this chat.</Text>}
+          {scheduled.map(item => (
+            <View key={item.id} style={{ gap: 8, padding: 14, borderRadius: 16, borderWidth: 1, borderColor: item.status === 'failed' ? c.danger : c.border }}>
+              <Text style={[type.small, { color: item.status === 'failed' ? c.danger : c.gold }]}>
+                {item.status === 'failed' ? `Not sent · ${item.failure || 'try again'}` : formatSendTime(item.sendAt)}
+                {item.viewSettings ? ` · ${viewChoiceLabel(item.viewSettings)}` : ''}
+              </Text>
+              <Text numberOfLines={4} style={[type.body, { color: c.text }]}>{item.text}</Text>
+              <View style={{ flexDirection: 'row', gap: 10 }}>
+                <Button secondary title={item.status === 'failed' ? 'Try again now' : 'Send now'} loading={scheduledBusy === item.id} disabled={!!scheduledBusy} onPress={() => { void scheduledAction(item, 'send'); }} style={{ flex: 1 }} />
+                <Button secondary title={item.status === 'failed' ? 'Remove' : 'Cancel'} disabled={!!scheduledBusy} onPress={() => { void scheduledAction(item, 'cancel'); }} style={{ flex: 1 }} />
+              </View>
+            </View>
+          ))}
+        </NativeSheet>
+      )}
       {attachment && (
         <NativeSheet
           title="Your moment, ready?"
@@ -1078,6 +1164,8 @@ const createS = (c: Colors) => StyleSheet.create({
     fontFamily: f.body,
   },
   composerWrap: { paddingHorizontal: 12, paddingTop: 9, paddingBottom: 9 },
+  pill: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 7, borderRadius: 999, borderWidth: 1, borderColor: c.border, backgroundColor: c.surface },
+  pillText: { fontFamily: f.semibold, fontSize: 11, color: c.goldLight },
   composer: {
     flexDirection: 'row',
     alignItems: 'center',

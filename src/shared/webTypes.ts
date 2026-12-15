@@ -1176,6 +1176,9 @@ export interface DMMessage {
   mediaUrl?: string;
   /** Authenticated Cloudinary assets for newly sent view-once photos/videos. No public URLs. */
   privateMedia?: { publicId: string; resourceType: "image" | "video"; format: string }[];
+  /** View-once text: `text` stays empty and the words live server-side until the view rule
+   * allows an open through /api/dms/private-text/open. Always paired with `viewSettings`. */
+  privateText?: boolean;
   /** "Keep Message" (disappearing chats only): true while at least one participant has kept this
    * message. A kept message ignores the conversation's disappearing timer — it never expires. */
   isKept?: boolean;
