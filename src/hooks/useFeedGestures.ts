@@ -7,14 +7,14 @@ import { useCompetingGestures, useExclusiveGestures, useLongPressGesture, usePan
  *  - swipe left: the creator's profile (off on photo carousels, which swipe between photos)
  * Vertical drags are left to the feed's own scrolling. */
 export function useFeedGestures({ onTap, onDoubleTap, onHold, onHoldEdge, onHoldEnd, onSwipeLeft, swipe = true, edgeBoost = false }: {
-  onTap: () => void; onDoubleTap: () => void; onHold: () => void; onHoldEdge?: () => void; onHoldEnd?: () => void; onSwipeLeft: () => void; swipe?: boolean; edgeBoost?: boolean;
+  onTap: () => void; onDoubleTap: (at: { x: number; y: number }) => void; onHold: () => void; onHoldEdge?: () => void; onHoldEnd?: () => void; onSwipeLeft: () => void; swipe?: boolean; edgeBoost?: boolean;
 }) {
   const width = useRef(1);
   const handlers = useRef({ onTap, onDoubleTap, onHold, onHoldEdge, onHoldEnd, onSwipeLeft, edgeBoost });
   useEffect(() => { handlers.current = { onTap, onDoubleTap, onHold, onHoldEdge, onHoldEnd, onSwipeLeft, edgeBoost }; });
   const boosting = useRef(false);
   const singleTap = useTapGesture({ runOnJS: true, maxDistance: 12, maxDuration: 400, onActivate: () => handlers.current.onTap() });
-  const doubleTap = useTapGesture({ runOnJS: true, numberOfTaps: 2, maxDelay: 250, maxDistance: 12, onActivate: () => handlers.current.onDoubleTap() });
+  const doubleTap = useTapGesture({ runOnJS: true, numberOfTaps: 2, maxDelay: 250, maxDistance: 12, onActivate: (event) => handlers.current.onDoubleTap({ x: event.x, y: event.y }) });
   const hold = useLongPressGesture({
     runOnJS: true, minDuration: 450, maxDistance: 12,
     onActivate: (event) => {

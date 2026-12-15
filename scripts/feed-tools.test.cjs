@@ -90,7 +90,7 @@ test('Feed gestures: hold for options, hold an edge of a video for 2×, swipe le
       useCompetingGestures: (...items) => items,
     },
   }).useFeedGestures;
-  const g = hook({ onTap: () => calls.push('tap'), onDoubleTap: () => calls.push('like'), onHold: () => calls.push('options'), onHoldEdge: () => calls.push('2x'), onHoldEnd: () => calls.push('1x'), onSwipeLeft: () => calls.push('profile'), edgeBoost: true });
+  const g = hook({ onTap: () => calls.push('tap'), onDoubleTap: (at) => calls.push(`like@${at.x},${at.y}`), onHold: () => calls.push('options'), onHoldEdge: () => calls.push('2x'), onHoldEnd: () => calls.push('1x'), onSwipeLeft: () => calls.push('profile'), edgeBoost: true });
   g.onLayout({ nativeEvent: { layout: { width: 400 } } });
   made.hold.onActivate({ x: 200 }); made.hold.onFinalize();
   made.hold.onActivate({ x: 20 }); made.hold.onFinalize();
@@ -98,8 +98,8 @@ test('Feed gestures: hold for options, hold an edge of a video for 2×, swipe le
   made.pan.onDeactivate({ translationX: -40, translationY: 0 });
   made.pan.onDeactivate({ translationX: -120, translationY: 80 });
   made.pan.onDeactivate({ translationX: -120, translationY: 10 });
-  made.tap.onActivate(); made.double.onActivate();
-  assert.deepEqual(calls, ['options', '2x', '1x', '2x', '1x', 'profile', 'tap', 'like']);
+  made.tap.onActivate(); made.double.onActivate({ x: 120, y: 300 });
+  assert.deepEqual(calls, ['options', '2x', '1x', '2x', '1x', 'profile', 'tap', 'like@120,300']);
   assert.deepEqual(plain(made.pan.failOffsetY), [-18, 18], 'vertical drags stay with the feed');
   assert.equal(made.tap.maxDuration < made.hold.minDuration, true, 'a hold is never also a tap');
   hook({ onTap() {}, onDoubleTap() {}, onHold() {}, onSwipeLeft() {}, swipe: false });
