@@ -96,11 +96,10 @@ export default function Messages() {
         style={{
           paddingHorizontal: 22,
           paddingTop: 12,
-          paddingBottom: 20,
-          gap: 22,
+          paddingBottom: 18,
+          gap: 18,
         }}
       >
-        <StoriesBar />
         <View style={s.header}>
           <MotionPressable
             accessibilityLabel="Go back"
@@ -127,8 +126,8 @@ export default function Messages() {
             style={{
               fontFamily: f.title,
               color: c.text,
-              fontSize: 39,
-              lineHeight: 43,
+              fontSize: 32,
+              lineHeight: 37,
             }}
           >
             A little closer.
@@ -156,6 +155,7 @@ export default function Messages() {
             }}
           />
         </View>
+        <StoriesBar />
       </LinearGradient>
       <FilterBar contentContainerStyle={{ paddingHorizontal: 22, paddingBottom: 16 }}>
         {['All', 'Unread', 'Circles', 'Archive'].map(label => <FilterChip key={label} label={label} selected={filter === label} onPress={() => setFilter(label)} />)}
