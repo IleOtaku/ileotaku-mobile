@@ -10,7 +10,7 @@ import {
 } from "react";
 import { AppState, Platform } from "react-native";
 import * as Notifications from "expo-notifications";
-import { AndroidImportance, AndroidNotificationVisibility } from "expo-notifications";
+import { ensureNotificationChannels, handleNotificationAction, isQuickAction, registerNotificationActions, SOUND_VERSION } from "@/lib/notificationActions";
 import * as Device from "expo-device";
 import Constants from "expo-constants";
 import AsyncStorage from "@react-native-async-storage/async-storage";
@@ -83,23 +83,8 @@ function ScopedPush({ children }: PropsWithChildren) {
     try {
       if (!Device.isDevice)
         throw Error("Use your phone to enable notifications.");
-      if (Platform.OS === "android") {
-        await Notifications.setNotificationChannelAsync("messages-v2", {
-          name: "Messages and activity",
-          importance: AndroidImportance.HIGH,
-          lockscreenVisibility:
-            AndroidNotificationVisibility.PRIVATE,
-          sound: "notification.mp3",
-        });
-        await Notifications.setNotificationChannelAsync("calls-v2", {
-          name: "Incoming calls",
-          importance: AndroidImportance.MAX,
-          vibrationPattern: [0, 300, 800],
-          lockscreenVisibility:
-            AndroidNotificationVisibility.PRIVATE,
-          sound: "ringtone.mp3",
-        });
-      }
+      await ensureNotificationChannels();
+      await registerNotificationActions();
       let permission = await Notifications.getPermissionsAsync();
       if (!permission.granted && request)
         permission = await Notifications.requestPermissionsAsync();
@@ -130,7 +115,7 @@ function ScopedPush({ children }: PropsWithChildren) {
         provider: Platform.OS === 'android' ? 'fcm' : 'expo',
         platform: Platform.OS,
         enabled: true,
-        soundVersion: 2,
+        soundVersion: SOUND_VERSION,
       });
       if (!mounted.current) return;
       await AsyncStorage.setItem(preference, "true");
@@ -237,7 +222,16 @@ function ScopedPush({ children }: PropsWithChildren) {
     restore();
     const appState = AppState.addEventListener('change', state => { if (state === 'active' && mounted.current) restore(); });
     let opening = false;
-    async function open(response: Notifications.NotificationResponse) {
+    const targetOf = (response: Notifications.NotificationResponse) => response.notification.request.content.data?.targetUid;
+    async function open(response: Notifications.NotificationResponse, live = false) {
+      // Reply and Mark as read happen in place; only the ordinary tap opens a screen. While the app
+      // is open the listener acts; otherwise the background task already did, so a replayed
+      // response on the next launch must not act again.
+      if (isQuickAction(response)) {
+        if (live && AppState.currentState === "active" && (!targetOf(response) || targetOf(response) === captured.uid))
+          void handleNotificationAction(response);
+        return;
+      }
       const content = response.notification.request.content,
         target = content.data?.targetUid;
       if (opening || !mounted.current || (target && target !== captured.uid))
@@ -260,7 +254,7 @@ function ScopedPush({ children }: PropsWithChildren) {
     }
     const response = Notifications.addNotificationResponseReceivedListener(
       (value) => {
-        void open(value);
+        void open(value, true);
       },
     );
     void Notifications.getLastNotificationResponseAsync()
