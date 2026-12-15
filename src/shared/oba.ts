@@ -51,12 +51,13 @@ export const AURAS = [
 ] as const;
 export type AuraEffect = (typeof AURAS)[number]["id"];
 
+/** `sprite` is the drawing (lib/fxArt.ts) that stands for each entrance in pickers and arrivals. */
 export const ENTRANCES = [
-  { id: "crown", label: "Coronation", emoji: "👑", hint: "Gold falls and a crown lands." },
-  { id: "thunder", label: "Thunderclap", emoji: "⚡", hint: "The screen flashes; you arrive." },
-  { id: "petals", label: "Petal Storm", emoji: "🌸", hint: "A wall of sakura parts for you." },
-  { id: "drums", label: "Talking Drums", emoji: "🥁", hint: "The drums announce you." },
-  { id: "dragon", label: "Dragon Flight", emoji: "🐉", hint: "A dragon crosses the screen first." },
+  { id: "crown", label: "Coronation", sprite: "crown", hint: "Gold coins rain and a crown lands." },
+  { id: "thunder", label: "Thunderclap", sprite: "bolt", hint: "Lightning splits the screen; you arrive." },
+  { id: "petals", label: "Petal Storm", sprite: "blossom", hint: "A wall of sakura parts for you." },
+  { id: "drums", label: "Talking Drums", sprite: "drum", hint: "The drums announce you." },
+  { id: "dragon", label: "Dragon Flight", sprite: "dragon", hint: "A jade dragon crosses the screen first." },
 ] as const;
 export type EntranceEffect = (typeof ENTRANCES)[number]["id"];
 
@@ -126,9 +127,11 @@ export function membershipOf(
   return profile?.isPlatinum === true ? "platinum" : null;
 }
 
-/** Platinum perks: a Platinum member, or Oba (which includes Platinum). */
-export function hasPlatinumPerks(profile: { obaUntil?: unknown; isPlatinum?: unknown } | null | undefined, now = Date.now()): boolean {
-  return membershipOf(profile, now) !== null;
+/** Platinum perks: a Platinum member, Oba (which includes Platinum), or a referral-roulette pass. */
+export function hasPlatinumPerks(profile: { obaUntil?: unknown; isPlatinum?: unknown; platinumPassUntil?: unknown } | null | undefined, now = Date.now()): boolean {
+  if (membershipOf(profile, now) !== null) return true;
+  const pass = typeof profile?.platinumPassUntil === "string" ? Date.parse(profile.platinumPassUntil) : NaN;
+  return Number.isFinite(pass) && pass > now;
 }
 
 /**

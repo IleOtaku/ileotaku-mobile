@@ -11,6 +11,7 @@ import { useColors, fonts as f } from '@/lib/theme';
 import { Avatar } from '@/components/Avatar';
 import { Busy, Button, Label, Notice, type } from '@/components/ui';
 import { MotionPressable, Reveal } from '@/components/Motion';
+import { FxSprite } from '@/components/flair/FxSprite';
 import { AuraFrame } from '@/components/flair/Aura';
 import { StyledName } from '@/components/flair/FlairName';
 import { Entrance } from '@/components/flair/Entrance';
@@ -75,7 +76,7 @@ export default function Packs() {
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 18 }}>
               <AuraFrame look={{ aura: 'halo', accent: pack.accent, packAura: auraItem }} size={64}><Avatar name={name} uri={profile?.photoURL} size={64} /></AuraFrame>
               <View style={{ flex: 1, gap: 6 }}>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}><StyledName look={{ name: 'gold', accent: pack.accent, packName: nameItem }} style={{ fontFamily: f.title, fontSize: 20 }}>{name}</StyledName>{nameItem.badge ? <Text>{nameItem.badge}</Text> : null}</View>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}><StyledName look={{ name: 'gold', accent: pack.accent, packName: nameItem }} style={{ fontFamily: f.title, fontSize: 20 }}>{name}</StyledName>{nameItem.badge ? <FxSprite token={nameItem.badge} size={18} accent={nameItem.colors[0]} second={nameItem.colors[1]} /> : null}</View>
                 <Text style={{ color: c.text, fontFamily: f.title, fontSize: 16 }}>{pack.name}</Text>
               </View>
             </View>

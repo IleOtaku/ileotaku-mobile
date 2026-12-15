@@ -10,6 +10,7 @@ import { useColors, fonts as f } from '@/lib/theme';
 import { Avatar } from '@/components/Avatar';
 import { Button, Label, Notice, type } from '@/components/ui';
 import { MotionPressable, Reveal } from '@/components/Motion';
+import { FxSprite } from '@/components/flair/FxSprite';
 import { AuraFrame } from '@/components/flair/Aura';
 import { ObaCrown, StyledName } from '@/components/flair/FlairName';
 import { Entrance } from '@/components/flair/Entrance';
@@ -55,7 +56,7 @@ export default function FlairStudio() {
 
       <Section title="NAME EFFECT">{NAME_EFFECTS.map(e => <Chip key={e.id} on={choice.name === e.id} accent={choice.accent} onPress={() => set({ name: e.id })} hint={e.hint}><StyledName look={{ name: e.id, accent: choice.accent }} style={{ fontFamily: f.title, fontSize: 16 }}>{e.label}</StyledName></Chip>)}</Section>
       <Section title="AURA">{AURAS.map(a => <Chip key={a.id} on={choice.aura === a.id} accent={choice.accent} onPress={() => set({ aura: a.id })} hint={a.hint} row><AuraFrame look={{ aura: a.id, accent: choice.accent }} size={34}><Avatar name={name} uri={profile.photoURL} size={34} /></AuraFrame><Text style={{ color: c.text, fontFamily: f.semibold, fontSize: 14 }}>{a.label}</Text></Chip>)}</Section>
-      <Section title="ENTRANCE">{ENTRANCES.map(e => <Chip key={e.id} on={choice.entrance === e.id} accent={choice.accent} onPress={() => set({ entrance: e.id })} hint={e.hint} row><Text style={{ fontSize: 24 }}>{e.emoji}</Text><Text style={{ color: c.text, fontFamily: f.semibold, fontSize: 14 }}>{e.label}</Text></Chip>)}</Section>
+      <Section title="ENTRANCE">{ENTRANCES.map(e => <Chip key={e.id} on={choice.entrance === e.id} accent={choice.accent} onPress={() => set({ entrance: e.id })} hint={e.hint} row><FxSprite token={e.sprite} size={26} accent={choice.accent} /><Text style={{ color: c.text, fontFamily: f.semibold, fontSize: 14 }}>{e.label}</Text></Chip>)}</Section>
       <View style={{ gap: 12 }}><Label>ACCENT</Label><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>{ACCENTS.map(a => <MotionPressable key={a} accessibilityLabel={`Accent ${a}`} accessibilityState={{ selected: choice.accent === a }} onPress={() => set({ accent: a })} style={{ width: 42, height: 42, borderRadius: 21, backgroundColor: a, borderWidth: 3, borderColor: choice.accent === a ? c.text : 'transparent' }} />)}</View></View>
       <Button secondary title="Flair packs" onPress={() => router.push('/packs')} />
     </ScrollView>
