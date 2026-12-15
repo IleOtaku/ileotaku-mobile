@@ -113,6 +113,18 @@ export default function CreatorStudio() {
                 })
               }
             />
+            {work.status === 'published' && work.certId && (
+              <Button
+                secondary
+                title="Copyright certificate"
+                onPress={() =>
+                  router.push({
+                    pathname: '/certificate/[workId]',
+                    params: { workId: work.id },
+                  })
+                }
+              />
+            )}
             {work.status === 'published' && (
               <Button
                 secondary

@@ -79,7 +79,9 @@ export async function uploadMessageAttachment(
             ? `covers/${uid}`
             : conversationId === 'stickers'
               ? `stickers/${uid}`
-              : `dms/${conversationId}/${uid}`;
+              : conversationId === 'comments'
+                ? `feedComments/${uid}`
+                : `dms/${conversationId}/${uid}`;
   const signed = grant
     ? null
     : await signedUpload(folder, resourceType, media.cloudName, signal);

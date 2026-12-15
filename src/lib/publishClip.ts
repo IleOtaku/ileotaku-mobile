@@ -3,7 +3,7 @@ import { firebase } from './firebase';
 import { clipDelivery, validDraftId, type ClipDraft } from './studio';
 import { cloudName } from './clipMedia';
 import { isConsistentPoster, reachTierOf } from '@/shared/feedAlgorithm';
-import type { UserProfile } from '@/shared/webTypes';
+import type { RemixOf, UserProfile } from '@/shared/webTypes';
 
 export function newClipDraft(): ClipDraft {
   const id = doc(collection(firebase().db, 'creatorFeed')).id;
@@ -21,6 +21,8 @@ export interface VideoPost {
   editingApp: ClipDraft['editingApp'];
   delivery: { videoUrl: string; posterUrl: string; duration: number };
   sound?: { id: string; title: string; url: string } | null;
+  /** Duet / Stitch: the post this video remixes (rules check the author allows it). */
+  remixOf?: RemixOf | null;
 }
 
 /** Publishes a finished video (from Clip Studio or the video editor) as a feed post. */
@@ -46,7 +48,7 @@ export async function publishVideo(uid: string, input: VideoPost) {
       uid, displayName: profile.displayName, ...(profile.handle ? { handle: profile.handle } : {}), ...(profile.photoURL ? { photoURL: profile.photoURL } : {}),
       content: draft.caption.trim(), type: 'preview', hashtags: [...new Set((draft.caption.match(/#(\w+)/g) ?? []).map(tag => tag.slice(1).toLowerCase()))].slice(0, 10),
       mediaType: 'video' as const, videoUrl: delivery.videoUrl, videoPosterUrl: delivery.posterUrl, videoCoverUrl: delivery.posterUrl, videoDuration: delivery.duration,
-      editingApp: draft.editingApp, ...(input.sound ? { soundId: input.sound.id, soundTitle: input.sound.title, soundUrl: input.sound.url } : {}), attachments: [], likes: [], commentCount: 0, viewCount: 0, watchTime: 0,
+      editingApp: draft.editingApp, ...(input.sound ? { soundId: input.sound.id, soundTitle: input.sound.title, soundUrl: input.sound.url } : {}), ...(input.remixOf ? { remixOf: input.remixOf } : {}), attachments: [], likes: [], commentCount: 0, viewCount: 0, watchTime: 0,
       isVerified: profile.isVerified ?? false, verifiedType: profile.verifiedType ?? null, isPublisher: profile.isPublisher ?? false, isFounder: profile.isFounder ?? false, isAdmin: profile.isAdmin ?? false, isPlatinum: profile.isPlatinum ?? false,
       isFoundingCreator: profile.foundingCreator ?? false, disableDownloads: profile.disableDownloads ?? false, authorBirthday: profile.birthday ?? null,
       isDraft: false, forYouEligible: true, boostLevel: 0 as const, createdAt,
