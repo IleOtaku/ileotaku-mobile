@@ -4,7 +4,8 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Directory, File, Paths } from 'expo-file-system';
 import { OutboxEngine, type OutgoingMessage, type NewOutgoingMessage } from '@/lib/outboxCore';
 import { sendDM } from '@/lib/messages';
-import { uploadMessageAttachment } from '@/lib/messageMedia';
+import { storePrivateText, uploadMessageAttachment } from '@/lib/messageMedia';
+import { releaseScheduled } from '@/lib/scheduledMessages';
 import { firebase } from '@/lib/firebase';
 import { copyReadyFile } from '@/lib/localFiles';
 import { useSession } from './Session';
@@ -45,7 +46,11 @@ function AccountOutbox({ uid, children }: PropsWithChildren<{ uid: string }>) {
       upload: (item, signal, progress) => uploadMessageAttachment(uid, item.conversationId, item.attachment!, !!item.options.viewSettings, signal, progress),
       send: async item => {
         if (firebase().auth.currentUser?.uid !== uid) throw Error('Your account changed. Sign in to send.');
-        await sendDM(item.conversationId, uid, item.text, item.options, item.id);
+        // View-once text: the words go to the server first; the message itself carries none.
+        if (item.options.privateText) {
+          await storePrivateText(item.conversationId, item.id, item.text);
+          await sendDM(item.conversationId, uid, '', item.options, item.id);
+        } else await sendDM(item.conversationId, uid, item.text, item.options, item.id);
       },
       cleanup: item => {
         if (item.attachment?.uri.startsWith(root.uri.replace(/\/$/, '') + '/')) {
@@ -58,7 +63,15 @@ function AccountOutbox({ uid, children }: PropsWithChildren<{ uid: string }>) {
   useEffect(() => {
     void engine.start().catch(() => setError('Pending messages couldn’t be restored. Close and reopen the app.'));
     const timer = setInterval(() => { if (AppState.currentState === 'active') void engine.flush(); }, 3000);
-    const state = AppState.addEventListener('change', value => { if (value === 'active') void engine.flush(); });
+    // Scheduled messages that fell due while the phone was away go out as soon as the app opens.
+    let released = 0;
+    const release = () => {
+      if (Date.now() - released < 60_000) return;
+      released = Date.now();
+      void releaseScheduled().catch(() => {});
+    };
+    release();
+    const state = AppState.addEventListener('change', value => { if (value === 'active') { void engine.flush(); release(); } });
     return () => { clearInterval(timer); state.remove(); engine.stop(); };
   }, [engine]);
   return <Context.Provider value={{ items, error, enqueue: item => engine.enqueue(item), retry: id => engine.retry(id), cancel: id => { void engine.cancel(id); } }}>{children}</Context.Provider>;

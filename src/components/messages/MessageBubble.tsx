@@ -118,7 +118,7 @@ export const MessageBubble = memo(function MessageBubble({
         )}
         <View style={{ flexShrink: 1 }}>
           <Pressable
-            accessibilityLabel={`${own ? 'You' : name}: ${deleted ? 'Message removed' : message.text || message.mediaType || 'Shared moment'}`}
+            accessibilityLabel={`${own ? 'You' : name}: ${deleted ? 'Message removed' : message.privateText ? 'Private message' : message.text || message.mediaType || 'Shared moment'}`}
             accessibilityHint="Hold for replies, reactions and more. Swipe right to reply."
             onLongPress={() => onActions(message)}
             delayLongPress={350}
@@ -187,7 +187,7 @@ export const MessageBubble = memo(function MessageBubble({
               <>
                 {privateMedia ? (
                   <MotionPressable
-                    accessibilityLabel="Open protected media"
+                    accessibilityLabel={message.privateText ? 'Open private message' : 'Open protected media'}
                     onPress={() => onMedia(message)}
                     style={s.private}
                   >
@@ -196,7 +196,7 @@ export const MessageBubble = memo(function MessageBubble({
                       <Text style={[s.body, { fontSize: 13 }]}>
                         {viewChoiceLabel(message.viewSettings)}
                       </Text>
-                      <Text style={s.annotation}>Tap to open privately</Text>
+                      <Text style={s.annotation}>{message.privateText ? 'Message · tap to read privately' : 'Tap to open privately'}</Text>
                     </View>
                   </MotionPressable>
                 ) : null}

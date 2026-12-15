@@ -654,3 +654,19 @@ test('Editing a published chapter updates its words and price without republishi
   h.auth.currentUser = { uid: 'bob' };
   await assert.rejects(h.studio.updateWritingChapter('alice', 'work', 'chapter', { chapterNumber: 6, title: 'Bad', content: 'Change', images: [], coinPrice: 12 }), /Sign in again/);
 });
+test('View-once text commits without its words and previews privately in the list and the push', async () => {
+  const h = messageHarness(), sent = [];
+  h.mocks['./notifications'].sendPushToUser = async (...args) => sent.push(args);
+  const viewSettings = { mode: 'view_once', viewCount: 0 };
+  await h.messages.sendDM('alice_bob', 'alice', '', { privateText: true, viewSettings }, 'secret-1');
+  const row = h.rows.get('conversations/alice_bob/messages/secret-1');
+  assert.equal(row.text, '');
+  assert.equal(row.privateText, true);
+  assert.equal(row.viewSettings.mode, 'view_once');
+  assert.equal(h.rows.get('conversations/alice_bob').lastMessage, '👁 Message');
+  assert.equal(sent.length, 1);
+  assert.equal(JSON.stringify(sent[0]).includes('👁 Message'), true);
+  await assert.rejects(h.messages.sendDM('alice_bob', 'alice', 'leaked words', { privateText: true, viewSettings }, 'secret-2'), /view-once/);
+  await assert.rejects(h.messages.sendDM('alice_bob', 'alice', '', { privateText: true }, 'secret-3'), /view-once/);
+  assert.equal(h.rows.has('conversations/alice_bob/messages/secret-2'), false);
+});

@@ -74,6 +74,7 @@ test('The mounted outbox waits for its real attachment preparation before upload
     '@/lib/outboxCore': load('src/lib/outboxCore.ts'), '@/lib/localFiles': { copyReadyFile },
     '@/lib/messageMedia': { uploadMessageAttachment: (_uid, _conversation, attachment) => f.upload(attachment.uri) },
     '@/lib/messages': { sendDM: async () => { sent++; } },
+    '@/lib/scheduledMessages': { releaseScheduled: async () => ({ sent: 0 }) },
     '@/lib/firebase': { firebase: () => ({ auth: { currentUser: { uid: 'reader' } } }) },
     './Session': { useSession: () => ({ user: { uid: 'reader' } }) },
   }, { setInterval, clearInterval });
@@ -85,5 +86,35 @@ test('The mounted outbox waits for its real attachment preparation before upload
     assert.equal(current.items[0].status, 'saving'); assert.equal(f.uploads, 0); assert.equal(sent, 0);
     await act(async () => { complete(); for (let i = 0; i < 70; i++) await Promise.resolve(); });
     assert.equal(f.uploads, 1); assert.equal(sent, 1); assert.equal(current.items.length, 0);
+  } finally { if (root) await act(async () => root.unmount()); }
+});
+test('View-once text goes to the server first and the message itself never carries the words', async () => {
+  const f = fixture(), stored = new Map(), order = [];
+  let current;
+  class Directory { constructor(...parts) { this.uri = parts.map(value => typeof value === 'string' ? value : value.uri).join('/'); } create() {} }
+  const module = load('src/providers/Outbox.tsx', {
+    react: React, 'react/jsx-runtime': require('react/jsx-runtime'),
+    'react-native': { AppState: { currentState: 'active', addEventListener: () => ({ remove() {} }) } },
+    '@react-native-async-storage/async-storage': { getItem: async key => stored.get(key) || null, setItem: async (key, value) => { stored.set(key, value); } },
+    'expo-file-system': { File: f.File, Directory, Paths: { document: 'file:///documents' } },
+    '@/lib/outboxCore': load('src/lib/outboxCore.ts'), '@/lib/localFiles': { copyReadyFile },
+    '@/lib/messageMedia': { uploadMessageAttachment: async () => ({}), storePrivateText: async (...args) => { order.push(['store', ...args]); } },
+    '@/lib/messages': { sendDM: async (...args) => { order.push(['send', ...args]); } },
+    '@/lib/scheduledMessages': { releaseScheduled: async () => { order.push(['release']); return { sent: 0 }; } },
+    '@/lib/firebase': { firebase: () => ({ auth: { currentUser: { uid: 'reader' } } }) },
+    './Session': { useSession: () => ({ user: { uid: 'reader' } }) },
+  }, { setInterval, clearInterval });
+  function Probe() { current = module.useOutbox(); return null; }
+  let root;
+  try {
+    await act(async () => { root = create(React.createElement(module.OutboxProvider, null, React.createElement(Probe))); });
+    const options = { privateText: true, viewSettings: { mode: 'view_once', viewCount: 0 } };
+    await act(async () => { current.enqueue({ id: 'secret', conversationId: 'room', senderId: 'reader', text: 'only once', createdAt: new Date().toISOString(), options }); for (let i = 0; i < 70; i++) await Promise.resolve(); });
+    const work = order.filter(row => row[0] !== 'release');
+    assert.equal(JSON.stringify(work.map(row => row[0])), '["store","send"]');
+    assert.equal(JSON.stringify(work[0].slice(1)), '["room","secret","only once"]');
+    assert.equal(work[1][3], '');
+    assert.equal(work[1][5], 'secret');
+    assert.equal(order.filter(row => row[0] === 'release').length, 1);
   } finally { if (root) await act(async () => root.unmount()); }
 });
