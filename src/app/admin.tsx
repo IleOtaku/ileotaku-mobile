@@ -265,7 +265,7 @@ export default function Admin() {
         {selectedTab === 'Feedback' && <FeedbackQueue key={refreshKey} uid={user.uid} />}
         {selectedTab === 'Finance' && <MoneyOverview key={refreshKey} uid={user.uid} />}
         {selectedTab === 'Payments' && <PaymentIssues key={refreshKey} uid={user.uid} />}
-        {selectedTab === 'Payouts' && <PayoutsView key={refreshKey} uid={user.uid} />}
+        {selectedTab === 'Payouts' && <PayoutsView key={refreshKey} uid={user.uid} superAdmin={access.superAdmin} />}
         {selectedTab === 'Animation' && <AnimationModeration key={user.uid} uid={user.uid} data={animations.data} reload={animations.reload} />}
         {selectedTab === 'People' && (
           <>
