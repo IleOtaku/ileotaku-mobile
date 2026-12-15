@@ -335,20 +335,66 @@ export function PaymentIssues({ uid }: { uid: string }) {
 
 interface PayoutRunRow { id: string; status: string; preparedByName?: string; preparedAt: string; approvedByName?: string; approvedAt?: string; totalKobo: number; creatorCount: number; held?: unknown[]; belowMinimumCount?: number; lastError?: string }
 
-export function PayoutsView({ uid }: { uid: string }) {
+type SwitchInfo = { enabled: boolean; forcedOff: boolean; switchOn: boolean; updatedAt?: string | null; updatedByName?: string | null; note?: string | null; confirmPhrase: string; history: { id: string; enabled: boolean; byName?: string | null; at: string; note?: string | null }[] };
+
+/** The payout switch. Anyone in finance sees it; only a Super Admin can change it. */
+function PayoutSwitch({ uid, superAdmin, changed }: { uid: string; superAdmin: boolean; changed: () => void }) {
+  const c = useColors();
+  const load = useLoad(signal => api<SwitchInfo>('/api/admin/payout-switch', undefined, true, signal), `${uid}:payout-switch`);
+  const [opening, setOpening] = useState(false), [note, setNote] = useState(''), [phrase, setPhrase] = useState(''), [busy, setBusy] = useState(false);
+  if (load.error) return <Failed error={load.error} retry={() => void load.reload()} />;
+  if (!load.data) return <Busy />;
+  const info = load.data;
+  const save = (enabled: boolean) => {
+    setBusy(true);
+    void api('/api/admin/payout-switch', enabled ? { enabled, note: note.trim(), confirm: phrase.trim() } : { enabled })
+      .then(() => { setOpening(false); setNote(''); setPhrase(''); changed(); return load.reload(); })
+      .catch(e => Alert.alert(enabled ? 'Payouts weren’t switched on' : 'Payouts weren’t switched off', readableError(e)))
+      .finally(() => setBusy(false));
+  };
+  const switchOff = () => Alert.alert('Switch payouts off?', 'Nothing more can be sent to creators until a Super Admin switches payouts back on. Earnings keep adding up.', [
+    { text: 'Cancel', style: 'cancel' },
+    { text: 'Switch off', style: 'destructive', onPress: () => save(false) },
+  ]);
+  const ready = note.trim().length >= 5 && phrase.trim() === info.confirmPhrase;
+  return <AdminCard>
+    <View style={{ flexDirection: 'row', gap: 10, alignItems: 'center' }}>
+      <Ionicons name={info.enabled ? 'checkmark-circle' : 'pause-circle'} size={26} color={info.enabled ? c.green : c.goldLight} />
+      <Text style={[type.heading, { flex: 1 }]}>{info.enabled ? 'Payouts are switched on.' : 'Payouts are switched off.'}</Text>
+      <Pill text={info.enabled ? 'ON' : 'OFF'} tone={info.enabled ? 'green' : 'gold'} />
+    </View>
+    {!!info.updatedAt && <Text style={type.small}>Last changed by {info.updatedByName || 'a Super Admin'} {when(info.updatedAt)}{info.note ? ` · “${info.note}”` : ''}</Text>}
+    {info.forcedOff && <Text style={[type.small, { color: c.danger }]}>The server’s emergency override is holding payouts off. It has to be removed on the host before this switch can turn them on.</Text>}
+    <Text style={type.small}>While payouts are off, nothing is sent to creators. Earnings keep adding up and runs can still be prepared and reviewed.</Text>
+    {superAdmin && (info.switchOn
+      ? <Button secondary title="Switch payouts off now" loading={busy} onPress={switchOff} />
+      : opening
+        ? <View style={{ gap: 12 }}>
+            <Field label="Why are you switching payouts on?" placeholder="e.g. December creator payouts" value={note} onChangeText={setNote} maxLength={300} />
+            <Field label={`Type ${info.confirmPhrase} to confirm`} autoCapitalize="characters" autoCorrect={false} value={phrase} onChangeText={setPhrase} />
+            <View style={{ flexDirection: 'row', gap: 8 }}>
+              <Button secondary style={{ flex: 1 }} title="Cancel" disabled={busy} onPress={() => { setOpening(false); setNote(''); setPhrase(''); }} />
+              <Button style={{ flex: 1 }} title="Switch on" loading={busy} disabled={!ready || info.forcedOff} onPress={() => save(true)} />
+            </View>
+          </View>
+        : <Button title="Switch payouts on…" disabled={info.forcedOff} onPress={() => setOpening(true)} />)}
+    {!superAdmin && <Text style={type.small}>Only a Super Admin can change this.</Text>}
+    {info.history.length > 1 && <View style={{ gap: 4 }}>
+      <Label>RECENT CHANGES</Label>
+      {info.history.slice(0, 5).map(item => <Text key={item.id} style={type.small}>{item.enabled ? 'On' : 'Off'} · {item.byName || 'Super Admin'} · {when(item.at)}{item.note ? ` · “${item.note}”` : ''}</Text>)}
+    </View>}
+  </AdminCard>;
+}
+
+export function PayoutsView({ uid, superAdmin }: { uid: string; superAdmin: boolean }) {
   const c = useColors();
   const load = useLoad(signal => api<{ runs: PayoutRunRow[]; payoutsEnabled: boolean; minimumPayoutKobo: number }>('/api/admin/payout-runs', undefined, true, signal), `${uid}:payouts`);
   if (load.error) return <Failed error={load.error} retry={() => void load.reload()} />;
   if (!load.data) return <Busy />;
-  const { runs, payoutsEnabled, minimumPayoutKobo } = load.data;
+  const { runs, minimumPayoutKobo } = load.data;
   return <>
-    <AdminCard>
-      <View style={{ flexDirection: 'row', gap: 10, alignItems: 'center' }}>
-        <Ionicons name={payoutsEnabled ? 'checkmark-circle' : 'pause-circle'} size={26} color={payoutsEnabled ? c.green : c.goldLight} />
-        <Text style={[type.heading, { flex: 1 }]}>{payoutsEnabled ? 'Payouts are switched on.' : 'Payouts are switched off.'}</Text>
-      </View>
-      <Text style={type.small}>Creators with at least {naira(minimumPayoutKobo)} cleared, a verified bank account and no hold are included. One person prepares a run and a different Super Admin approves it on the website. Nothing pays out on a schedule.</Text>
-    </AdminCard>
+    <PayoutSwitch uid={uid} superAdmin={superAdmin} changed={() => void load.reload()} />
+    <Text style={[type.small, { color: c.muted }]}>Creators with at least {naira(minimumPayoutKobo)} cleared, a verified bank account and no hold are included. One person prepares a run and a different Super Admin sends it on the website. Nothing pays out on a schedule.</Text>
     <Label>RECENT RUNS · {runs.length}</Label>
     {!runs.length && <Empty title="No payout runs yet." detail="Runs you prepare on the website show up here with their status." />}
     {runs.map(item => <AdminCard key={item.id}>
