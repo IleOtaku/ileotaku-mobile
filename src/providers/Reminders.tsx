@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import * as Notifications from 'expo-notifications';
-import { AndroidImportance } from 'expo-notifications';
+import { CHANNELS, ensureNotificationChannels } from '@/lib/notificationActions';
 import { Platform } from 'react-native';
 import { useSession } from './Session';
 import { hasPlatinum } from '@/lib/accountPreferences';
@@ -14,8 +14,8 @@ export function scheduleReadingReminder(uid?: string, time?: string, alive = () 
     for (const item of existing) if (item.content.data?.kind === 'reading-reminder') await Notifications.cancelScheduledNotificationAsync(item.identifier);
     if (!uid || !time || !alive()) return;
     const [hour, minute] = time.split(':').map(Number);
-    if (Platform.OS === 'android') await Notifications.setNotificationChannelAsync('reading-v2', { name: 'Reading reminders', importance: AndroidImportance.DEFAULT, sound: 'notification.mp3' });
-    const identifier = await Notifications.scheduleNotificationAsync({ identifier: `reading-reminder-${uid}`, content: { title: 'Your next chapter is waiting', body: 'A few pages. Another world. Make a little time for yourself.', sound: 'notification.mp3', data: { kind: 'reading-reminder', targetUid: uid, url: '/library' } }, trigger: { type: Notifications.SchedulableTriggerInputTypes.DAILY, hour, minute, channelId: 'reading-v2' } });
+    await ensureNotificationChannels();
+    const identifier = await Notifications.scheduleNotificationAsync({ identifier: `reading-reminder-${uid}`, content: { title: 'Your next chapter is waiting', body: 'A few pages. Another world. Make a little time for yourself.', sound: 'notification.mp3', data: { kind: 'reading-reminder', targetUid: uid, url: '/library' } }, trigger: { type: Notifications.SchedulableTriggerInputTypes.DAILY, hour, minute, channelId: CHANNELS.reading } });
     if (!alive()) await Notifications.cancelScheduledNotificationAsync(identifier);
   });
   queue = job;

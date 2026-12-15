@@ -1,7 +1,7 @@
 import { useState } from "react";
-import { Linking, Platform, Text, View } from "react-native";
+import { Linking, Text, View } from "react-native";
 import * as Notifications from "expo-notifications";
-import { AndroidImportance } from "expo-notifications";
+import { CHANNELS, ensureNotificationChannels } from "@/lib/notificationActions";
 import { usePush } from "@/providers/Push";
 import { useSession } from "@/providers/Session";
 import { useColors } from "@/lib/theme";
@@ -45,8 +45,8 @@ export function PushSettings() {
       <Button secondary title="Test this phone’s notification sound" disabled={push.busy} onPress={() => {
         void (async () => {
           if (!(await Notifications.requestPermissionsAsync()).granted) throw Error('Allow notifications in phone settings first.');
-          if (Platform.OS === 'android') await Notifications.setNotificationChannelAsync('messages-v2', { name: 'Messages and activity', importance: AndroidImportance.HIGH, sound: 'notification.mp3' });
-          await Notifications.scheduleNotificationAsync({ content: { title: 'You’re at home with IleOtaku', body: 'This is your IleOtaku notification sound.', sound: 'notification.mp3', data: { kind: 'notification-test', url: '/notifications', targetUid: user.uid } }, trigger: { type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL, seconds: 1, channelId: 'messages-v2' } });
+          await ensureNotificationChannels();
+          await Notifications.scheduleNotificationAsync({ content: { title: 'You’re at home with IleOtaku', body: 'This is your IleOtaku notification sound.', sound: 'notification.mp3', data: { kind: 'notification-test', url: '/notifications', targetUid: user.uid } }, trigger: { type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL, seconds: 1, channelId: CHANNELS.activity } });
           setTestResult('A local test was scheduled. This checks phone permission and sound; background messages also need device registration.');
         })().catch(error => setTestResult(error instanceof Error ? error.message : 'The local test could not be scheduled.'));
       }} />
