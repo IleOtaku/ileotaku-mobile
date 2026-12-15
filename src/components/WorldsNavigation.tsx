@@ -12,7 +12,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { useExperience } from '@/providers/Experience';
 import { setWorldsOpen } from '@/lib/worlds';
 import { useFeedModes } from '@/lib/feedModes';
-import { type Colors, useColors, fonts as f } from '@/lib/theme';
+import { type Colors, displaySize, useColors, fonts as f } from '@/lib/theme';
 import { MotionPressable, Reveal } from './Motion';
 import { Label, type } from './ui';
 
@@ -32,7 +32,7 @@ export function WorldsNavigation({ state, descriptors, emitter, navigateToTab }:
   const styles = useMemo(() => createStyles(c), [c]);
 
   const [open, setOpen] = useState(false), [keyboard, setKeyboard] = useState(false), { clear } = useFeedModes();
-  const { reducedMotion } = useExperience(), insets = useSafeAreaInsets(), { height } = useWindowDimensions();
+  const { reducedMotion } = useExperience(), insets = useSafeAreaInsets(), { height, width } = useWindowDimensions();
   const current = state.routes[state.index]?.name;
   const navigation = descriptors[state.routes[state.index]?.key ?? '']?.navigation;
   useEffect(() => { setWorldsOpen(open); return () => setWorldsOpen(false); }, [open]);
@@ -56,7 +56,7 @@ export function WorldsNavigation({ state, descriptors, emitter, navigateToTab }:
     {!keyboard && !clear && <View pointerEvents="box-none" style={[styles.launcherPosition, { bottom: Math.max(insets.bottom, 12) + 14, right: Math.max(insets.right, 0) + 20 }]}>
       <MotionPressable accessibilityLabel="Open IleOtaku worlds" accessibilityHint="Switch between Discover, Watch, Library and You, or open Clip Studio." accessibilityState={{ expanded: open }} aria-expanded={open} onPress={() => { Keyboard.dismiss(); setOpen(true); }} style={styles.launcher}>
         <LinearGradient pointerEvents="none" colors={['#352918', '#17120d', '#0c0a07']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
-        <View pointerEvents="none" style={styles.launcherRing} /><BrandMark size={34} /><Text style={styles.launcherLabel}>Worlds</Text>
+        <View pointerEvents="none" style={styles.launcherRing} /><BrandMark size={28} /><Text maxFontSizeMultiplier={1.1} style={styles.launcherLabel}>Worlds</Text>
       </MotionPressable>
     </View>}
     <Modal visible={open} transparent animationType={reducedMotion ? 'none' : 'fade'} presentationStyle="overFullScreen" statusBarTranslucent navigationBarTranslucent onRequestClose={() => setOpen(false)}>
@@ -68,7 +68,7 @@ export function WorldsNavigation({ state, descriptors, emitter, navigateToTab }:
         <SafeAreaView style={{ flex: 1 }} edges={['top', 'bottom', 'left', 'right']}>
           <View style={styles.menuHeader}><View style={{ flexDirection: 'row', alignItems: 'center', gap: 9 }}><BrandMark size={32} /><Text style={styles.wordmark}>ÍLÉOTAKU</Text></View><View style={{ flexDirection: 'row', gap: 8 }}><MotionPressable accessibilityLabel="App preferences" onPress={() => { setOpen(false); router.push('/settings'); }} style={styles.close}><Ionicons name="options-outline" size={21} color={c.goldLight} /></MotionPressable><MotionPressable accessibilityLabel="Close worlds" onPress={() => setOpen(false)} style={styles.close}><Ionicons name="close" size={23} color={c.text} /></MotionPressable></View></View>
           <ScrollView bounces={false} showsVerticalScrollIndicator={false} contentContainerStyle={styles.menuContent}>
-            <Reveal style={{ gap: 10 }}><Label>FOLLOW YOUR CURIOSITY</Label><Text accessibilityRole="header" style={[styles.headline, compact && { fontSize: 46, lineHeight: 50 }]}>Where to{ '\n' }next<Text style={{ color: c.goldLight }}>?</Text></Text></Reveal>
+            <Reveal style={{ gap: 10 }}><Label>FOLLOW YOUR CURIOSITY</Label><Text accessibilityRole="header" maxFontSizeMultiplier={1.1} style={[styles.headline, { fontSize: displaySize(compact ? 46 : 56, width), lineHeight: displaySize(compact ? 50 : 59, width) }]}>Where to{ '\n' }next<Text style={{ color: c.goldLight }}>?</Text></Text></Reveal>
             <View style={{ gap: 12 }}>
               {[worlds.slice(0, 2), worlds.slice(2)].map((row, index) => <View key={index} style={{ flexDirection: 'row', gap: 12 }}>{row.map((world, column) => <Reveal key={world.route} delay={45 + (index * 2 + column) * 35} style={{ flex: 1, marginTop: column ? 18 : 0 }}><WorldCard world={world} selected={current === world.route} compact={compact} onPress={() => choose(world)} /></Reveal>)}</View>)}
             </View>
@@ -96,7 +96,7 @@ function WorldCard({ world, selected, compact, onPress }: { world: World; select
 
 const createStyles = (c: Colors) => StyleSheet.create({
   launcherPosition: { position: 'absolute', zIndex: 20 },
-  launcher: { width: 66, minHeight: 66, paddingVertical: 9, borderRadius: 24, alignItems: 'center', justifyContent: 'center', overflow: 'hidden', gap: 1, borderWidth: 1, borderColor: '#f8dc9390', shadowColor: '#000', shadowOpacity: 0.45, shadowRadius: 16, shadowOffset: { width: 0, height: 6 }, elevation: 8 },
+  launcher: { width: 58, minHeight: 58, paddingVertical: 7, borderRadius: 21, alignItems: 'center', justifyContent: 'center', overflow: 'hidden', gap: 1, borderWidth: 1, borderColor: '#f8dc9390', shadowColor: '#000', shadowOpacity: 0.45, shadowRadius: 16, shadowOffset: { width: 0, height: 6 }, elevation: 8 },
   launcherRing: { position: 'absolute', width: 82, height: 82, borderRadius: 41, borderWidth: 1, borderColor: c.gold + '33', left: 20, top: -27, transform: [{ rotate: '24deg' }] },
   launcherLabel: { fontFamily: f.semibold, fontSize: 9, color: c.goldLight, letterSpacing: 0.4 },
   canvas: { flex: 1, backgroundColor: c.bg },

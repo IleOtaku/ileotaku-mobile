@@ -1,7 +1,7 @@
 import { useFeedSound } from '@/hooks/useFeedSound';
 import { useSocial } from '@/providers/Social';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { DeviceEventEmitter, Text, View } from 'react-native';
+import { DeviceEventEmitter, ScrollView, Text, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import Ionicons from '@expo/vector-icons/Ionicons';
@@ -25,6 +25,7 @@ export default function Feed() {
   const { user, profile } = useSession(), blocks = useOwnBlocks(user?.uid), insets = useSafeAreaInsets();
   const social = useSocial();
   const { muted, toggle } = useFeedSound();
+  const { width, fontScale } = useWindowDimensions(), compact = width < 400 || fontScale > 1.15;
   const { clear } = useFeedModes();
   const [mode, setMode] = useState<FeedMode>('forYou');
   const [published, setPublished] = useState(0);
@@ -58,15 +59,15 @@ export default function Feed() {
     <FeedPager withWorlds blocks={blocks} key={feedKey} page={page} muted={muted} filter={filterFn} prepend={shownFirst} toTop={toTop} emptyTitle={filter !== 'all' && page.items.length ? 'No matching posts.' : mode === 'following' ? 'Make this feed yours.' : mode === 'ai' ? 'No AI Shorts yet.' : undefined} emptyDetail={filter !== 'all' && page.items.length ? 'Your filter hides everything loaded so far. Change it from the tune button.' : mode === 'following' ? 'Follow people you discover in For you. Their public posts will appear here.' : mode === 'ai' ? 'Videos marked “Made with AI” appear here. Anyone can post one.' : undefined} />
     <StatusBar hidden={clear} />
     {!clear && <><LinearGradient pointerEvents="none" colors={['#080705dd', '#08070577', 'transparent']} style={{ position: 'absolute', top: 0, left: 0, right: 0, height: insets.top + 110 }} />
-    <View style={{ position: 'absolute', top: insets.top, left: 0, right: 0, flexDirection: 'row', paddingHorizontal: 12, paddingVertical: 8, alignItems: 'center', justifyContent: 'space-between', gap: 4 }}>
-      <View accessibilityRole="tablist" style={{ flexDirection: 'row', gap: 10, flexShrink: 1 }}>
-        {[{ value: 'forYou' as const, title: 'For you' }, { value: 'following' as const, title: 'Following' }, { value: 'ai' as const, title: 'AI Shorts' }].map(tab => <MotionPressable key={tab.value} accessibilityRole="tab" accessibilityState={{ selected: mode === tab.value }} onPress={() => { if (tab.value === 'following' && !user) router.push('/auth'); else switchMode(tab.value); }} style={{ minHeight: 44, justifyContent: 'center', borderBottomWidth: 2, borderColor: mode === tab.value ? c.gold : 'transparent' }}><Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={{ fontFamily: f.title, fontSize: 15, color: mode === tab.value ? c.text : c.dim }}>{tab.title}</Text></MotionPressable>)}
-      </View>
-      <View style={{ flexDirection: 'row' }}>
-        <MotionPressable accessibilityLabel="Create a moment" onPress={() => router.push('/compose')} style={actionStyle}><Ionicons name="add-circle-outline" color={c.gold} size={25} /></MotionPressable>
-        <MotionPressable accessibilityLabel={filter === 'all' ? 'Tune your feed' : `Tune your feed, showing ${FEED_FILTERS.find(item => item.value === filter)?.label}`} onPress={() => setTuning(true)} style={actionStyle}><Ionicons name="options-outline" color={filter === 'all' ? c.text : c.goldLight} size={22} /></MotionPressable>
-        <MotionPressable accessibilityLabel="Search feed" onPress={() => router.push('/feed-search')} style={actionStyle}><Ionicons name="search-outline" color={c.text} size={22} /></MotionPressable><MotionPressable accessibilityLabel={`Messages, ${social.unread} unread`} onPress={() => router.push('/messages')} style={actionStyle}><Ionicons name="chatbubbles-outline" color={c.gold} size={22} />{social.unread > 0 && <View style={{ width: 7, height: 7, backgroundColor: c.goldLight, borderRadius: 4, position: 'absolute', top: 7, right: 7 }} />}</MotionPressable>
-        <MotionPressable accessibilityLabel={muted ? 'Turn sound on' : 'Mute sound'} onPress={toggle} style={actionStyle}><Ionicons name={muted ? 'volume-mute-outline' : 'volume-high-outline'} size={22} color={c.text} /></MotionPressable>
+    <View style={{ position: 'absolute', top: insets.top, left: 0, right: 0, flexDirection: 'row', paddingLeft: 16, paddingRight: 6, paddingVertical: 6, alignItems: 'center', gap: 4 }}>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} accessibilityRole="tablist" style={{ flex: 1 }} contentContainerStyle={{ gap: compact ? 12 : 16, paddingRight: 8, alignItems: 'center' }}>
+        {[{ value: 'forYou' as const, title: 'For you' }, { value: 'following' as const, title: 'Following' }, { value: 'ai' as const, title: 'AI Shorts' }].map(tab => <MotionPressable key={tab.value} accessibilityRole="tab" accessibilityState={{ selected: mode === tab.value }} onPress={() => { if (tab.value === 'following' && !user) router.push('/auth'); else switchMode(tab.value); }} style={{ minHeight: 44, justifyContent: 'center' }}><Text numberOfLines={1} maxFontSizeMultiplier={1.2} style={{ fontFamily: f.title, fontSize: compact ? 14 : 16, color: mode === tab.value ? '#fff' : '#ffffffa6', textShadowColor: '#000c', textShadowRadius: 6 }}>{tab.title}</Text><View style={{ height: 2.5, borderRadius: 2, marginTop: 4, alignSelf: 'center', width: mode === tab.value ? 22 : 0, backgroundColor: c.gold }} /></MotionPressable>)}
+      </ScrollView>
+      <View style={{ flexDirection: 'row', flexShrink: 0 }}>
+        <MotionPressable accessibilityLabel="Create a moment" onPress={() => router.push('/compose')} style={actionStyle}><Ionicons style={iconGlow} name="add-circle-outline" color={c.gold} size={25} /></MotionPressable>
+        <MotionPressable accessibilityLabel={filter === 'all' ? 'Tune your feed' : `Tune your feed, showing ${FEED_FILTERS.find(item => item.value === filter)?.label}`} onPress={() => setTuning(true)} style={actionStyle}><Ionicons style={iconGlow} name="options-outline" color={filter === 'all' ? c.text : c.goldLight} size={22} /></MotionPressable>
+        <MotionPressable accessibilityLabel="Search feed" onPress={() => router.push('/feed-search')} style={actionStyle}><Ionicons style={iconGlow} name="search-outline" color={c.text} size={22} /></MotionPressable><MotionPressable accessibilityLabel={`Messages, ${social.unread} unread`} onPress={() => router.push('/messages')} style={actionStyle}><Ionicons style={iconGlow} name="chatbubbles-outline" color={c.gold} size={22} />{social.unread > 0 && <View style={{ width: 7, height: 7, backgroundColor: c.goldLight, borderRadius: 4, position: 'absolute', top: 7, right: 7 }} />}</MotionPressable>
+        <MotionPressable accessibilityLabel={muted ? 'Turn sound on' : 'Mute sound'} onPress={toggle} style={actionStyle}><Ionicons style={iconGlow} name={muted ? 'volume-mute-outline' : 'volume-high-outline'} size={22} color={c.text} /></MotionPressable>
       </View>
     </View>
     {mode === 'ai' && !pending.length && <View style={{ position: 'absolute', top: insets.top + 60, left: 0, right: 0 }}><ContinueWatchingChip uid={user?.uid} /></View>}
@@ -74,4 +75,5 @@ export default function Feed() {
     {tuning && <FeedTune uid={user?.uid} filter={filter} setFilter={setFilter} close={() => setTuning(false)} onReset={() => { setResets(n => n + 1); }} />}
   </SafeAreaView>;
 }
-const actionStyle = { width: 39, height: 44, alignItems: 'center' as const, justifyContent: 'center' as const };
+const iconGlow = { textShadowColor: '#000c', textShadowRadius: 6 };
+const actionStyle = { width: 36, height: 44, alignItems: 'center' as const, justifyContent: 'center' as const };

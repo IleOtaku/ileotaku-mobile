@@ -6,9 +6,9 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 const COLORS = ['#f18273', '#ffd76a', '#ff6bd6', '#f5ede0', '#f18273', '#ff8a3d', '#f18273', '#ffc2e0'];
 
 /** Little hearts that fly out from a like, on top of the big one. Remount (new `key`) to replay. */
-export function HeartBurst({ size = 120 }: { size?: number }) {
+export function HeartBurst({ size = 120, duration = 900 }: { size?: number; duration?: number }) {
   const t = useSharedValue(0);
-  useEffect(() => { t.set(withTiming(1, { duration: 900, easing: Easing.out(Easing.cubic), reduceMotion: ReduceMotion.System })); }, [t]);
+  useEffect(() => { t.set(withTiming(1, { duration, easing: Easing.out(Easing.cubic), reduceMotion: ReduceMotion.System })); }, [t, duration]);
   return <View pointerEvents="none" style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>{COLORS.map((color, i) => <Particle key={i} i={i} n={COLORS.length} color={color} size={size} t={t} />)}</View>;
 }
 
