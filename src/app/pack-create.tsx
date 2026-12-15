@@ -18,12 +18,13 @@ import { AuraFrame } from '@/components/flair/Aura';
 import { StyledName } from '@/components/flair/FlairName';
 import { Entrance } from '@/components/flair/Entrance';
 import {
-  CREATOR_AURA_MOTIONS, CREATOR_ENTRANCE_STYLES, CREATOR_NAME_STYLES, CREATOR_PACK_PRICE_COINS, STYLE_LABELS, isEmojiToken, validCreatorPackDraft,
+  CREATOR_AURA_MOTIONS, CREATOR_ENTRANCE_STYLES, CREATOR_NAME_STYLES, CREATOR_PACK_PRICE_COINS, STYLE_LABELS, validCreatorPackDraft,
   type PackAuraMotion, type PackEntranceStyle, type PackNameStyle,
 } from '@/shared/packs';
+import { CREATOR_FX_SPRITES, FX_SPRITES } from '@/shared/fxArt';
+import { FxSprite } from '@/components/flair/FxSprite';
 
 const SWATCHES = ['#ff3b3b', '#ff8a3d', '#ffd76a', '#2ecc71', '#3fe0b0', '#4da3ff', '#9b6bff', '#ff6bd6', '#ffffff', '#c9d6e8'];
-const EMOJI_IDEAS = ['✨', '🔥', '🌸', '⚡', '💎', '🌙', '⭐', '🦋', '🍥', '🐉', '👑', '💜', '🌊', '🍀', '🎵', '🪷'];
 const HEX = /^#[0-9a-f]{6}$/i;
 
 function Card({ title, children, delay }: { title: string; children: ReactNode; delay: number }) {
@@ -66,21 +67,15 @@ function Colours({ label, value, onChange, min, max }: { label: string; value: s
   </View>;
 }
 
-function Emojis({ label, value, onChange, max }: { label: string; value: string[]; onChange: (v: string[]) => void; max: number }) {
-  const c = useColors(), [typed, setTyped] = useState('');
-  const add = (raw: string) => {
-    const t = raw.trim();
-    if (!t) return;
-    if (!isEmojiToken(t)) { Alert.alert('One emoji at a time', 'Each particle is a single emoji.'); return; }
-    if (value.length >= max) return;
-    onChange([...value, t]); setTyped('');
-  };
+/** Pick shapes from Ileotaku's own drawings (never emoji); tap a chosen one to take it out. */
+function Shapes({ label, value, onChange, max, accent, second }: { label: string; value: string[]; onChange: (v: string[]) => void; max: number; accent: string; second: string }) {
+  const c = useColors();
   return <View style={{ gap: 10 }}><Text style={type.small}>{label}</Text>
-    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
-      {value.map((e, i) => <MotionPressable key={`${e}-${i}`} accessibilityRole="button" accessibilityLabel={`Remove ${e}`} onPress={() => onChange(value.filter((_, j) => j !== i))} style={{ paddingHorizontal: 10, paddingVertical: 6, borderRadius: 12, borderWidth: 1, borderColor: `${c.gold}66`, backgroundColor: `${c.gold}18` }}><Text style={{ fontSize: 20 }}>{e}</Text></MotionPressable>)}
-      {value.length < max ? <TextInput value={typed} onChangeText={setTyped} onSubmitEditing={() => add(typed)} returnKeyType="done" placeholder="type an emoji" placeholderTextColor={c.dim} accessibilityLabel={`${label}: add an emoji`} style={{ minWidth: 120, color: c.text, fontFamily: f.body, fontSize: 14, borderRadius: 12, borderWidth: 1, borderColor: c.border, paddingHorizontal: 10, paddingVertical: 8, backgroundColor: c.bg }} /> : null}
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, alignItems: 'center', minHeight: 44 }}>
+      {value.map((id, i) => <MotionPressable key={`${id}-${i}`} accessibilityRole="button" accessibilityLabel={`Remove ${FX_SPRITES[id]?.label ?? id}`} onPress={() => onChange(value.filter((_, j) => j !== i))} style={{ padding: 8, borderRadius: 12, borderWidth: 1, borderColor: `${c.gold}66`, backgroundColor: `${c.gold}18` }}><FxSprite token={id} size={26} accent={accent} second={second} /></MotionPressable>)}
+      {!value.length ? <Text style={[type.small, { color: c.dim }]}>Tap shapes below to add them.</Text> : null}
     </View>
-    {value.length < max ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 4 }}>{EMOJI_IDEAS.map(e => <MotionPressable key={e} accessibilityRole="button" accessibilityLabel={`Add ${e}`} onPress={() => add(e)} style={{ padding: 6, borderRadius: 10 }}><Text style={{ fontSize: 22 }}>{e}</Text></MotionPressable>)}</View> : null}
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>{CREATOR_FX_SPRITES.map(id => <MotionPressable key={id} accessibilityRole="button" accessibilityLabel={`Add ${FX_SPRITES[id]?.label ?? id}`} disabled={value.length >= max} onPress={() => onChange([...value, id])} style={{ padding: 8, borderRadius: 12, backgroundColor: c.raised, opacity: value.length >= max ? 0.35 : 1 }}><FxSprite token={id} size={26} accent={accent} second={second} /></MotionPressable>)}</View>
   </View>;
 }
 
@@ -91,8 +86,8 @@ export default function PackCreate() {
   const c = useColors(), { user, profile } = useSession(), { reducedMotion } = useExperience();
   const [name, setName] = useState(''), [tagline, setTagline] = useState('');
   const [nameLabel, setNameLabel] = useState(''), [nameStyle, setNameStyle] = useState<PackNameStyle>('flow'), [nameColors, setNameColors] = useState(['#9b6bff', '#4da3ff', '#3fe0b0']);
-  const [auraLabel, setAuraLabel] = useState(''), [ring, setRing] = useState(['#9b6bff', '#3fe0b0']), [particles, setParticles] = useState(['✨', '💜']), [motion, setMotion] = useState<PackAuraMotion>('orbit');
-  const [entLabel, setEntLabel] = useState(''), [entStyle, setEntStyle] = useState<PackEntranceStyle>('burst'), [entEmojis, setEntEmojis] = useState(['✨', '💜', '⭐']), [banner, setBanner] = useState('');
+  const [auraLabel, setAuraLabel] = useState(''), [ring, setRing] = useState(['#9b6bff', '#3fe0b0']), [particles, setParticles] = useState(['sparkle', 'blossom']), [motion, setMotion] = useState<PackAuraMotion>('orbit');
+  const [entLabel, setEntLabel] = useState(''), [entStyle, setEntStyle] = useState<PackEntranceStyle>('burst'), [entEmojis, setEntEmojis] = useState(['sparkle', 'petal', 'star']), [banner, setBanner] = useState('');
   const [sending, setSending] = useState(false), [playing, setPlaying] = useState(false), [mine, setMine] = useState<MyCreatorPack[]>([]);
   const uid = user?.uid;
   const reload = useCallback(() => { if (uid) void myCreatorPacks(uid).then(setMine).catch(() => setMine([])); }, [uid]);
@@ -108,8 +103,8 @@ export default function PackCreate() {
   if (!user || !profile) return <Notice title="Sign in to build a pack." action="Step inside" onAction={() => router.push('/auth')} />;
   const sells = canReceiveGifts(profile), display = profile.displayName || 'Your name';
   const nameItem = { packId: 'draft', label: nameLabel || 'Name', style: nameStyle, colors: nameColors };
-  const auraItem = { packId: 'draft', label: auraLabel || 'Aura', ring, particles: particles.length ? particles : ['✨'], motion };
-  const entItem = { packId: 'draft', label: entLabel || 'Entrance', style: entStyle, emojis: entEmojis.length ? entEmojis : ['✨'], ...(banner ? { banner } : {}) };
+  const auraItem = { packId: 'draft', label: auraLabel || 'Aura', ring, particles: particles.length ? particles : ['sparkle'], motion };
+  const entItem = { packId: 'draft', label: entLabel || 'Entrance', style: entStyle, emojis: entEmojis.length ? entEmojis : ['sparkle'], ...(banner ? { banner } : {}) };
   const accent = nameColors[0] ?? '#9b6bff';
   const send = async () => {
     const checked = validCreatorPackDraft({ name, tagline, items: { name: { label: nameLabel, style: nameStyle, colors: nameColors }, aura: { label: auraLabel, ring, particles, motion }, entrance: { label: entLabel, style: entStyle, emojis: entEmojis, banner } } });
@@ -144,13 +139,13 @@ export default function PackCreate() {
       <Card title="Aura" delay={120}>
         <Input label="Title" value={auraLabel} onChange={setAuraLabel} max={24} placeholder="Night Petals" />
         <Colours label="Ring colours (2)" value={ring} onChange={setRing} min={2} max={2} />
-        <Emojis label="Particles (1 to 4 emoji)" value={particles} onChange={setParticles} max={4} />
+        <Shapes label="Particles (1 to 4 shapes)" value={particles} onChange={setParticles} max={4} accent={ring[0] ?? accent} second={ring[1] ?? accent} />
         <Choices label="Motion" options={CREATOR_AURA_MOTIONS} value={motion} onChange={setMotion} />
       </Card>
       <Card title="Entrance" delay={180}>
         <Input label="Title" value={entLabel} onChange={setEntLabel} max={24} placeholder="Bloom Burst" />
         <Choices label="Style" options={CREATOR_ENTRANCE_STYLES} value={entStyle} onChange={setEntStyle} />
-        <Emojis label="Emoji (1 to 5)" value={entEmojis} onChange={setEntEmojis} max={5} />
+        <Shapes label="Shapes (1 to 5)" value={entEmojis} onChange={setEntEmojis} max={5} accent={accent} second={nameColors[1] ?? accent} />
         <Input label="Banner (optional)" value={banner} onChange={setBanner} max={40} placeholder="The night has arrived" />
       </Card>
       <Button title="Send for review" loading={sending} disabled={!sells} onPress={() => { void send(); }} />

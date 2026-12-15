@@ -1,14 +1,17 @@
 import { useEffect, useRef } from 'react';
 import { Modal, Pressable, Text, useWindowDimensions, View } from 'react-native';
+import Svg, { Path } from 'react-native-svg';
 import Animated, { Easing, FadeIn, FadeOut, interpolate, ReduceMotion, useAnimatedStyle, useSharedValue, withDelay, withRepeat, withSequence, withSpring, withTiming, type SharedValue } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Avatar } from '@/components/Avatar';
 import { useExperience } from '@/providers/Experience';
 import { fonts as f } from '@/lib/theme';
+import { lightningBranch, lightningPath } from '@/shared/fxArt';
 import { ENTRANCES } from '@/shared/oba';
 import type { ResolvedFlair } from '@/shared/packs';
 import { AuraFrame } from './Aura';
+import { FxSprite } from './FxSprite';
 import { ObaCrown, StyledName } from './FlairName';
 
 const played = new Set<string>();
@@ -30,8 +33,10 @@ export function Entrance({ flair, name, photoURL, onDone }: { flair: ResolvedFla
   const { width, height } = useWindowDimensions();
   const pack = flair.packEntrance;
   const kind: Kind = pack ? pack.style : flair.entrance;
-  const glyphs = pack ? pack.emojis : kind === 'crown' ? ['✦', '✨', '👑', '✦'] : kind === 'thunder' ? ['⚡'] : kind === 'petals' ? ['🌸', '🌸', '✿', '🌺'] : kind === 'drums' ? ['🥁'] : ['✨', '🔥', '✦'];
+  // Ileotaku's own drawings (src/shared/fxArt.ts); a pack's older emoji map to the matching sprite.
+  const sprites = pack ? (pack.emojis.length ? pack.emojis : ['sparkle']) : kind === 'crown' ? ['coin', 'sparkle', 'coin', 'spark'] : kind === 'thunder' ? ['bolt'] : kind === 'petals' ? ['petal', 'blossom', 'petal', 'petal'] : kind === 'drums' ? ['drum'] : ['sparkle', 'ember', 'spark'];
   const accent = pack ? '#ffd76a' : flair.accent;
+  const second = pack ? flair.packAura?.ring[1] ?? flair.packName?.colors[1] ?? accent : accent;
   const progress = useSharedValue(0), flash = useSharedValue(0), card = useSharedValue(0), shake = useSharedValue(0);
   const done = useRef(false);
   const finish = () => { if (done.current) return; done.current = true; onDone(); };
@@ -68,15 +73,19 @@ export function Entrance({ flair, name, photoURL, onDone }: { flair: ResolvedFla
     <Pressable accessibilityRole="button" accessibilityLabel={`${name} has arrived. Tap to continue.`} onPress={finish} style={{ flex: 1 }}>
       <Animated.View style={[{ flex: 1 }, veil]}>
         <LinearGradient colors={kind === 'sleigh' ? ['#0b1f3acc', '#0c0a07f2'] : [`${accent}33`, '#0c0a07f0', '#0c0a07fa']} style={{ position: 'absolute', inset: 0 }} />
-        {!reducedMotion && Array.from({ length: count }, (_, i) => <Bit key={i} i={i} n={count} kind={kind} glyph={kind === 'sleigh' && i % 3 ? '❄️' : glyphs[i % glyphs.length] ?? '✦'} width={width} height={height} progress={progress} accent={accent} />)}
+        {!reducedMotion && <Rays accent={kind === 'sleigh' ? '#ffd76a' : accent} progress={progress} width={width} height={height} />}
+        {!reducedMotion && kind === 'thunder' && [0, 1, 2].map(i => <Strike key={i} i={i} progress={progress} accent={accent} width={width} height={height} />)}
+        {!reducedMotion && Array.from({ length: count }, (_, i) => <Bit key={i} i={i} n={count} kind={kind} token={kind === 'sleigh' && i % 3 ? 'snowflake' : sprites[i % sprites.length]} width={width} height={height} progress={progress} accent={accent} second={second} />)}
         {!reducedMotion && kind === 'drums' && [0, 1, 2].map(i => <Ripple key={i} i={i} progress={progress} accent={accent} width={width} height={height} />)}
-        {!reducedMotion && (kind === 'dragon' || kind === 'sleigh') && <Crosser emoji={kind === 'dragon' ? '🐉' : '🛷🦌🦌'} progress={progress} width={width} height={height} />}
+        {!reducedMotion && kind === 'dragon' && <Dragon progress={progress} width={width} height={height} accent={accent} />}
+        {!reducedMotion && kind === 'sleigh' && <Sleigh progress={progress} width={width} height={height} />}
         <Animated.View pointerEvents="none" style={[{ position: 'absolute', inset: 0, backgroundColor: '#fffbe8' }, flashStyle]} />
         <View pointerEvents="none" style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 28 }}>
           {!reducedMotion && <Portal accent={accent} second={pack ? accent : flair.accent} card={card} progress={progress} />}
           <Animated.View style={[{ alignItems: 'center', gap: 16 }, cardStyle]}>
-            {kind === 'sleigh' && <Text style={{ fontSize: 44, marginBottom: -26, zIndex: 2, transform: [{ rotate: '-12deg' }] }}>🎅</Text>}
-            {kind === 'crown' && <Animated.Text style={[{ fontSize: 46, marginBottom: -20, zIndex: 2 }, crownStyle]}>👑</Animated.Text>}
+            {kind === 'sleigh' && <View style={{ marginBottom: -30, zIndex: 2, transform: [{ rotate: '-12deg' }] }}><FxSprite token="hat" size={56} /></View>}
+            {kind === 'crown' && <Animated.View style={[{ marginBottom: -24, zIndex: 2 }, crownStyle]}><FxSprite token="crown" size={72} accent={accent} /></Animated.View>}
+            {kind !== 'crown' && kind !== 'sleigh' && !pack && <FxSprite token={ENTRANCES.find(e => e.id === flair.entrance)?.sprite} size={34} accent={accent} />}
             <AuraFrame look={flair} size={112}><Avatar name={name} uri={photoURL} size={112} /></AuraFrame>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 10 }}>
               <StyledName look={flair} style={{ fontFamily: f.title, fontSize: 30 }}>{name}</StyledName>
@@ -92,11 +101,11 @@ export function Entrance({ flair, name, photoURL, onDone }: { flair: ResolvedFla
   </Modal>;
 }
 
-function Bit({ i, n, kind, glyph, width, height, progress, accent }: { i: number; n: number; kind: Kind; glyph: string; width: number; height: number; progress: SharedValue<number>; accent: string }) {
+function Bit({ i, n, kind, token, width, height, progress, accent, second }: { i: number; n: number; kind: Kind; token: string | undefined; width: number; height: number; progress: SharedValue<number>; accent: string; second: string }) {
   const r1 = rand(i, 1), r2 = rand(i, 2), r3 = rand(i, 3);
   // Each bit sits at its own depth: near ones are bigger, brighter and quicker, far ones small and dim.
   const depth = kind === 'thunder' || kind === 'drums' ? 1 : 0.45 + rand(i, 4) * 1.1;
-  const size = (kind === 'thunder' ? 54 + r1 * 30 : kind === 'drums' ? 46 : 18 + r2 * 22) * depth, dim = 0.45 + 0.55 * Math.min(1, depth);
+  const size = (kind === 'thunder' ? 40 + r1 * 24 : kind === 'drums' ? 64 : kind === 'crown' ? 22 + r2 * 20 : 18 + r2 * 22) * depth, dim = 0.45 + 0.55 * Math.min(1, depth);
   const style = useAnimatedStyle(() => {
     const p = progress.get();
     if (kind === 'burst') {
@@ -121,9 +130,13 @@ function Bit({ i, n, kind, glyph, width, height, progress, accent }: { i: number
     const slow = kind === 'sleigh' ? 1.1 : 0.75;
     const t = Math.min(1, Math.max(0, (p - r1 * 0.45) / (slow / Math.sqrt(depth))));
     const sway = kind === 'sleigh' ? Math.sin(t * Math.PI * 4 + i) * 16 : 0;
-    return { opacity: (t > 0 && t < 1 ? (t < 0.1 ? t * 10 : 1) : 0) * dim, transform: [{ perspective: 400 }, { translateX: r2 * (width - size) + sway }, { translateY: -50 + t * (height + 100) }, { rotateX: `${t * 300 * r1}deg` }, { rotateY: `${t * 360 * (r3 - 0.5)}deg` }, { rotate: `${t * 360 * (r3 - 0.5)}deg` }] };
+    // Coins spin flat on their edge as they fall; everything else tumbles.
+    const coin = kind === 'crown' && i % 2 === 0;
+    return { opacity: (t > 0 && t < 1 ? (t < 0.1 ? t * 10 : 1) : 0) * dim, transform: [{ perspective: 400 }, { translateX: r2 * (width - size) + sway }, { translateY: -50 + t * (height + 100) }, { rotateX: `${coin ? 0 : t * 300 * r1}deg` }, { rotateY: `${coin ? t * 1440 * (0.6 + r3) : t * 360 * (r3 - 0.5)}deg` }, { rotate: `${coin ? 0 : t * 360 * (r3 - 0.5)}deg` }] };
   });
-  return <Animated.Text accessible={false} style={[{ position: 'absolute', left: 0, top: 0, fontSize: size, color: accent, textShadowColor: accent, textShadowRadius: kind === 'crown' ? 8 : 0, textShadowOffset: { width: 0, height: 0 } }, style]}>{glyph}</Animated.Text>;
+  return <Animated.View pointerEvents="none" accessible={false} style={[{ position: 'absolute', left: 0, top: 0, width: size, height: size }, style]}>
+    <FxSprite token={token} size={size} accent={accent} second={second} />
+  </Animated.View>;
 }
 
 function Ripple({ i, progress, accent, width, height }: { i: number; progress: SharedValue<number>; accent: string; width: number; height: number }) {
@@ -132,9 +145,82 @@ function Ripple({ i, progress, accent, width, height }: { i: number; progress: S
   return <Animated.View pointerEvents="none" style={[{ position: 'absolute', left: (width - d) / 2, top: (height - d) / 2, width: d, height: d, borderRadius: d / 2, borderWidth: 3, borderColor: accent }, style]} />;
 }
 
-function Crosser({ emoji, progress, width, height }: { emoji: string; progress: SharedValue<number>; width: number; height: number }) {
-  const style = useAnimatedStyle(() => { const t = Math.min(1, progress.get() / 0.55); return { opacity: t < 1 ? 1 : 0, transform: [{ translateX: -200 + t * (width + 400) }, { translateY: height * 0.22 + Math.sin(t * Math.PI * 2) * 30 }, { rotate: `${Math.sin(t * Math.PI * 2) * -8}deg` }] }; });
-  return <Animated.Text accessible={false} style={[{ position: 'absolute', left: 0, top: 0, fontSize: emoji.length > 2 ? 46 : 90 }, style]}>{emoji}</Animated.Text>;
+/** The flight path shared by the dragon and the sleigh: left to right across the top third, swaying. */
+function flight(t: number, width: number, height: number) {
+  'worklet';
+  return { x: -200 + t * (width + 400), y: height * 0.22 + Math.sin(t * Math.PI * 2) * 30, tilt: Math.cos(t * Math.PI * 2) * -10 };
+}
+
+/** A serpent dragon: a head and a body of jade scales, each following the head along the same path. */
+function Dragon({ progress, width, height, accent }: { progress: SharedValue<number>; width: number; height: number; accent: string }) {
+  const segments = 14;
+  return <>{Array.from({ length: segments }, (_, k) => { const i = segments - 1 - k; return <DragonPart key={i} i={i} last={i === segments - 1} progress={progress} width={width} height={height} accent={accent} />; })}</>;
+}
+
+function DragonPart({ i, last, progress, width, height, accent }: { i: number; last: boolean; progress: SharedValue<number>; width: number; height: number; accent: string }) {
+  const head = i === 0, size = head ? 120 : Math.max(28, 78 - i * 3.5);
+  const style = useAnimatedStyle(() => {
+    const t = Math.min(1.2, progress.get() / 0.55) - i * 0.028;
+    const { x, y, tilt } = flight(Math.max(0, t), width, height);
+    // A ripple runs down the body so it swims rather than slides.
+    const wave = head ? 0 : Math.sin(t * Math.PI * 6 - i * 0.7) * 10;
+    return { opacity: t > 0 && t < 1.05 ? 1 : 0, transform: [{ translateX: x - size / 2 }, { translateY: y - size / 2 + wave }, { rotate: `${tilt + (last ? -90 : 0)}deg` }] };
+  });
+  return <Animated.View pointerEvents="none" accessible={false} style={[{ position: 'absolute', left: 0, top: 0, width: size, height: size }, style]}>
+    <FxSprite token={head ? 'dragon' : last ? 'leaf' : 'dragonScale'} size={size} accent={accent} />
+  </Animated.View>;
+}
+
+/** The Christmas sleigh crossing the sky, trailing gold sparkles. */
+function Sleigh({ progress, width, height }: { progress: SharedValue<number>; width: number; height: number }) {
+  const style = useAnimatedStyle(() => {
+    const t = Math.min(1, progress.get() / 0.55), { x, y, tilt } = flight(t, width, height);
+    return { opacity: t < 1 ? 1 : 0, transform: [{ translateX: x - 70 }, { translateY: y - 70 }, { rotate: `${tilt}deg` }, { scaleX: -1 }] };
+  });
+  return <>
+    {Array.from({ length: 8 }, (_, i) => <SleighSpark key={i} i={i} progress={progress} width={width} height={height} />)}
+    <Animated.View pointerEvents="none" accessible={false} style={[{ position: 'absolute', left: 0, top: 0, width: 140, height: 140 }, style]}><FxSprite token="sleigh" size={140} /></Animated.View>
+  </>;
+}
+
+function SleighSpark({ i, progress, width, height }: { i: number; progress: SharedValue<number>; width: number; height: number }) {
+  const size = 22 - i * 1.6;
+  const style = useAnimatedStyle(() => {
+    const t = Math.min(1, progress.get() / 0.55) - (i + 1) * 0.035, { x, y } = flight(Math.max(0, t), width, height);
+    return { opacity: t > 0 && t < 0.98 ? 1 - i / 9 : 0, transform: [{ translateX: x - 60 - size / 2 }, { translateY: y + 30 - size / 2 + Math.sin(i * 1.7) * 10 }, { rotate: `${t * 400 + i * 30}deg` }] };
+  });
+  return <Animated.View pointerEvents="none" accessible={false} style={[{ position: 'absolute', left: 0, top: 0 }, style]}><FxSprite token="sparkle" size={size} accent="#ffd76a" /></Animated.View>;
+}
+
+/** A real forked lightning strike (drawn, not an emoji) that cracks down twice. */
+function Strike({ i, progress, accent, width, height }: { i: number; progress: SharedValue<number>; accent: string; width: number; height: number }) {
+  const w = 120, h = height * 0.78, x = [0.12, 0.62, 0.36][i]! * width, at = [0.03, 0.09, 0.2][i]!;
+  const main = lightningPath(i * 7 + 3, w, h, 10), branch = lightningBranch(i * 7 + 3, w, h);
+  const style = useAnimatedStyle(() => {
+    const p = progress.get(), on = (p > at && p < at + 0.05) || (p > at + 0.4 && p < at + 0.43);
+    return { opacity: on ? 1 : 0 };
+  });
+  return <Animated.View pointerEvents="none" style={[{ position: 'absolute', left: x - w / 2, top: 0, width: w, height: h }, style]}>
+    <Svg width={w} height={h} viewBox={`0 0 ${w} ${h}`}>
+      <Path d={main} stroke={accent} strokeOpacity={0.35} strokeWidth={14} fill="none" strokeLinejoin="round" strokeLinecap="round" />
+      <Path d={main} stroke={accent} strokeWidth={5} fill="none" strokeLinejoin="round" strokeLinecap="round" />
+      <Path d={main} stroke="#ffffff" strokeWidth={2} fill="none" strokeLinejoin="round" strokeLinecap="round" />
+      <Path d={branch} stroke="#ffffff" strokeOpacity={0.8} strokeWidth={1.5} fill="none" strokeLinejoin="round" />
+    </Svg>
+  </Animated.View>;
+}
+
+/** Slow-turning rays of light behind the avatar. */
+function Rays({ accent, progress, width, height }: { accent: string; progress: SharedValue<number>; width: number; height: number }) {
+  const d = Math.max(width, height) * 1.4, n = 18;
+  const wedges = Array.from({ length: n }, (_, i) => {
+    const a0 = (i / n) * Math.PI * 2, a1 = a0 + Math.PI / n * 0.7, r = d / 2, c = d / 2;
+    return `M${c} ${c} L${c + Math.cos(a0) * r} ${c + Math.sin(a0) * r} L${c + Math.cos(a1) * r} ${c + Math.sin(a1) * r}Z`;
+  }).join(' ');
+  const style = useAnimatedStyle(() => ({ opacity: interpolate(progress.get(), [0, 0.1, 0.85, 1], [0, 0.55, 0.55, 0]), transform: [{ rotate: `${progress.get() * 40}deg` }] }));
+  return <Animated.View pointerEvents="none" style={[{ position: 'absolute', left: (width - d) / 2, top: height * 0.45 - d / 2, width: d, height: d }, style]}>
+    <Svg width={d} height={d}><Path d={wedges} fill={accent} fillOpacity={0.14} /></Svg>
+  </Animated.View>;
 }
 
 /** A glowing portal laid flat on a tilted floor under the avatar, spinning as they arrive. */

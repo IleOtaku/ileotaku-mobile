@@ -8,6 +8,7 @@ import { fonts as f } from '@/lib/theme';
 import { useExperience } from '@/providers/Experience';
 import type { NameEffect } from '@/shared/oba';
 import type { PackNameItem } from '@/shared/packs';
+import { FxSprite } from './FxSprite';
 
 const AnimatedRect = Animated.createAnimatedComponent(Rect);
 
@@ -50,7 +51,7 @@ export function FlairName({ uid, children, style, numberOfLines = 1, crown = tru
   if (!flair?.nameOn) return <Text style={style} numberOfLines={numberOfLines}>{children}</Text>;
   return <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, flexShrink: 1 }}>
     <StyledName look={flair} style={style}>{children}</StyledName>
-    {flair.packName?.badge ? <Bob><Text accessibilityLabel={`${flair.packName.label} badge`} style={{ fontSize: 13 }}>{flair.packName.badge}</Text></Bob> : null}
+    {flair.packName?.badge ? <Bob><View accessible accessibilityLabel={`${flair.packName.label} badge`}><FxSprite token={flair.packName.badge} size={15} accent={flair.packName.colors[0]} second={flair.packName.colors[1]} /></View></Bob> : null}
     {crown && flair.oba ? <ObaCrown size={14} /> : null}
   </View>;
 }

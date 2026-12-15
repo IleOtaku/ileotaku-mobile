@@ -3,18 +3,20 @@ import { View } from 'react-native';
 import Animated, { cancelAnimation, Easing, interpolate, ReduceMotion, useAnimatedStyle, useSharedValue, withRepeat, withSequence, withTiming, type SharedValue } from 'react-native-reanimated';
 import Svg, { Circle, Defs, LinearGradient, RadialGradient, Stop } from 'react-native-svg';
 import { useFlair } from '@/lib/flair';
+import { FxSprite } from './FxSprite';
 import { useExperience } from '@/providers/Experience';
 import type { AuraEffect } from '@/shared/oba';
 import type { PackAuraItem } from '@/shared/packs';
 
 type Motion = 'orbit' | 'rise' | 'flicker' | 'none' | 'snow';
-const PARTICLES: Record<AuraEffect, { glyph: string[]; count: number; motion: Motion; color?: string }> = {
-  halo: { glyph: ['✦'], count: 2, motion: 'orbit' },
-  embers: { glyph: ['•', '✦', '•'], count: 6, motion: 'rise', color: '#ffb36b' },
-  petals: { glyph: ['🌸', '🌸', '✿'], count: 4, motion: 'orbit' },
-  lightning: { glyph: ['⚡'], count: 3, motion: 'flicker' },
-  stars: { glyph: ['✦', '★', '✧'], count: 5, motion: 'orbit' },
-  kente: { glyph: ['👑'], count: 1, motion: 'none' },
+// Particles are Ileotaku's own drawings (src/shared/fxArt.ts), never emoji.
+const PARTICLES: Record<AuraEffect, { sprites: string[]; count: number; motion: Motion }> = {
+  halo: { sprites: ['spark', 'sparkle'], count: 3, motion: 'orbit' },
+  embers: { sprites: ['ember', 'ember', 'spark'], count: 6, motion: 'rise' },
+  petals: { sprites: ['petal', 'blossom', 'petal'], count: 4, motion: 'orbit' },
+  lightning: { sprites: ['bolt'], count: 3, motion: 'flicker' },
+  stars: { sprites: ['star', 'spark', 'sparkle'], count: 5, motion: 'orbit' },
+  kente: { sprites: ['kenteCrown'], count: 1, motion: 'none' },
 };
 const KENTE = ['#d4a843', '#1f8a4c', '#d4a843', '#c0392b', '#111111'];
 
@@ -37,7 +39,7 @@ export function AuraFrame({ look, size, children }: { look: AuraLook; size: numb
   const id = useId().replace(/[^A-Za-z0-9]/g, '');
   const pack = look.packAura;
   const spec = pack
-    ? { glyph: pack.particles, count: pack.motion === 'snow' ? 6 : Math.max(3, pack.particles.length + 1), motion: pack.motion as Motion, color: pack.ring[1] }
+    ? { sprites: pack.particles, count: pack.motion === 'snow' ? 6 : Math.max(3, pack.particles.length + 1), motion: pack.motion as Motion }
     : PARTICLES[look.aura] ?? PARTICLES.halo;
   const accent = pack ? pack.ring[0] ?? look.accent : look.accent;
   const second = pack ? pack.ring[1] ?? accent : accent;
@@ -70,16 +72,16 @@ export function AuraFrame({ look, size, children }: { look: AuraLook; size: numb
       </Svg>
     </Animated.View>
     {children}
-    {size >= 28 && !reducedMotion && Array.from({ length: spec.count }, (_, i) => <Particle key={i} i={i} n={spec.count} motion={spec.motion} glyph={spec.glyph[i % spec.glyph.length] ?? '✦'} color={spec.color ?? accent} size={size} loop={loop} />)}
-    {size >= 28 && reducedMotion && spec.motion === 'none' && <Particle i={0} n={1} motion="none" glyph={spec.glyph[0] ?? '👑'} color={accent} size={size} loop={loop} />}
+    {size >= 28 && !reducedMotion && Array.from({ length: spec.count }, (_, i) => <Particle key={i} i={i} n={spec.count} motion={spec.motion} token={spec.sprites[i % spec.sprites.length]} accent={accent} second={second} size={size} loop={loop} />)}
+    {size >= 28 && reducedMotion && spec.motion === 'none' && <Particle i={0} n={1} motion="none" token={spec.sprites[0]} accent={accent} second={second} size={size} loop={loop} />}
   </View>;
 }
 
 /** Deterministic scatter, so particles don't jump around between renders. */
 const scatter = (i: number) => { const x = Math.sin(i * 12.9898 + 4.1) * 43758.5453; return x - Math.floor(x); };
 
-function Particle({ i, n, motion, glyph, color, size, loop }: { i: number; n: number; motion: Motion; glyph: string; color: string; size: number; loop: SharedValue<number> }) {
-  const font = motion === 'none' ? Math.max(10, size * 0.32) : motion === 'snow' ? Math.max(7, size * 0.16) : Math.max(8, size * 0.2);
+function Particle({ i, n, motion, token, accent, second, size, loop }: { i: number; n: number; motion: Motion; token: string | undefined; accent: string; second: string; size: number; loop: SharedValue<number> }) {
+  const box = motion === 'none' ? Math.max(12, size * 0.4) : motion === 'snow' ? Math.max(8, size * 0.17) : Math.max(9, size * 0.22);
   const animated = useAnimatedStyle(() => {
     const t = (loop.get() + i / n) % 1;
     if (motion === 'orbit') {
@@ -90,21 +92,24 @@ function Particle({ i, n, motion, glyph, color, size, loop }: { i: number; n: nu
       return { opacity: z > -0.1 ? 1 : Math.max(0, 1 + (z + 0.1) * 3.5), transform: [{ perspective: 300 }, { translateX: x }, { translateY: y }, { scale: 0.62 + 0.5 * (z + 1) / 2 }, { rotateY: `${t * 720}deg` }] };
     }
     if (motion === 'rise') {
-      const dx = (i - n / 2) * size * 0.16;
-      return { opacity: t < 0.2 ? t * 5 : 1 - (t - 0.2) / 0.8, transform: [{ translateX: dx }, { translateY: size * 0.4 - t * size * 0.95 }, { scale: 0.5 + t * 0.6 }] };
+      // Up the sides of the ring, left and right in turn, never across the wearer's face.
+      const dx = (i % 2 ? 1 : -1) * size * (0.36 + Math.floor(i / 2) * 0.07);
+      return { opacity: t < 0.2 ? t * 5 : 1 - (t - 0.2) / 0.8, transform: [{ translateX: dx }, { translateY: size * 0.4 - t * size * 0.95 }, { scale: 0.5 + t * 0.6 }, { rotate: `${Math.sin(t * Math.PI * 3 + i) * 14}deg` }] };
     }
     if (motion === 'snow') {
       const dx = (i - n / 2) * size * 0.2 + Math.sin(t * Math.PI * 4 + i) * size * 0.05;
-      return { opacity: t < 0.15 ? t / 0.15 : t > 0.85 ? (1 - t) / 0.15 : 1, transform: [{ translateX: dx }, { translateY: -size * 0.55 + t * size * 1.1 }] };
+      return { opacity: t < 0.15 ? t / 0.15 : t > 0.85 ? (1 - t) / 0.15 : 1, transform: [{ translateX: dx }, { translateY: -size * 0.55 + t * size * 1.1 }, { rotate: `${t * 240 + i * 40}deg` }] };
     }
     if (motion === 'flicker') {
       const on = t < 0.12 || (t >= 0.5 && t < 0.62);
-      const a = ((i * 120 + (t >= 0.5 ? 60 : 0)) * Math.PI) / 180, radius = size * 0.56;
-      return { opacity: on ? 1 : 0, transform: [{ translateX: Math.cos(a) * radius }, { translateY: Math.sin(a) * radius }] };
+      const deg = i * 120 + (t >= 0.5 ? 60 : 0), a = (deg * Math.PI) / 180, radius = size * 0.56;
+      return { opacity: on ? 1 : 0, transform: [{ translateX: Math.cos(a) * radius }, { translateY: Math.sin(a) * radius }, { rotate: `${deg + 90}deg` }] };
     }
     const bob = Math.sin(t * Math.PI * 2 * 2);
     return { opacity: 1, transform: [{ translateY: -size * 0.62 + bob * 2 }, { rotate: `${bob * 8}deg` }] };
   });
-  const jitter = scatter(i) * 0.3 + 0.85;
-  return <Animated.Text pointerEvents="none" accessible={false} style={[{ position: 'absolute', fontSize: font * jitter, color, textShadowColor: color, textShadowRadius: 6, textShadowOffset: { width: 0, height: 0 } }, animated]}>{glyph}</Animated.Text>;
+  const jitter = scatter(i) * 0.3 + 0.85, px = box * jitter;
+  return <Animated.View pointerEvents="none" accessible={false} style={[{ position: 'absolute', width: px, height: px }, animated]}>
+    <FxSprite token={token} size={px} accent={accent} second={second} />
+  </Animated.View>;
 }

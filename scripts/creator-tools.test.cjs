@@ -102,10 +102,25 @@ test('Reading lists trim names and pick a cover that is still on the list', () =
 
 test('Creator pack drafts are checked the same way the server checks them', () => {
   const lib = load('src/shared/packs.ts');
-  const good = { name: 'Midnight Bloom', tagline: '', items: { name: { label: 'Violet Flow', style: 'flow', colors: ['#9b6bff', '#4da3ff'] }, aura: { label: 'Night Petals', ring: ['#9b6bff', '#3fe0b0'], particles: ['✨'], motion: 'orbit' }, entrance: { label: 'Bloom Burst', style: 'burst', emojis: ['✨'], banner: '' } } };
+  const good = { name: 'Midnight Bloom', tagline: '', items: { name: { label: 'Violet Flow', style: 'flow', colors: ['#9b6bff', '#4da3ff'] }, aura: { label: 'Night Petals', ring: ['#9b6bff', '#3fe0b0'], particles: ['sparkle', 'blossom'], motion: 'orbit' }, entrance: { label: 'Bloom Burst', style: 'burst', emojis: ['sparkle', 'star'], banner: '' } } };
   assert.equal(lib.validCreatorPackDraft(good).ok, true);
   assert.equal(lib.validCreatorPackDraft({ ...good, items: { ...good.items, entrance: { ...good.items.entrance, style: 'sleigh' } } }).ok, false, 'official-only styles are refused');
   assert.equal(lib.validCreatorPackDraft({ ...good, name: 'ab' }).ok, false);
+  assert.equal(lib.validCreatorPackDraft({ ...good, items: { ...good.items, aura: { ...good.items.aura, particles: ['✨'] } } }).ok, false, 'emoji are refused: packs use our own shapes');
+  assert.equal(lib.validCreatorPackDraft({ ...good, items: { ...good.items, entrance: { ...good.items.entrance, emojis: ['dragon'] } } }).ok, false, 'official-only shapes are refused');
+});
+
+test('Flair art: every shape is drawable and old emoji map to a drawing', () => {
+  const art = load('src/shared/fxArt.ts');
+  for (const [id, sprite] of Object.entries(art.FX_SPRITES)) {
+    assert.equal(sprite.id, id);
+    assert.ok(sprite.layers.length > 0, id);
+    for (const layer of sprite.layers) assert.match(layer.d, /^M[-\d.]/, `${id} path starts with a move`);
+  }
+  assert.equal(art.fxSpriteFor('🌸').id, 'petal');
+  assert.equal(art.fxSpriteFor('❄️').id, 'snowflake');
+  assert.equal(art.fxSpriteFor('nonsense').id, 'spark');
+  for (const id of art.CREATOR_FX_SPRITES) assert.ok(art.FX_SPRITES[id], id);
 });
 
 test('Website links for the new screens open inside the app', () => {
@@ -121,4 +136,27 @@ test('Website links for the new screens open inside the app', () => {
   assert.equal(appDestination('https://ileotaku.com/profile'), '/(tabs)/profile');
   assert.equal(appDestination('https://ileotaku.com/feed/p1'), '/moment/p1');
   assert.equal(appDestination('https://evil.example/collection/abc'), null);
+});
+
+test('Flair art draws as SVG with gradients and clips scoped to each sprite', () => {
+  const React = require('react');
+  const { act, create } = require('react-test-renderer');
+  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+  const svg = new Proxy({ __esModule: true, default: 'Svg' }, { get: (t, k) => (k in t ? t[k] : String(k)) });
+  const { FxSprite } = load('src/components/flair/FxSprite.tsx', {
+    react: React, 'react/jsx-runtime': require('react/jsx-runtime'), 'react-native-svg': svg, '@/shared/fxArt': load('src/shared/fxArt.ts'),
+  });
+  let tree;
+  act(() => { tree = create(React.createElement(FxSprite, { token: '👑', size: 40, accent: '#ff0000' })); });
+  const paths = tree.root.findAll(n => n.type === 'Path');
+  const gradients = tree.root.findAll(n => n.type === 'LinearGradient' || n.type === 'RadialGradient').map(n => n.props.id);
+  assert.ok(paths.length > 2, 'the crown is drawn from several layers');
+  assert.ok(gradients.length > 0, 'the crown has gold foil');
+  const clips = tree.root.findAll(n => n.type === 'ClipPath').map(n => n.props.id);
+  const target = paint => /^url\(#(.+)\)$/.exec(paint ?? '')?.[1];
+  for (const p of paths) {
+    for (const paint of [p.props.fill, p.props.stroke]) if (target(paint)) assert.ok(gradients.includes(target(paint)), `${paint} points at a gradient in this sprite`);
+    if (p.props.clipPath) assert.ok(clips.includes(target(p.props.clipPath)), `${p.props.clipPath} points at a clip in this sprite`);
+  }
+  act(() => tree.unmount());
 });
