@@ -25,7 +25,6 @@ import {
   getApprovedSeriesForAdmin,
   getBugReports,
   getErrorLogs,
-  getFinanceSummary,
   getMaintenanceRequests,
   getMaintenanceState,
   getReports,
@@ -59,32 +58,18 @@ import { animationCatalog, animationReports, animationReviewQueue } from '@/lib/
 import { NativeSheet } from '@/components/NativeSheet';
 import { MotionPressable } from '@/components/Motion';
 import { Busy, Button, Field, Label, Notice, type } from '@/components/ui';
-type Tab =
-  | 'People'
-  | 'Verification'
-  | 'Reports'
-  | 'Works'
-  | 'Animation'
-  | 'Diagnostics'
-  | 'Maintenance'
-  | 'Finance'
-  | 'Broadcast';
+import { AdminOverview, sectionsFor, sectionTitle, type Section } from '@/components/admin/AdminOverview';
+import { AgeQueue, AntiCheatQueue, AppealsQueue, FeedbackQueue, MoneyOverview, PaymentIssues, PayoutsView, RatingsQueue } from '@/components/admin/AdminQueues';
+type Tab = Section;
 export default function Admin() {
   const c = useColors();
 
   const { profile, user, loading } = useSession(),
     access = adminAccess(profile),
-    tabs: Tab[] = [
-      ...(access.moderation
-        ? (['People', 'Verification', 'Reports', 'Works', 'Animation'] as Tab[])
-        : []),
-      ...(access.community ? (['Reports'] as Tab[]) : []),
-      ...(access.technical ? (['Diagnostics', 'Maintenance'] as Tab[]) : []),
-      ...(access.finance ? (['Finance'] as Tab[]) : []),
-      ...(access.superAdmin ? (['Broadcast'] as Tab[]) : []),
-    ],
-    [tab, setTab] = useState<Tab>('People'),
-    selectedTab = tabs.includes(tab) ? tab : tabs[0],
+    tabs: Tab[] = ['Overview', ...sectionsFor(access).map(section => section.id)],
+    [tab, setTab] = useState<Tab>('Overview'),
+    [refreshKey, setRefreshKey] = useState(0),
+    selectedTab: Tab = tabs.includes(tab) ? tab : 'Overview',
     [search, setSearch] = useState(''),
     [target, setTarget] = useState<UserProfile | null>(null),
     [review, setReview] = useState<VerificationApplication | null>(null),
@@ -149,19 +134,12 @@ export default function Admin() {
         : { requests: [], state: null },
     `${user?.uid}:${selectedTab}:maintenance:${access.technical}`,
   );
-  const finance = useLoad(
-    () =>
-      access.finance && selectedTab === 'Finance'
-        ? getFinanceSummary()
-        : Promise.resolve(null),
-    `${user?.uid}:${selectedTab}:finance:${access.finance}`,
-  );
   const animations = useLoad(async signal => {
     if (!user || !access.moderation || selectedTab !== 'Animation') return null;
     const [queue, published, reports] = await Promise.all([animationReviewQueue(user.uid, signal), animationCatalog(signal), animationReports(user.uid, signal)]);
     return { ...queue, published, reports };
   }, `${user?.uid}:${selectedTab}:animation:${access.moderation}`);
-  const loads = {
+  const loads: Partial<Record<Tab, { loading: boolean; error: string; data: unknown; reload: () => Promise<void> }>> = {
       People: people,
       Verification: verification,
       Reports: reports,
@@ -169,10 +147,13 @@ export default function Admin() {
       Animation: animations,
       Diagnostics: diagnostics,
       Maintenance: maintenance,
-      Finance: finance,
-      Broadcast: people,
     },
-    load = selectedTab ? loads[selectedTab] : people;
+    load = selectedTab ? loads[selectedTab] : undefined;
+  function openSection(next: Tab) {
+    setTab(next);
+    setSearch('');
+    setCount(50);
+  }
   async function act(
     title: string,
     operation: () => Promise<unknown>,
@@ -190,7 +171,7 @@ export default function Admin() {
               setReview(null);
               setWork(null);
               setReason('');
-              void load.reload();
+              void load?.reload();
             })
             .catch((e) => Alert.alert('Action failed', readableError(e)))
             .finally(() => setBusy(false));
@@ -231,47 +212,30 @@ export default function Admin() {
       <View style={{ padding: 22, gap: 20 }}>
         <View style={{ flexDirection: 'row', gap: 14, alignItems: 'center' }}>
           <MotionPressable
-            accessibilityLabel="Go back"
-            onPress={() => router.back()}
+            accessibilityLabel={selectedTab === 'Overview' ? 'Go back' : 'Back to the control room'}
+            onPress={() => (selectedTab === 'Overview' ? router.back() : openSection('Overview'))}
             style={{ padding: 8 }}
           >
             <Ionicons name="arrow-back" size={24} color={c.text} />
           </MotionPressable>
           <BrandMark size={35} />
           <View style={{ flex: 1, gap: 4 }}>
-            <Text style={type.heading}>The control room.</Text>
+            <Text style={type.heading}>{sectionTitle(selectedTab)}</Text>
             <Text style={type.small}>
-              {access.role.toUpperCase()} · {profile?.displayName}
+              {selectedTab === 'Overview' ? `${access.role.toUpperCase()} · ${profile?.displayName ?? ''}` : 'Control room'}
             </Text>
           </View>
           <VerificationBadge user={profile!} size={22} />
         </View>
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={{ gap: 9 }}
-        >
-          {tabs.map((item) => (
-            <Button
-              key={item}
-              title={item}
-              secondary={selectedTab !== item}
-              onPress={() => {
-                setTab(item);
-                setSearch('');
-                setCount(50);
-              }}
-            />
-          ))}
-        </ScrollView>
       </View>
       <ScrollView
         keyboardShouldPersistTaps="handled"
         refreshControl={
           <RefreshControl
-            refreshing={load.loading}
+            refreshing={!!load?.loading && !!load.data}
             onRefresh={() => {
-              void load.reload();
+              if (load) void load.reload();
+              else setRefreshKey((value) => value + 1);
             }}
             tintColor={c.gold}
           />
@@ -282,7 +246,7 @@ export default function Admin() {
           gap: 15,
         }}
       >
-        {load.error && (
+        {load?.error && (
           <Notice
             title="This queue couldn’t load."
             detail={load.error}
@@ -292,7 +256,16 @@ export default function Admin() {
             }}
           />
         )}
-        {load.loading && !load.data && <Busy />}
+        {load?.loading && !load.data && <Busy />}
+        {selectedTab === 'Overview' && <AdminOverview uid={user.uid} access={access} open={openSection} reloadKey={refreshKey} />}
+        {selectedTab === 'Ratings' && <RatingsQueue key={refreshKey} uid={user.uid} />}
+        {selectedTab === 'Appeals' && <AppealsQueue key={refreshKey} uid={user.uid} />}
+        {selectedTab === 'Anti-cheat' && <AntiCheatQueue key={refreshKey} uid={user.uid} />}
+        {selectedTab === 'Age' && <AgeQueue key={refreshKey} uid={user.uid} />}
+        {selectedTab === 'Feedback' && <FeedbackQueue key={refreshKey} uid={user.uid} />}
+        {selectedTab === 'Finance' && <MoneyOverview key={refreshKey} uid={user.uid} />}
+        {selectedTab === 'Payments' && <PaymentIssues key={refreshKey} uid={user.uid} />}
+        {selectedTab === 'Payouts' && <PayoutsView key={refreshKey} uid={user.uid} />}
         {selectedTab === 'Animation' && <AnimationModeration key={user.uid} uid={user.uid} data={animations.data} reload={animations.reload} />}
         {selectedTab === 'People' && (
           <>
@@ -618,24 +591,6 @@ export default function Admin() {
                 }}
               />
             )}
-          </>
-        )}
-        {selectedTab === 'Finance' && finance.data && (
-          <>
-            <Label>SERVER VERIFIED REVENUE</Label>
-            {[
-              { title: 'All time', value: finance.data.totalAllTimeNGN },
-              { title: 'This month', value: finance.data.totalThisMonthNGN },
-              { title: 'Last month', value: finance.data.totalLastMonthNGN },
-            ].map((item) => (
-              <Card key={item.title}>
-                <Text style={type.small}>{item.title}</Text>
-                <Text style={type.title}>₦{item.value.toLocaleString()}</Text>
-              </Card>
-            ))}
-            <Text style={type.small}>
-              These totals come from verified payment records.
-            </Text>
           </>
         )}
         {selectedTab === 'Broadcast' && access.superAdmin && (
