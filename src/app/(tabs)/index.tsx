@@ -2,13 +2,12 @@ import { SeasonGreeting, Snowfall } from '@/components/season/Season';
 import { FilterBar } from '@/components/FilterBar';
 import { FilterChip } from '@/components/FilterChip';
 import { StoriesBar } from '@/components/stories/StoriesBar';
-import { SocialShortcuts } from '@/components/SocialShortcuts';
+import { useSocial } from '@/providers/Social';
 import { useEffect, useMemo, useState } from 'react';
 import { DeviceEventEmitter, FlatList, Text, TextInput, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router, useIsFocused } from 'expo-router';
 import { AmbientOrbits } from '@/components/AmbientOrbits';
-import { AnimationShortcut } from '@/components/animation/AnimationShortcut';
 import { getWorldsOpen, WORLDS_VISIBILITY } from '@/lib/worlds';
 import { getTourOpen } from '@/components/Onboarding';
 import Ionicons from '@expo/vector-icons/Ionicons';
@@ -20,6 +19,7 @@ import { useLoad } from '@/hooks/useLoad';
 import type { PublishedSeries } from '@/shared/webTypes';
 import { useColors, fonts as f } from '@/lib/theme';
 import { Busy, Button, IconButton, Label, Notice, type, WorkCard } from '@/components/ui';
+import type { ComponentProps } from 'react';
 import { MotionPressable, Reveal } from '@/components/Motion';
 import { Spotlight } from '@/components/discovery/Spotlight';
 import { ContinueReading } from '@/components/discovery/ContinueReading';
@@ -49,12 +49,13 @@ export default function Explore() {
   const genres = [...new Set(works.flatMap(w => w.genres ?? []))].sort();
   const columns = width >= 700 ? 4 : 2, cardWidth = (width - 48 - (columns - 1) * 16) / columns;
   const firstName = profile?.displayName?.split(' ')[0];
-  return <SafeAreaView edges={['top', 'left', 'right']} style={{ flex: 1, backgroundColor: c.bg }}><AmbientOrbits active={focused && !worldsOpen && !tourOpen} /><FlatList key={columns} data={items.slice(0, visibleCount)} numColumns={columns} keyExtractor={w => w.id} columnWrapperStyle={{ gap: 16 }} contentContainerStyle={{ padding: 24, gap: 24, paddingBottom: 130 }} keyboardShouldPersistTaps="handled" refreshing={page.loading && !!works.length} onRefresh={() => { void page.reload(); }}
+  const social = useSocial();
+  return <SafeAreaView edges={['top', 'left', 'right']} style={{ flex: 1, backgroundColor: c.bg }}><AmbientOrbits active={focused && !worldsOpen && !tourOpen} /><FlatList key={columns} data={items.slice(0, visibleCount)} numColumns={columns} keyExtractor={w => w.id} columnWrapperStyle={{ gap: 16 }} contentContainerStyle={{ padding: 24, gap: 24, paddingBottom: 40 }} keyboardShouldPersistTaps="handled" refreshing={page.loading && !!works.length} onRefresh={() => { void page.reload(); }}
     ListHeaderComponent={<View style={{ gap: 24 }}>
 
-      <Reveal delay={50}><View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}><BrandMark size={32} /><Label>{firstName ? `WELCOME HOME, ${firstName.toLocaleUpperCase()}.` : 'YOUR IMAGINATION, AT HOME.'}</Label></View><Text style={[type.title, { marginTop: 9, fontSize: 34, lineHeight: 39 }]}>Find your{ '\n' }next obsession<Text style={{ color: c.gold }}>.</Text></Text></Reveal>
-      {!search && <><SeasonGreeting /><SocialShortcuts /><StoriesBar /><AnimationShortcut /><View style={{ flexDirection: 'row', gap: 12 }}><Button secondary title="The classics" onPress={() => router.push('/classics')} /><Button secondary title="Reading circle" onPress={() => router.push('/reading-circle')} /></View><Spotlight key={featured.map(w => w.id).join(',')} works={featured} width={width - 48} /><ContinueReading />{works.length > 0 && <MotionPressable accessibilityLabel="Surprise me with a title" onPress={() => { const work = works[Math.floor(Math.random() * works.length)]; if (work) router.push({ pathname: '/work/[id]', params: { id: work.id } }); }} style={{ flexDirection: 'row', alignItems: 'center', gap: 13, padding: 17, backgroundColor: c.surface, borderRadius: 18, borderWidth: 1, borderColor: c.border }}><Ionicons name="shuffle" size={24} color={c.gold} /><View style={{ flex: 1 }}><Text style={{ fontFamily: f.title, color: c.text, fontSize: 14 }}>Let fate choose a world</Text><Text style={type.small}>A little discovery, just for you.</Text></View><Ionicons name="arrow-forward" color={c.gold} size={18} /></MotionPressable>}</>}
+      <Reveal delay={50}><View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}><BrandMark size={32} /><View style={{ flex: 1 }}><Label>{firstName ? `WELCOME HOME, ${firstName.toLocaleUpperCase()}.` : 'YOUR IMAGINATION, AT HOME.'}</Label></View><HeaderIcon icon="notifications-outline" label="Activity" count={social.alerts} onPress={() => router.push(user ? '/notifications' : '/auth')} /><HeaderIcon icon="chatbubbles-outline" label="Messages" count={social.unread} onPress={() => router.push(user ? '/messages' : '/auth')} /></View><Text style={[type.title, { marginTop: 12, fontSize: 30, lineHeight: 35 }]}>Find your next{ '\n' }obsession<Text style={{ color: c.gold }}>.</Text></Text></Reveal>
       <View style={{ backgroundColor: c.surface, borderWidth: 1, borderColor: c.border, borderRadius: 16, paddingHorizontal: 15, flexDirection: 'row', alignItems: 'center', gap: 10 }}><Ionicons name="search-outline" size={19} color={c.muted} /><TextInput accessibilityLabel="Search the full catalogue" placeholder="Search every title, creator, genre…" placeholderTextColor={c.dim} value={search} onChangeText={setSearch} returnKeyType="search" style={{ flex: 1, paddingVertical: 15, color: c.text, fontFamily: f.body }} />{search ? <IconButton name="close" label="Clear search" onPress={() => setSearch('')} /> : null}</View>
+      {!search && <><StoriesBar /><FilterBar>{[{ icon: 'film-outline' as const, title: 'Animations', go: () => router.push('/animations') }, { icon: 'library-outline' as const, title: 'Classics', go: () => router.push('/classics') }, { icon: 'people-outline' as const, title: 'Reading circle', go: () => router.push('/reading-circle') }, ...(works.length ? [{ icon: 'shuffle' as const, title: 'Surprise me', go: () => { const work = works[Math.floor(Math.random() * works.length)]; if (work) router.push({ pathname: '/work/[id]', params: { id: work.id } }); } }] : [])].map(item => <MotionPressable key={item.title} accessibilityRole="button" onPress={item.go} style={{ flexDirection: 'row', alignItems: 'center', gap: 7, paddingHorizontal: 14, minHeight: 40, borderRadius: 20, backgroundColor: c.surface, borderWidth: 1, borderColor: c.border }}><Ionicons name={item.icon} size={16} color={c.goldLight} /><Text style={{ fontFamily: f.semibold, fontSize: 12, color: c.text }}>{item.title}</Text></MotionPressable>)}</FilterBar><SeasonGreeting /><Spotlight key={featured.map(w => w.id).join(',')} works={featured} width={width - 48} /><ContinueReading /></>}
       <FilterBar>{filters.map(v => <FilterChip key={v} label={v} selected={v === filter} onPress={() => setFilter(v)} />)}</FilterBar>
       {genres.length > 1 && <FilterBar>{['All', ...genres].map(v => <FilterChip key={v} label={v} selected={genre === v} onPress={() => setGenre(v)} />)}</FilterBar>}
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}><View style={{ flex: 1 }}><Text style={type.heading}>{search ? 'Your discoveries' : 'The reading room'}</Text><Text style={type.small}>{page.loading && !works.length ? 'Finding your worlds…' : `${items.length} ${items.length === 1 ? 'title' : 'titles'}${search.trim() || genre !== 'All' || filter !== 'All worlds' ? ` · ${works.length} in the catalogue` : ' to explore'}`}</Text></View><MotionPressable accessibilityLabel={`Sort by ${sort === 'new' ? 'most read' : 'newest'}`} onPress={() => setSort(sort === 'new' ? 'popular' : 'new')} style={{ flexDirection: 'row', alignItems: 'center', gap: 5, minHeight: 44 }}><Ionicons name="swap-vertical" size={15} color={c.gold} /><Text style={{ color: c.gold, fontFamily: f.semibold, fontSize: 11 }}>{sort === 'new' ? 'Newest' : 'Most read'}</Text></MotionPressable></View>
@@ -65,3 +66,11 @@ export default function Explore() {
   />{focused && !worldsOpen && !tourOpen && <Snowfall />}</SafeAreaView>;
 }
 
+
+function HeaderIcon({ icon, label, count, onPress }: { icon: ComponentProps<typeof Ionicons>['name']; label: string; count: number; onPress: () => void }) {
+  const c = useColors();
+  return <MotionPressable accessibilityRole="button" accessibilityLabel={count ? `${label}, ${count} new` : label} onPress={onPress} style={{ width: 42, height: 42, borderRadius: 21, alignItems: 'center', justifyContent: 'center', backgroundColor: c.surface, borderWidth: 1, borderColor: count ? c.gold + '66' : c.border }}>
+    <Ionicons name={icon} size={20} color={count ? c.goldLight : c.text} />
+    {count > 0 && <View style={{ position: 'absolute', top: -3, right: -3, minWidth: 18, height: 18, paddingHorizontal: 4, borderRadius: 9, backgroundColor: c.clay, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: c.bg }}><Text style={{ fontFamily: f.semibold, fontSize: 9, color: '#fff' }}>{count > 99 ? '99+' : count}</Text></View>}
+  </MotionPressable>;
+}

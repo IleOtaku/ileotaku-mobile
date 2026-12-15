@@ -79,7 +79,7 @@ test('Ambient motion runs only while visible and foregrounded, cancels immediate
   assert.equal(listener, null);
 });
 
-test('Discover stops its orbits while Worlds or onboarding covers it and detaches overlay listeners on exit', async () => {
+test('Discover stops its orbits while the Create sheet or onboarding covers it and detaches overlay listeners on exit', async () => {
   let focused = true;
   const listeners = {};
   const { default: Discover } = load('src/app/(tabs)/index.tsx', {
@@ -104,11 +104,8 @@ test('Discover stops its orbits while Worlds or onboarding covers it and detache
     'react-native-safe-area-context': { SafeAreaView: 'SafeArea' },
     'expo-router': { useIsFocused: () => focused, router: { push: () => {} } },
     '@/components/stories/StoriesBar': { StoriesBar: 'Stories' },
-    '@/components/SocialShortcuts': { SocialShortcuts: 'Social' },
+    '@/providers/Social': { useSocial: () => ({ unread: 0, alerts: 0 }) },
     '@/components/AmbientOrbits': { AmbientOrbits: 'Orbits' },
-    '@/components/animation/AnimationShortcut': {
-      AnimationShortcut: 'Animations',
-    },
     '@/lib/worlds': { getWorldsOpen: () => true, WORLDS_VISIBILITY: 'worlds' },
     '@/components/Onboarding': { getTourOpen: () => false },
     '@expo/vector-icons/Ionicons': { __esModule: true, default: 'Icon' },
