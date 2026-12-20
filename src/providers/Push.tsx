@@ -54,7 +54,14 @@ async function installationId() {
   return id;
 }
 export function PushProvider({ children }: PropsWithChildren) {
-  const { user } = useSession();
+  const { user } = useSession(), previous = useRef(user?.uid);
+  useEffect(() => {
+    // Signing out (or into another account) clears the last account's notifications, so their
+    // Reply buttons can't answer as someone who is no longer signed in.
+    if (previous.current && previous.current !== user?.uid && Platform.OS !== "web")
+      void Notifications.dismissAllNotificationsAsync().catch(() => {});
+    previous.current = user?.uid;
+  }, [user?.uid]);
   return <ScopedPush key={user?.uid || "guest"}>{children}</ScopedPush>;
 }
 function ScopedPush({ children }: PropsWithChildren) {
