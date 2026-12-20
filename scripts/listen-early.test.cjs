@@ -36,3 +36,21 @@ test('Early-access chapters show the Platinum gate, not an error', () => {
   assert.match(reader, /error\.status === 403\) return 'early'/);
   assert.match(reader, /<EarlyAccessGate chapter=/);
 });
+
+test('Spotify Now playing shows only when connected and not hidden, with safe links', () => {
+  const lib = load('src/components/NowPlaying.tsx', {
+    react: { useEffect() {}, useState: v => [v, () => {}] }, 'react/jsx-runtime': { jsx: () => null, jsxs: () => null, Fragment: 'f' },
+    'react-native': {}, 'expo-image': {}, '@expo/vector-icons/Ionicons': {}, 'firebase/firestore': {}, '@/lib/firebase': {},
+    '@/lib/policy': { safeMediaUrl: u => (typeof u === 'string' && u.startsWith('https://') ? u : null) }, '@/lib/theme': {}, './Motion': {},
+  });
+  const on = { spotifyConnected: true };
+  const live = { isPlaying: true, trackName: 'Essence', artistName: 'Wizkid', trackUrl: 'https://open.spotify.com/track/1', albumArt: 'https://i.scdn.co/a' };
+  assert.equal(lib.nowPlayingView(on, live).track, 'Essence');
+  assert.equal(lib.nowPlayingView(on, live).live, true);
+  assert.equal(lib.nowPlayingView({ spotifyConnected: true, showNowPlaying: false }, live), null, 'Hidden when they turned it off.');
+  assert.equal(lib.nowPlayingView({}, live), null);
+  assert.equal(lib.nowPlayingView(on, { ...live, trackUrl: 'javascript:alert(1)' }).url, null, 'Only Spotify links open.');
+  const last = lib.nowPlayingView(on, { isPlaying: false, lastTrackName: 'Joha', lastArtistName: 'Asake' });
+  assert.equal(last.live, false); assert.equal(last.track, 'Joha');
+  assert.equal(lib.nowPlayingView(on, { isPlaying: false }), null);
+});

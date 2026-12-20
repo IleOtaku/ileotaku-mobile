@@ -1,4 +1,5 @@
 import { FlairName } from '@/components/flair/FlairName';
+import { NowPlayingCard } from '@/components/NowPlaying';
 import { hasPlatinum } from '@/lib/accountPreferences';
 import { useOutbox } from '@/providers/Outbox';
 import { mergeOutgoing } from '@/lib/outboxCore';
@@ -577,6 +578,7 @@ function ConversationScreen() {
                   ? `${chat.participants.length} people in your circle`
                   : presence.online && now - presence.at < 120000 ? 'Active now' : presence.at ? `Last seen ${new Date(presence.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}` : 'Your private corner of IleOtaku'}
             </Text>
+            {!typing.length && chat.type !== 'group' && other && people[other] && <NowPlayingCard compact uid={other} profile={people[other]} />}
           </View>
         </MotionPressable>
         <MotionPressable accessibilityLabel={chat.type === 'group' ? 'Start or join circle call' : 'Start voice call'} onPress={() => { void calling.start(chat); }} style={s.icon}><Ionicons name="call-outline" color={c.gold} size={23} /></MotionPressable>
