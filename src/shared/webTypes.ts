@@ -544,6 +544,8 @@ export interface PublishedChapter {
   title: string;
   images: string[];
   coinPrice: number;
+  /** Platinum early access: members read now, everyone else from this time (ISO, from /api/chapters/content). */
+  earlyAccessUntil?: string;
   /** "draft" (Sprint "Polish-2" Part 1's Turn to Draft) hides a chapter from every reader-facing
    * query — see getSeriesChapters/subscribeToSeriesChapters in lib/publishedSeries.ts, both of
    * which filter it out by default — while keeping it in the creator's own Manage Chapters panel
