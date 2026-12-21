@@ -30,9 +30,9 @@ test('Each staff role sees only the control-room sections its server routes allo
   assert.deepEqual(ids('community'), ['Reports']);
   assert.deepEqual(ids('technical'), ['Feedback', 'Diagnostics', 'Maintenance']);
   const sub = ids('sub');
-  for (const id of ['Works', 'Ratings', 'People', 'Anti-cheat', 'Age', 'Diagnostics']) assert.ok(sub.includes(id), id);
+  for (const id of ['Works', 'Ratings', 'People', 'Anti-cheat', 'Age', 'Diagnostics', 'Usage']) assert.ok(sub.includes(id), id);
   for (const id of ['Appeals', 'Broadcast', 'Finance', 'Payouts']) assert.ok(!sub.includes(id), id);
-  assert.equal(ids('super').length, 16);
+  assert.equal(ids('super').length, 17);
   assert.equal(sectionsFor(access({ ...profile('super'), isBanned: true })).length, 0);
 });
 
