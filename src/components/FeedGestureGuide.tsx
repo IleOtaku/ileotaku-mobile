@@ -5,7 +5,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { useColors, fonts as f } from '@/lib/theme';
 import { MotionPressable } from './Motion';
 
-const SEEN = 'ileotaku:feed-gesture-guide:v1';
+const SEEN = 'ileotaku:feed-gesture-guide:v2';
 type Icon = ComponentProps<typeof Ionicons>['name'];
 export const FEED_GESTURES: { icon: Icon; title: string; detail: string }[] = [
   { icon: 'heart', title: 'Double-tap', detail: 'Like anywhere on the post' },
@@ -14,6 +14,7 @@ export const FEED_GESTURES: { icon: Icon; title: string; detail: string }[] = [
   { icon: 'arrow-back', title: 'Swipe left', detail: 'Open the creator’s profile' },
   { icon: 'swap-vertical', title: 'Swipe up or down', detail: 'Next or previous post' },
   { icon: 'pause', title: 'Tap', detail: 'Pause and play' },
+  { icon: 'expand', title: 'Pinch out', detail: 'Clear the screen; pinch in to bring it back' },
 ];
 
 /** The feed's gestures were all there but invisible; this shows them once, the first time someone watches. */

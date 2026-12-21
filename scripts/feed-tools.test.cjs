@@ -86,6 +86,7 @@ test('Feed gestures: hold for options, hold an edge of a video for 2×, swipe le
       useTapGesture: (config) => { made[config.numberOfTaps === 2 ? 'double' : 'tap'] = config; return config; },
       useLongPressGesture: (config) => { made.hold = config; return config; },
       usePanGesture: (config) => { made.pan = config; return config; },
+      usePinchGesture: (config) => { made.pinch = config; return config; },
       useExclusiveGestures: (...items) => items,
       useCompetingGestures: (...items) => items,
     },
@@ -104,6 +105,13 @@ test('Feed gestures: hold for options, hold an edge of a video for 2×, swipe le
   assert.equal(made.tap.maxDuration < made.hold.minDuration, true, 'a hold is never also a tap');
   hook({ onTap() {}, onDoubleTap() {}, onHold() {}, onSwipeLeft() {}, swipe: false });
   assert.equal(made.pan.enabled, false, 'photo carousels keep horizontal swipes for photos');
+  assert.equal(made.pinch.enabled, false, 'no pinch handler, no pinch gesture');
+  // Pinch fires once per gesture: out (clear display) as the fingers spread, never twice.
+  const pinches = [];
+  hook({ onTap() {}, onDoubleTap() {}, onHold() {}, onSwipeLeft() {}, onPinch: (d) => pinches.push(d) });
+  made.pinch.onBegin(); made.pinch.onUpdate({ scale: 1.05 }); made.pinch.onUpdate({ scale: 1.3 }); made.pinch.onUpdate({ scale: 1.6 });
+  made.pinch.onBegin(); made.pinch.onUpdate({ scale: 0.7 });
+  assert.deepEqual(pinches, ['out', 'in']);
 });
 
 test('“Your For You” lists learned topics strongest first, and “show less” drops one', async () => {

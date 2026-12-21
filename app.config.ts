@@ -8,7 +8,7 @@ const appleSignInEnabled = process.env.EXPO_PUBLIC_APPLE_SIGN_IN_ENABLED === '1'
 const config: ExpoConfig = {
   name: "ÍléOtaku",
   slug: "ileotaku-mobile",
-  version: "0.14.0",
+  version: "0.14.1",
   scheme: "ileotaku",
   orientation: "portrait",
   userInterfaceStyle: "dark",

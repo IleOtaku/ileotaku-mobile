@@ -41,6 +41,23 @@ test('Duet and Stitch compose on the media service from our own videos only', ()
   assert.match(stitch.videoUrl, /\/creatorFeed\/abc\/clip\.mp4$/);
   assert.equal(stitch.duration, 11.5);
   assert.throws(() => remix.duetDelivery('https://example.com/v.mp4', reply, CLOUD));
+  assert.throws(() => remix.stitchDelivery('https://example.com/v.mp4', { start: 0, end: 3 }, reply, CLOUD));
+});
+
+test('Stitch works on edited originals: the edits stay, only delivery steps are dropped', () => {
+  // A clip published from the editor: trimmed, filled and text-overlaid before the version.
+  const edited = `https://res.cloudinary.com/${CLOUD}/video/upload/so_1,eo_9/c_fill,w_1080,h_1920,g_auto/l_text:Arial_60:Hi%252C%20there/fl_layer_apply,g_south/q_auto:good,f_mp4/v7/clips/u2/take.mp4`;
+  assert.deepEqual(plain(remix.editChain(edited, CLOUD)), ['so_1,eo_9', 'c_fill,w_1080,h_1920,g_auto', 'l_text:Arial_60:Hi%252C%20there', 'fl_layer_apply,g_south']);
+  assert.deepEqual(plain(remix.editChain(`https://res.cloudinary.com/${CLOUD}/video/upload/v1/a/b.mp4`, CLOUD)), []);
+  const reply = { url: `https://res.cloudinary.com/${CLOUD}/video/upload/v2/clips/u1/reply.mov`, publicId: 'clips/u1/reply', duration: 4, width: 720, height: 1280, bytes: 10 };
+  const stitch = remix.stitchDelivery(edited, { start: 2, end: 5 }, reply, CLOUD);
+  assert.match(stitch.videoUrl, /^https:\/\/res\.cloudinary\.com\/demo\/video\/upload\/so_1,eo_9\/c_fill,w_1080,h_1920,g_auto\/l_text:Arial_60:Hi%252C%20there\/fl_layer_apply,g_south\/so_2,eo_5\//);
+  assert.match(stitch.videoUrl, /\/q_auto:good,f_mp4\/clips\/u2\/take\.mp4$/);
+  assert.equal(stitch.videoUrl.match(/q_auto:good,f_mp4/g).length, 1);
+  const frames = remix.stitchFrames(edited, CLOUD, 8, 4);
+  assert.equal(frames.length, 4);
+  assert.match(frames[2], /\/so_4\/c_fill,w_120,h_214,g_auto\/q_auto,f_jpg\/clips\/u2\/take\.jpg$/);
+  assert.throws(() => remix.editChain('https://res.cloudinary.com/other/video/upload/v1/a.mp4', CLOUD));
 });
 
 test('Comment voice notes use the website waveform (≤64 levels, 0–1) and play back on the app scale', () => {

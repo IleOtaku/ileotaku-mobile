@@ -29,8 +29,25 @@ export async function ensureNotificationChannels() {
 }
 
 type Response = Pick<Notifications.NotificationResponse, 'actionIdentifier' | 'userText'> & {
-  notification: { date: number; request: { identifier: string; content: { title: string | null; data?: Record<string, unknown> | null } } };
+  notification: { date: number; request: { identifier: string; content: { title: string | null; data?: Record<string, unknown> | null; dataString?: string | null } } };
 };
+
+function parseObject(value: unknown): Record<string, unknown> | null {
+  if (value && typeof value === 'object' && !Array.isArray(value)) return value as Record<string, unknown>;
+  if (typeof value !== 'string' || value.length > 20000) return null;
+  try { const parsed: unknown = JSON.parse(value); return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed as Record<string, unknown> : null; }
+  catch { return null; }
+}
+
+/**
+ * The push's data, whichever shape it arrives in. Listeners get it parsed as `data`, but the
+ * background task Android starts for Reply and Mark as read gets the raw native bundle, where
+ * a data-only push carries it only as the JSON string `dataString` (or as `data.body`).
+ */
+export function notificationData(content: { data?: unknown; dataString?: unknown }): Record<string, unknown> {
+  const data = parseObject(content.data) ?? {};
+  return { ...parseObject(data.body), ...parseObject(content.dataString), ...data };
+}
 
 export function isQuickAction(response: Pick<Response, 'actionIdentifier'>) {
   return response.actionIdentifier === REPLY_ACTION || response.actionIdentifier === READ_ACTION;
@@ -59,7 +76,7 @@ export async function handleNotificationAction(response: Response): Promise<bool
   if (handled.has(key)) return true;
   handled.add(key);
   const { identifier, content } = response.notification.request;
-  const data = content.data ?? {};
+  const data = notificationData(content);
   const conversationId = typeof data.conversationId === 'string' && /^[\w-]{1,160}$/.test(data.conversationId) ? data.conversationId : '';
   try {
     const text = response.actionIdentifier === REPLY_ACTION ? (response.userText ?? '').trim() : '';

@@ -81,3 +81,34 @@ test('Fresh channels carry the trimmed tone, the old ones are removed, and the b
   assert.deepEqual(calls.tasks, ['ileotaku-notification-action']);
   assert.equal(typeof calls.defined['ileotaku-notification-action'], 'function', 'The task is defined when the module loads');
 });
+
+test('The background task reads the pass from the raw Android bundle, where data arrives only as dataString', async () => {
+  const calls = { fetched: [], dismissed: [], scheduled: [], defined: {} };
+  const lib = load('src/lib/notificationActions.ts', {
+    'expo-notifications': {
+      AndroidImportance: {}, AndroidNotificationVisibility: {},
+      dismissNotificationAsync: async id => { calls.dismissed.push(id); },
+      scheduleNotificationAsync: async request => { calls.scheduled.push(request); },
+    },
+    'expo-task-manager': { isTaskDefined: name => !!calls.defined[name], defineTask: (name, fn) => { calls.defined[name] = fn; } },
+    'expo-crypto': { CryptoDigestAlgorithm: { SHA256: 'SHA-256' }, digestStringAsync: async (_a, value) => crypto.createHash('sha256').update(value).digest('hex') },
+    'react-native': { Platform: { OS: 'android' } },
+    './config': { API_ORIGIN: 'https://www.ileotaku.com' },
+    './backend': { auth: { authStateReady: async () => { throw Error('Firebase must not be needed'); } } },
+    './messages': {},
+  }, {
+    Promise, AbortController, setTimeout, clearTimeout,
+    fetch: async (url, init) => { calls.fetched.push({ url, body: JSON.parse(init.body) }); return { ok: true, status: 200 }; },
+  });
+  const pushed = { url: '/messages/c1', targetUid: 'alpha', conversationId: 'c1', replyToken: 'signed-pass' };
+  // Exactly what NotificationSerializer.toBundle(response) hands TaskManager for a data-only DM push.
+  const raw = (actionIdentifier, userText) => ({ actionIdentifier, userText, notification: { date: 1765800000000, request: { identifier: 'dm-c1', content: { title: 'Ada', body: 'hey', dataString: JSON.stringify(pushed) } } } });
+  const task = calls.defined['ileotaku-notification-action'];
+  await task({ data: raw('reply', ' on my way '), error: null });
+  await task({ data: raw('read'), error: null });
+  assert.equal(calls.scheduled.length, 0, 'No "wasn’t sent" / "couldn’t mark" notice');
+  assert.deepEqual(calls.fetched.map(call => [call.body.token, call.body.text]), [['signed-pass', 'on my way'], ['signed-pass', undefined]]);
+  assert.deepEqual(calls.dismissed, ['dm-c1', 'dm-c1']);
+  assert.deepEqual(lib.notificationData({ data: { body: JSON.stringify(pushed) } }).replyToken, 'signed-pass', 'A raw FCM data bundle works too');
+  assert.equal(Object.keys(lib.notificationData({ dataString: 'not json' })).length, 0);
+});
