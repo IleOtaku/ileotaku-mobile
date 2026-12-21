@@ -9,6 +9,7 @@ import { firebase } from '@/lib/firebase';
 import { firebaseReady } from '@/lib/config';
 import { ensureProfile } from '@/lib/auth';
 import { readableError } from '@/lib/policy';
+import { pingUsage } from '@/lib/usagePing';
 
 interface Session { user: User | null; profile: UserProfile | null; loading: boolean; error: string; retry: () => void }
 const Context = createContext<Session>({ user: null, profile: null, loading: true, error: '', retry: () => {} });
@@ -61,6 +62,14 @@ export function SessionProvider({ children }: PropsWithChildren) {
     const sub = AppState.addEventListener('change', state => { if (state === 'active') sync(); });
     return () => sub.remove();
   }, [user, profile]);
+  // Daily "someone used the app" count for the admin Usage tab (once per day per account or phone).
+  useEffect(() => {
+    if (loading) return;
+    const ping = () => { void pingUsage(user); };
+    ping();
+    const sub = AppState.addEventListener('change', state => { if (state === 'active') ping(); });
+    return () => sub.remove();
+  }, [user, loading]);
   return <Context.Provider value={{ user, profile, loading, error, retry: () => setAttempt(n => n + 1) }}>{children}</Context.Provider>;
 }
 export function useSession() { return useContext(Context); }

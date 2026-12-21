@@ -14,7 +14,7 @@ import { naira } from '@/components/admin/AdminQueues';
 export type Section =
   | 'Overview' | 'People' | 'Verification' | 'Reports' | 'Works' | 'Ratings' | 'Animation'
   | 'Appeals' | 'Anti-cheat' | 'Age' | 'Feedback' | 'Diagnostics' | 'Maintenance'
-  | 'Finance' | 'Payments' | 'Payouts' | 'Broadcast';
+  | 'Finance' | 'Payments' | 'Payouts' | 'Broadcast' | 'Usage';
 type Access = ReturnType<typeof adminAccess>;
 type Icon = ComponentProps<typeof Ionicons>['name'];
 interface SectionInfo { id: Exclude<Section, 'Overview'>; title: string; detail: string; icon: Icon; group: string; allowed: (a: Access) => boolean }
@@ -33,6 +33,7 @@ export const SECTIONS: SectionInfo[] = [
   { id: 'Finance', title: 'Money', detail: 'Cash in, what we owe', icon: 'stats-chart-outline', group: 'Money', allowed: a => a.finance },
   { id: 'Payments', title: 'Payment issues', detail: 'Chargebacks and refunds', icon: 'card-outline', group: 'Money', allowed: a => a.finance },
   { id: 'Payouts', title: 'Payouts', detail: 'Creator payout runs', icon: 'wallet-outline', group: 'Money', allowed: a => a.finance },
+  { id: 'Usage', title: 'Usage', detail: 'App vs website people', icon: 'phone-portrait-outline', group: 'Platform', allowed: a => a.moderation },
   { id: 'Feedback', title: 'Feedback', detail: 'What people told us', icon: 'chatbubble-ellipses-outline', group: 'Platform', allowed: a => a.technical },
   { id: 'Diagnostics', title: 'Diagnostics', detail: 'Errors and bug reports', icon: 'pulse-outline', group: 'Platform', allowed: a => a.technical },
   { id: 'Maintenance', title: 'Maintenance', detail: 'Planned downtime', icon: 'construct-outline', group: 'Platform', allowed: a => a.technical },

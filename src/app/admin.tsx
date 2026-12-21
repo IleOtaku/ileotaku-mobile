@@ -59,6 +59,7 @@ import { NativeSheet } from '@/components/NativeSheet';
 import { MotionPressable } from '@/components/Motion';
 import { Busy, Button, Field, Label, Notice, type } from '@/components/ui';
 import { AdminOverview, sectionsFor, sectionTitle, type Section } from '@/components/admin/AdminOverview';
+import { AdminUsage } from '@/components/admin/AdminUsage';
 import { AgeQueue, AntiCheatQueue, AppealsQueue, FeedbackQueue, MoneyOverview, PaymentIssues, PayoutsView, RatingsQueue } from '@/components/admin/AdminQueues';
 type Tab = Section;
 export default function Admin() {
@@ -258,6 +259,7 @@ export default function Admin() {
         )}
         {load?.loading && !load.data && <Busy />}
         {selectedTab === 'Overview' && <AdminOverview uid={user.uid} access={access} open={openSection} reloadKey={refreshKey} />}
+        {selectedTab === 'Usage' && <AdminUsage key={refreshKey} uid={user.uid} />}
         {selectedTab === 'Ratings' && <RatingsQueue key={refreshKey} uid={user.uid} />}
         {selectedTab === 'Appeals' && <AppealsQueue key={refreshKey} uid={user.uid} />}
         {selectedTab === 'Anti-cheat' && <AntiCheatQueue key={refreshKey} uid={user.uid} />}

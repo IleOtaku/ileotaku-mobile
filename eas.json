@@ -27,11 +27,15 @@
       },
       "ios": {
         "image": "latest"
-      }
+      },
+      "channel": "preview"
     },
     "release": {
       "extends": "preview",
-      "env": { "ILEOTAKU_DISTRIBUTION": "direct" }
+      "env": {
+        "ILEOTAKU_DISTRIBUTION": "direct"
+      },
+      "channel": "release"
     },
     "production": {
       "node": "24.20.0",
@@ -47,7 +51,8 @@
       "distribution": "store",
       "env": {
         "ILEOTAKU_DISTRIBUTION": "store"
-      }
+      },
+      "channel": "production"
     },
     "store-preview": {
       "extends": "preview",

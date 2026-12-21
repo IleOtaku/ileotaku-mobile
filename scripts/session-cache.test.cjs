@@ -16,6 +16,7 @@ function fixture() {
     '@/lib/firebase': { firebase: () => ({ auth: {}, db: {} }) }, '@/lib/config': { firebaseReady: true },
     '@/lib/auth': { ensureProfile: async () => { creates++; } }, '@/lib/policy': { readableError: error => error.message },
     '@/lib/readingProgress': { syncReadingPlaces: async () => {} },
+    '@/lib/usagePing': { pingUsage: async () => false },
   }, { setTimeout: (fn, ms) => { const id = ++timerId; timers.set(id, { fn, ms }); return id; }, clearTimeout: id => timers.delete(id) });
   function Probe() { session = useSession(); return null; }
   return { Provider: SessionProvider, Probe, get session() { return session; }, get creates() { return creates; },

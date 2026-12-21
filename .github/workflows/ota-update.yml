@@ -1,0 +1,47 @@
+name: Ship an over-the-air update
+# Manual only. Sends the current JavaScript and images to installed apps that
+# share this app version, without a new APK. Native changes (a new or upgraded
+# native module, permissions, icons, app.config plugins) still need a build.
+on:
+  workflow_dispatch:
+    inputs:
+      channel:
+        type: choice
+        description: Which installed apps get it
+        default: release
+        options: [release, preview]
+      message:
+        type: string
+        description: What changed (shown in the Expo dashboard)
+        required: true
+permissions:
+  contents: read
+concurrency:
+  group: ota-${{ inputs.channel }}
+  cancel-in-progress: false
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: preview
+    env:
+      EAS_PROJECT_ID: ${{ vars.EAS_PROJECT_ID }}
+      EXPO_NO_TELEMETRY: '1'
+      ILEOTAKU_DISTRIBUTION: direct
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: '.nvmrc'
+          cache: npm
+      - run: npm ci --engine-strict
+      - run: npm run check
+      - uses: expo/expo-github-action@v8
+        with:
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
+      - name: Publish update
+        env:
+          CHANNEL: ${{ inputs.channel }}
+          MESSAGE: ${{ inputs.message }}
+        run: eas update --channel "$CHANNEL" --environment preview --platform android --message "$MESSAGE" --non-interactive
