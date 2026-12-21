@@ -4,6 +4,8 @@ import { apiUrl } from './policy';
 export class ApiError extends Error {
   constructor(public status: number, message: string) { super(message); }
 }
+// Lets the server tell the app from the website (view-once messages open only in the app).
+const CLIENT: Record<string, string> = typeof navigator !== 'undefined' && navigator.product === 'ReactNative' ? { 'x-ileotaku-client': 'app' } : {};
 export async function api<T>(path: string, body?: unknown, authenticated = true, signal?: AbortSignal, mutationMethod: 'POST' | 'PATCH' | 'DELETE' = 'POST'): Promise<T> {
   const url = apiUrl(path, API_ORIGIN);
   const user = firebaseReady ? firebase().auth.currentUser : null;
@@ -17,7 +19,7 @@ export async function api<T>(path: string, body?: unknown, authenticated = true,
     try {
       const token = user ? await user.getIdToken(refresh) : null;
       return await fetch(url, { method: body === undefined ? 'GET' : mutationMethod,
-        headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}), ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}) },
+        headers: { ...CLIENT, ...(token ? { Authorization: `Bearer ${token}` } : {}), ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}) },
         ...(body !== undefined ? { body: JSON.stringify(body) } : {}), signal: controller.signal });
     } finally { clearTimeout(timeout); signal?.removeEventListener('abort', abort); }
   };
