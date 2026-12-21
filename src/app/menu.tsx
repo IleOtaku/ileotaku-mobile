@@ -70,6 +70,7 @@ export default function Menu() {
     <MenuGroup title="YOU & YOUR PEOPLE" rows={[
       { icon: 'gift-outline', title: 'Invite friends', detail: 'Share IleOtaku and spin the referral roulette', onPress: go('/referrals'), accent: c.clay },
       { icon: 'eye-outline', title: 'Profile visitors', onPress: go('/profile-visitors') },
+      { icon: 'megaphone-outline', title: 'Advertise on IleOtaku', detail: 'Promote your book, brand or event to readers', onPress: () => { void openBrowserAsync('https://www.ileotaku.com/advertise'); }, external: true },
       { icon: 'musical-notes-outline', title: 'Favourite sounds & tags', onPress: go('/favourites') },
       { icon: 'call-outline', title: 'Calls', onPress: go('/calls') },
     ]} />

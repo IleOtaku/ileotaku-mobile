@@ -1,7 +1,7 @@
 import { exportableMessage, exportSharedMessage } from '@/lib/messageExport';
-import { Alert , AppState, Modal, ScrollView, Text, View } from 'react-native';
+import { Alert, AppState, BackHandler, Modal, ScrollView, StyleSheet, Text, View, type ViewProps } from 'react-native';
 import { VoicePlayer } from './VoicePlayer';
-import { useEffect, useState } from 'react';
+import { type ReactNode, useEffect, useState } from 'react';
 import { Image } from 'expo-image';
 import { usePreventScreenCapture } from 'expo-screen-capture';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -134,8 +134,7 @@ export function MediaViewer({
   }, [message, uid, close]);
   const uri = urls[index];
   return (
-    <Modal animationType="fade" onRequestClose={close}>
-      {message.viewSettings && <ProtectedScreen />}
+    <ViewerShell protect={isProtectedMessage(message)} close={close}>
       <SafeAreaView style={{ flex: 1, backgroundColor: '#080705' }}>
         <View
           style={{
@@ -230,8 +229,28 @@ export function MediaViewer({
           </Text>
         )}
       </SafeAreaView>
-    </Modal>
+    </ViewerShell>
   );
 }
 
-function ProtectedScreen() { usePreventScreenCapture('ileotaku-protected-viewer'); return null; }
+/** View-once, timed and other private messages: no screenshots, no screen recording. */
+export function isProtectedMessage(message: Pick<DMMessage, 'viewSettings' | 'privateMedia' | 'privateText'>) {
+  return !!message.viewSettings || !!message.privateMedia?.length || !!message.privateText;
+}
+
+/**
+ * Android draws a Modal in its own window, which the app's secure flag doesn't reach, so a
+ * screenshot of a Modal still works. Protected messages open in the app's own window instead.
+ */
+function ViewerShell({ protect, close, children }: { protect: boolean; close: () => void; children: ReactNode }) {
+  if (!protect) return <Modal animationType="fade" onRequestClose={close}>{children}</Modal>;
+  return <SecureOverlay close={close}>{children}</SecureOverlay>;
+}
+function SecureOverlay({ close, children }: { close: () => void; children: ReactNode } & ViewProps) {
+  usePreventScreenCapture('ileotaku-protected-viewer');
+  useEffect(() => {
+    const back = BackHandler.addEventListener('hardwareBackPress', () => { close(); return true; });
+    return () => back.remove();
+  }, [close]);
+  return <View accessibilityViewIsModal style={[StyleSheet.absoluteFill, { zIndex: 1000, elevation: 1000, backgroundColor: '#080705' }]}>{children}</View>;
+}

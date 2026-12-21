@@ -1,7 +1,7 @@
 import { useRef, useState } from "react";
 import { FlatList, Pressable, ScrollView, Text, View } from "react-native";
 import { Image } from "expo-image";
-import { router, useLocalSearchParams } from "expo-router";
+import { router, Stack, useLocalSearchParams } from "expo-router";
 import type { QueryDocumentSnapshot } from "firebase/firestore";
 import { useSession } from "@/providers/Session";
 import { conversationAssets, type AssetKind } from "@/lib/conversationAssets";
@@ -168,6 +168,8 @@ function Browser({ id, uid }: { id: string; uid: string }) {
           }
         />
       )}
+      {/* Private viewers draw inside this screen, so the header steps aside while one is open. */}
+      <Stack.Screen options={{ headerShown: !viewer }} />
       {viewer && (
         <MediaViewer message={viewer} uid={uid} close={() => setViewer(null)} />
       )}

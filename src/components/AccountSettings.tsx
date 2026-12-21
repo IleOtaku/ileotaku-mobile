@@ -6,6 +6,7 @@ import * as Notifications from 'expo-notifications';
 import { router } from 'expo-router';
 import { firebase } from '@/lib/firebase';
 import { hasPlatinum, saveAccountPreferences, saveNotificationPreference } from '@/lib/accountPreferences';
+import { obaActiveNow } from '@/shared/oba';
 import { setUserDmPreference } from '@/lib/messages';
 import { readableError } from '@/lib/policy';
 import { useSession } from '@/providers/Session';
@@ -30,7 +31,7 @@ function SignedInSettings() {
   const { user, profile } = useSession();
   const [busy, setBusy] = useState(false), [tagline, setTagline] = useState(profile?.platinumTagline || ''), [genre, setGenre] = useState(profile?.favoriteGenre || ''), [reminder, setReminder] = useState(profile?.reminderTime || '20:00');
   if (!user || !profile) return null;
-  const uid = user.uid, platinum = hasPlatinum(profile);
+  const uid = user.uid, platinum = hasPlatinum(profile), oba = obaActiveNow(profile);
   async function act(operation: () => Promise<unknown>, message?: string) {
     if (busy) return;
     setBusy(true);
@@ -41,6 +42,8 @@ function SignedInSettings() {
     <View style={card}><Label>YOUR ACCOUNT</Label><Text style={type.heading}>{profile.displayName}</Text><Text style={type.small}>@{profile.handle || 'reader'} · {user.email}</Text><Field label="Favorite genre" value={genre} onChangeText={setGenre} maxLength={40} /><Button secondary title="Save favorite genre" disabled={busy} onPress={() => { void act(() => saveAccountPreferences(uid, { favoriteGenre: genre.trim() })); }} /><Button secondary title={platinum ? 'Your Platinum membership' : 'Explore Platinum & pricing'} onPress={() => router.push('/pricing')} /></View>
     <View style={card}><Label>PRIVACY & CONVERSATIONS</Label>{toggle('Share reading activity', profile.showReadingActivity !== false, value => { void act(() => saveAccountPreferences(uid, { showReadingActivity: value })); })}
     {platinum && <><Text style={type.small}>Who can see your reading activity?</Text><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{(['everyone', 'followers', 'nobody'] as const).map(value => <Button key={value} secondary title={`${(profile.readingActivityVisibility || 'everyone') === value ? '✓ ' : ''}${value}`} disabled={busy} onPress={() => { void act(() => saveAccountPreferences(uid, { readingActivityVisibility: value })); }} />)}</View>{toggle('Keep my profile visits anonymous', profile.hideProfileVisits === true, value => { void act(() => saveAccountPreferences(uid, { hideProfileVisits: value })); })}</>}
+    {oba ? toggle('Ghost mode for stories', profile.ghostStoryViews === true, value => { void act(() => saveAccountPreferences(uid, { ghostStoryViews: value })); }) : <Button secondary title="Ghost mode for stories · Oba" onPress={() => router.push('/pricing')} />}
+    {oba && <Text style={type.small}>Watch stories without appearing in their viewer list.</Text>}
     {platinum && toggle('Send read receipts', profile.dmPreferences?.sendReadReceipts !== false, value => { void act(() => setUserDmPreference(uid, 'sendReadReceipts', value)); })}
     {platinum && <><Label>YOUR MESSAGE PALETTE</Label><BubblePicker shape={profile.dmPreferences?.bubbleStyle ?? 1} color={profile.dmPreferences?.bubbleColor} disabled={busy} onShape={value => { void act(() => setUserDmPreference(uid, 'bubbleStyle', value)); }} onColor={value => { void act(() => setUserDmPreference(uid, 'bubbleColor', value)); }} />{toggle('Use my palette in every conversation', profile.dmPreferences?.universalBubble !== false, value => { void act(() => setUserDmPreference(uid, 'universalBubble', value)); })}</>}
     </View>

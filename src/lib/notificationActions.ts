@@ -62,13 +62,20 @@ export async function handleNotificationAction(response: Response): Promise<bool
   const data = content.data ?? {};
   const conversationId = typeof data.conversationId === 'string' && /^[\w-]{1,160}$/.test(data.conversationId) ? data.conversationId : '';
   try {
+    const text = response.actionIdentifier === REPLY_ACTION ? (response.userText ?? '').trim() : '';
+    if (typeof data.replyToken === 'string' && data.replyToken.length < 1000) {
+      // One plain request with the pass the push carried: no Firebase start-up, so Android
+      // doesn't stop the app before the reply leaves the phone.
+      await quickReply(data.replyToken, key, text);
+      await Notifications.dismissNotificationAsync(identifier);
+      return true;
+    }
     // Loaded here: a closed app runs this without mounting any screen.
     const [{ auth }, { sendDM, markDMRead }] = await Promise.all([import('./backend'), import('./messages')]);
     await auth.authStateReady();
     const uid = auth.currentUser?.uid;
     if (!uid || !conversationId || (typeof data.targetUid === 'string' && data.targetUid !== uid)) throw Error('Not signed in to this account.');
     if (response.actionIdentifier === REPLY_ACTION) {
-      const text = (response.userText ?? '').trim();
       if (text) {
         // Same notification and text give the same message id, so a repeated delivery can't send twice.
         const id = 'nr-' + (await digestStringAsync(CryptoDigestAlgorithm.SHA256, key)).slice(0, 40);
@@ -87,6 +94,23 @@ export async function handleNotificationAction(response: Response): Promise<bool
     }).catch(() => {});
   }
   return true;
+}
+
+/** Sends the reply (or just marks the chat read) through the website, retrying once on a network error. */
+export async function quickReply(token: string, key: string, text: string, attempt = 0): Promise<void> {
+  const { API_ORIGIN } = await import('./config');
+  const controller = new AbortController(), timer = setTimeout(() => controller.abort(), 15000);
+  try {
+    const result = await fetch(`${API_ORIGIN.replace(/\/$/, '')}/api/dms/quick-reply`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: controller.signal,
+      // The same notification and text give the same key, so a repeated delivery can't send twice.
+      body: JSON.stringify({ token, key: (await digestStringAsync(CryptoDigestAlgorithm.SHA256, key)).slice(0, 40), ...(text ? { text } : {}) }),
+    });
+    if (!result.ok) throw Object.assign(Error('Reply refused.'), { status: result.status });
+  } catch (error) {
+    if (attempt === 0 && !(error as { status?: number }).status) return quickReply(token, key, text, 1);
+    throw error;
+  } finally { clearTimeout(timer); }
 }
 
 // Module scope: Android starts this task without the UI when Reply is used on a closed app.

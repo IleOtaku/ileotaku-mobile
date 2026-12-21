@@ -19,6 +19,7 @@ import { useLoad } from "@/hooks/useLoad";
 import { useAppActive } from "@/hooks/useAppActive";
 import { useSession } from "@/providers/Session";
 import { deleteStory, viewStory } from "@/lib/stories";
+import { shouldRecordStoryView } from "@/lib/accountPreferences";
 import { sendDM, startConversation } from "@/lib/messages";
 import { getUserProfile } from "@/lib/people";
 import { readableError, safeMediaUrl } from "@/lib/policy";
@@ -64,7 +65,7 @@ function Sequence({
 }) {
   const c = useColors();
 
-  const { user } = useSession(),
+  const { user, profile } = useSession(),
     foreground = useAppActive(),
     { width, height } = useWindowDimensions();
   const [index, setIndex] = useState(() =>
@@ -104,9 +105,9 @@ function Sequence({
     elapsed.current = 0;
   }, [story.id]);
   useEffect(() => {
-    if (user && !own && foreground)
+    if (user && !own && foreground && shouldRecordStoryView(profile))
       void viewStory(story.id, user.uid).catch(() => {});
-  }, [story.id, user, own, foreground]);
+  }, [story.id, user, own, foreground, profile]);
   useEffect(() => {
     alive.current = true;
     const event = DeviceEventEmitter.addListener(

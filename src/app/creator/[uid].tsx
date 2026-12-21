@@ -28,6 +28,7 @@ import { MembershipBadge } from '@/components/flair/MembershipBadge';
 import { Entrance, entrancePlayed, markEntrancePlayed } from '@/components/flair/Entrance';
 import { ProfilePosts } from '@/components/discovery/ProfilePosts';
 import { SeriesShelf } from '@/components/ContinueWatching';
+import { NowPlayingCard } from '@/components/NowPlaying';
 import { GiftSheet } from '@/components/gifts/GiftSheet';
 import { GIFTS, gifterLevel } from '@/shared/gifts';
 
@@ -89,6 +90,7 @@ export default function Creator() {
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>{creator.handle && <Text style={type.small}>@{creator.handle}</Text>}<MembershipBadge profile={creator} compact /></View>
           {creator.platinumTagline && hasPlatinum(creator) ? <Text style={{ color: c.goldLight, fontFamily: f.semibold, fontSize: 13, textAlign: 'center' }}>“{creator.platinumTagline}”</Text> : null}
           <Text style={[type.body, { textAlign: 'center' }]}>{creator.bio || 'A fellow explorer of stories and imagination.'}</Text>
+          <NowPlayingCard uid={uid} profile={creator} />
           {flair?.entranceOn && <MotionPressable accessibilityLabel="Replay their entrance" onPress={() => setEntrance(true)} style={{ paddingHorizontal: 14, paddingVertical: 7, borderRadius: 999, borderWidth: 1, borderColor: `${accent}88` }}><Text style={{ color: accent, fontFamily: f.semibold, fontSize: 11 }}>✨ Replay entrance</Text></MotionPressable>}
         </View></Reveal>
         <View style={{ flexDirection: 'row', justifyContent: 'space-around', backgroundColor: c.surface, padding: 20, borderWidth: 1, borderColor: c.border, borderRadius: 22 }}>
