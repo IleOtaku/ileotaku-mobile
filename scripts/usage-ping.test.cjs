@@ -46,7 +46,7 @@ test('A failed report is retried next time, and the web build never reports', as
 
 test('Admin has a Usage section for every admin, wired to the shared report', () => {
   const overview = fs.readFileSync('src/components/admin/AdminOverview.tsx', 'utf8');
-  assert.match(overview, /id: 'Usage'[^\n]*allowed: \(\) => true/);
+  assert.match(overview, /id: 'Usage'[^\n]*allowed: a => a\.moderation/);
   assert.match(fs.readFileSync('src/app/admin.tsx', 'utf8'), /selectedTab === 'Usage' && <AdminUsage/);
   assert.match(fs.readFileSync('src/components/admin/AdminUsage.tsx', 'utf8'), /'\/api\/admin\/usage'/);
   assert.match(fs.readFileSync('src/providers/Session.tsx', 'utf8'), /pingUsage\(user\)/);
