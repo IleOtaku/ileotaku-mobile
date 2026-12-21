@@ -34,7 +34,7 @@ function Row({ icon, title, onPress, danger, right, disabled, busy }: { icon: Ic
 /** The website's press-and-hold options sheet (TikTokFeedItem), plus the app's own actions. */
 export function FeedOptions({ post, close, saved, onSave, speed, onSpeed, onFullscreen, onFloating, currentTime, duration, photoIndex, more }: {
   post: CreatorPost; close: () => void; saved: boolean; onSave: () => void;
-  speed: number; onSpeed: (speed: number) => void; onFullscreen: () => void; onFloating: () => void;
+  speed: number; onSpeed: (speed: number) => void; onFullscreen?: () => void; onFloating: () => void;
   currentTime: () => number; duration: () => number; photoIndex: number;
   /** Opens the app's existing actions sheet (share, follow, report, block, edit, delete). */
   more: (panel: 'menu' | 'share' | 'report' | 'edit') => void;
@@ -116,7 +116,7 @@ export function FeedOptions({ post, close, saved, onSave, speed, onSpeed, onFull
     </View>}
     <Row busy={busy} icon="eye-off-outline" title="Clear display" onPress={() => { setFeedModes({ clear: true }); close(); }} />
     {video && <Row busy={busy} icon="chevron-down-circle-outline" title="Auto scroll" onPress={() => setFeedModes({ autoScroll: !getFeedModes().autoScroll })} right={<Switch value={modes.autoScroll} onValueChange={value => setFeedModes({ autoScroll: value })} trackColor={{ true: c.gold }} />} />}
-    {video && <Row busy={busy} icon="expand-outline" title="Full screen" onPress={() => { close(); onFullscreen(); }} />}
+    {video && onFullscreen && <Row busy={busy} icon="phone-landscape-outline" title="Full screen" onPress={() => { close(); onFullscreen(); }} />}
     {video && <Row busy={busy} icon="albums-outline" title="Floating player" onPress={() => { close(); onFloating(); }} />}
     {canDownloadPost(post, user?.uid) && <Row busy={busy} icon="download-outline" title={video ? 'Save video' : 'Save photo'} onPress={() => { void run(video ? 'Save video' : 'Save photo', async () => (await savePostMedia(post, user?.uid, photoIndex)) === 'gallery' ? 'Saved to your gallery.' : undefined); }} />}
     {canDownloadPost(post, user?.uid) && (video || post.attachments.length > 0) && <Row busy={busy} icon="happy-outline" title="Make a sticker" onPress={() => sticker(false)} />}

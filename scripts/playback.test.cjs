@@ -57,6 +57,7 @@ function harness(autoplay = true) {
         useTapGesture: (config) => { gestures.push(config); return config; },
         useLongPressGesture: (config) => { gestures.push(config); return config; },
         usePanGesture: (config) => { gestures.push(config); return config; },
+        usePinchGesture: (config) => config,
         useExclusiveGestures: (...items) => items,
         useCompetingGestures: (...items) => items,
       },
@@ -68,6 +69,7 @@ function harness(autoplay = true) {
     '@/lib/messagePresentation': { clock: (seconds) => `${seconds}` },
     '@/lib/theme': load('src/lib/theme.ts'),
     './Motion': { MotionPressable: 'Button' },
+    './FullscreenVideo': { FullscreenVideo: 'FullscreenVideo' },
   };
   return {
     Component: load('src/components/FeedVideo.tsx', mocks).FeedVideo,

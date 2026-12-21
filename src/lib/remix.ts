@@ -61,20 +61,46 @@ export function duetDelivery(originalUrl: string, reply: UploadedClip, cloudName
   };
 }
 
-/** Stitch: a clip of the original (at most 5 s) plays first, then the reply. 1080×1920. */
+/** The edits baked into one of our delivery URLs (trim, crop, speed, filters, text…) as Cloudinary
+ * components, so a remix starts from the video people actually watched rather than the raw upload.
+ * Delivery-only steps (quality, format) are dropped; percent-encoding is kept as it is. */
+export function editChain(url: string, cloudName: string): string[] {
+  const value = new URL(url);
+  const prefix = `/${cloudName}/video/upload/`;
+  if (value.protocol !== 'https:' || value.hostname !== 'res.cloudinary.com' || !value.pathname.startsWith(prefix) || value.search || value.hash) throw Error('This video is not from IleOtaku’s media service.');
+  const path = value.pathname.slice(prefix.length);
+  const at = path.search(/(?:^|\/)v\d+\//);
+  if (at <= 0) return [];
+  return path.slice(0, at).split('/').filter(part => part && !/^(?:[qf]_[^,/]+,?)+$/.test(part));
+}
+
+/** Stitch: a clip of the original (at most 5 s) plays first, then the reply. 1080×1920. The
+ * window is measured on the published original, edits included, which is what the editor previews. */
 export function stitchDelivery(originalUrl: string, window: { start: number; end: number }, reply: UploadedClip, cloudName: string) {
-  const original = publicIdOf(originalUrl, cloudName), base = cloudinaryParts(originalUrl, cloudName);
+  const original = publicIdOf(originalUrl, cloudName), chain = editChain(originalUrl, cloudName);
   cloudinaryParts(reply.url, cloudName);
   const replySeconds = round(Math.min(reply.duration, MAX_STITCH_REPLY));
   const fill = 'c_fill,w_1080,h_1920,g_auto';
   const parts = [
+    ...chain,
     `so_${round(window.start)},eo_${round(window.end)}`, fill,
     `l_video:${layerId(reply.publicId)},so_0,eo_${replySeconds},fl_splice`, fill, 'fl_layer_apply',
   ];
-  const origin = base.origin;
+  const origin = `https://res.cloudinary.com/${cloudName}/video/upload/`;
   return {
     videoUrl: `${origin}${parts.join('/')}/q_auto:good,f_mp4/${original}.mp4`,
-    posterUrl: `${origin}so_${round(window.start)}/c_fill,w_720,h_1280,g_auto/q_auto,f_jpg/${original}.jpg`,
+    posterUrl: `${origin}${[...chain, `so_${round(window.start)}`, 'c_fill,w_720,h_1280,g_auto', 'q_auto,f_jpg'].join('/')}/${original}.jpg`,
     duration: round(window.end - window.start + replySeconds),
   };
+}
+
+/** Still frames along the original for the Stitch timeline, at whole seconds so they cache. */
+export function stitchFrames(originalUrl: string, cloudName: string, seconds: number, count = 8) {
+  const original = publicIdOf(originalUrl, cloudName), chain = editChain(originalUrl, cloudName);
+  const origin = `https://res.cloudinary.com/${cloudName}/video/upload/`;
+  const total = Number.isFinite(seconds) && seconds > 0 ? seconds : 0;
+  return Array.from({ length: count }, (_, index) => {
+    const at = Math.min(Math.max(0, Math.floor(total - 0.5)), Math.floor((total * index) / count));
+    return `${origin}${[...chain, `so_${at}`, 'c_fill,w_120,h_214,g_auto', 'q_auto,f_jpg'].join('/')}/${original}.jpg`;
+  });
 }
