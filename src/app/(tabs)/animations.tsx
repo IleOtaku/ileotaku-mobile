@@ -9,6 +9,7 @@ import {
   useWindowDimensions,
 } from 'react-native';
 import { router } from 'expo-router';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { animationCatalog } from '@/lib/animation';
 import { creatorCanPublish } from '@/lib/creatorStudio';
 import { useColors } from '@/lib/theme';
@@ -63,6 +64,7 @@ export default function Animations() {
   const columns = width >= 700 ? 4 : 2,
     cardWidth = (width - 48 - 16 * (columns - 1)) / columns;
   return (
+    <SafeAreaView edges={['top', 'left', 'right']} style={{ flex: 1, backgroundColor: c.bg }}>
     <FlatList
       key={columns}
       data={series}
@@ -147,6 +149,7 @@ export default function Animations() {
         ) : undefined
       }
     />
+    </SafeAreaView>
   );
 }
 

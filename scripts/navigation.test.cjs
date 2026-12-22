@@ -23,7 +23,7 @@ function harness({ current = 'index', clear = false, user = { uid: 'u1' }, profi
   };
   mocks['./CreateSheet'] = load('src/components/CreateSheet.tsx', mocks);
   const { TabBar } = load('src/components/TabBar.tsx', mocks);
-  const routes = ['index', 'feed', 'library', 'profile'].map(name => ({ key: `key-${name}`, name }));
+  const routes = ['index', 'feed', 'animations', 'library', 'profile'].map(name => ({ key: `key-${name}`, name }));
   const state = { index: routes.findIndex(route => route.name === current), routes };
   const props = { state, descriptors: {}, emitter: { emit: event => { emitted.push(event); return { defaultPrevented: prevented }; } }, navigateToTab: key => navigated.push(key) };
   return { Component: TabBar, props, listeners, visibility, navigated, pushed, emitted, calls, prevent: value => { prevented = value; } };
@@ -40,6 +40,15 @@ test('The tab bar switches in one tap by the SDK route key and honours a cancell
   await act(async () => button(root, 'Home, 6 new').props.onPress());
   assert.deepEqual(h.navigated, ['key-feed'], 'pressing the tab you are on does not push history');
   await act(async () => root.unmount()); assert.equal(Object.keys(h.listeners).length, 0);
+});
+test('Anime has its own tab between Watch and Create, one tap from anywhere', async () => {
+  const h = harness(); let root;
+  await act(async () => { root = create(React.createElement(h.Component, h.props)); });
+  const order = root.root.findAllByType('Button').map(node => node.props.accessibilityLabel).filter(label => ['Home, 6 new', 'Watch', 'Anime', 'Create', 'Library', 'You'].includes(label));
+  assert.deepEqual(order, ['Home, 6 new', 'Watch', 'Anime', 'Create', 'Library', 'You']);
+  await act(async () => button(root, 'Anime').props.onPress());
+  assert.deepEqual(h.navigated, ['key-animations']);
+  await act(async () => root.unmount());
 });
 test('Home carries the unread messages and activity badge, and the bar steps aside for the keyboard and Clear display', async () => {
   const h = harness(); let root;

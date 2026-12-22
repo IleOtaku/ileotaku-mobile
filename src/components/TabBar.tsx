@@ -17,13 +17,14 @@ type Icon = ComponentProps<typeof Ionicons>['name'];
 const TABS: Record<string, { label: string; icon: Icon; active: Icon }> = {
   index: { label: 'Home', icon: 'planet-outline', active: 'planet' },
   feed: { label: 'Watch', icon: 'play-circle-outline', active: 'play-circle' },
+  animations: { label: 'Anime', icon: 'film-outline', active: 'film' },
   library: { label: 'Library', icon: 'book-outline', active: 'book' },
   profile: { label: 'You', icon: 'person-outline', active: 'person' },
 };
 export const TAB_BAR_HEIGHT = 58;
 
 /**
- * The app's one navigation bar: four places and a Create button in the middle, always one tap
+ * The app's one navigation bar: five places (Home, Watch, Anime, Library, You) and a Create button, always one tap
  * away (it replaced a floating launcher that needed two taps for every switch). It goes dark over
  * the Watch feed, and steps aside for the keyboard and the feed's Clear display.
  */
@@ -63,12 +64,12 @@ export function TabBar({ state, descriptors, emitter, navigateToTab }: Navigatio
   };
   return <>
     <View accessibilityRole="tablist" style={[styles.bar, { paddingBottom: Math.max(insets.bottom, 6), paddingLeft: insets.left, paddingRight: insets.right, backgroundColor: onFeed ? '#000' : c.bg, borderTopColor: onFeed ? '#ffffff14' : c.border }]}>
-      {item(0)}{item(1)}
+      {item(0)}{item(1)}{item(2)}
       <MotionPressable accessibilityRole="button" accessibilityLabel="Create" accessibilityHint="Post a video, a moment, a story or a new chapter." onPress={() => setCreating(true)} style={styles.item}>
         <LinearGradient colors={[c.goldLight, c.gold, c.clay]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.create}><Ionicons name="add" size={26} color={c.bg} /></LinearGradient>
         <Text maxFontSizeMultiplier={1.15} style={[styles.label, { color: tint, opacity: 0.85 }]}>Create</Text>
       </MotionPressable>
-      {item(2)}{item(3)}
+      {item(3)}{item(4)}
     </View>
     <CreateSheet open={creating} close={() => setCreating(false)} />
   </>;
