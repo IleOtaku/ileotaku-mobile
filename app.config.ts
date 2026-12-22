@@ -8,7 +8,7 @@ const appleSignInEnabled = process.env.EXPO_PUBLIC_APPLE_SIGN_IN_ENABLED === '1'
 const config: ExpoConfig = {
   name: "ÍléOtaku",
   slug: "ileotaku-mobile",
-  version: "0.14.2",
+  version: "0.14.3",
   // OTA updates: JS-only fixes reach installed apps with the same version.
   // Bump the version (and build a new APK) whenever a native module changes.
   runtimeVersion: { policy: "appVersion" },
